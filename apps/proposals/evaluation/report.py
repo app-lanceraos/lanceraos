@@ -34,7 +34,7 @@ def guard_summary(results):
     """
     "What the model did" against "what the user got", over the generations whose FIRST reply came from the production
     model (a retry that fell back still counts: the user got its text). None when no row carries the guard's fields,
-    as in every run recorded before 04 December 2026.
+    as in every run recorded before 05 December 2026.
     """
     guarded = [r for r in results if 'retried' in r and not r.get('first_fell_back')]
     if not guarded:
@@ -45,6 +45,9 @@ def guard_summary(results):
     return {
         'generations': len(guarded), 'retried': len(retried),
         'retry_used': sum(1 for r in retried if r.get('retry_used')),
+        # Due but not made because of --session-cap: these "user got" texts are not what production would have returned.
+        'retry_withheld': sorted(f"{r['case']}#{r['repeat']}" for r in guarded if r.get('retry_withheld')),
+        'titles_dropped': sorted(f"{r['case']}#{r['repeat']}" for r in guarded if r.get('title_dropped')),
         'retry_failures': dict(Counter(r['retry_failure_reason'] for r in retried if r.get('retry_failure_reason'))),
         'first': _rule_table(guarded, 'first_rules', HARD_RULES),
         'final': _rule_table(guarded, 'rules', HARD_RULES),
@@ -97,6 +100,7 @@ def summarize(results):
         },
         'latency_ms': {'p50': _percentile(latencies, 50), 'p95': _percentile(latencies, 95)},
         'tokens': {'mean': statistics.mean(tokens) if tokens else None, 'max': max(tokens) if tokens else None},
+        'requests': sum(r.get('requests', 0) for r in results),  # what this run added to the ledger
     }
     guarded = guard_summary(results)
     if guarded:
@@ -109,7 +113,8 @@ def _pct(rate):
 
 
 def format_text(summary):
-    lines = [f"attempts {summary['attempts']}  ok {summary['ok']}  measured (production model, no fallback) {summary['measured']}"]
+    lines = [f"attempts {summary['attempts']}  ok {summary['ok']}  measured (production model, no fallback) {summary['measured']}"
+             f"  requests counted in the ledger {summary['requests'] or '-'}"]
     lines.append('HARD RULES (rule: violations / evaluated)')
     for rule in HARD_RULES:
         r = summary['rules'][rule]
@@ -136,6 +141,8 @@ def format_text(summary):
     if g:
         lines.append(f"RUNTIME GUARD ({g['generations']} generations whose first reply came from the production model)")
         lines.append(f"  retried {g['retried']}  retry used {g['retry_used']}  retry failures {g['retry_failures'] or 'none'}")
+        lines.append(f"  retry withheld by the request cap {g['retry_withheld'] or 'none'}"
+                     f"   titles dropped {g['titles_dropped'] or 'none'}")
         lines.append('  rule                     model did first    user got')
         for rule in HARD_RULES:
             first, final = g['first'][rule], g['final'][rule]
@@ -158,4 +165,8 @@ def format_markdown(summary):
         for rule in HARD_RULES:
             first, final = g['first'][rule], g['final'][rule]
             out.append(f"| {rule} | {first['violations']} / {first['evaluated']} | {final['violations']} / {final['evaluated']} |")
+        if g['retry_withheld']:
+            out += ['', f"Retry withheld by the request cap, so the first reply was used: {', '.join(g['retry_withheld'])}."]
+        if g['titles_dropped']:
+            out += ['', f"Model title dropped: {', '.join(g['titles_dropped'])}."]
     return '\n'.join(out)

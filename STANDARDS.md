@@ -57,7 +57,9 @@ A change to a feature's prompt or model is re-measured with that feature's evalu
 is recorded (Proposals: `python manage.py evaluate_proposal_ai --yes`, results in `AI_EVALUATION.md`).
 Any AI text a person may send to a third party is checked by a pure guard in the app (`apps/<app>/guard.py`) before it
 is shown, and the evaluation harness calls the same functions (the first: `apps/proposals/guard.py`, DECISIONS.md,
-04 December 2026).
+05 December 2026).
+Pattern checks that run on user or model text must be linear-time; `test_guard.py`'s adversarial sweep enforces it for
+the proposals guard, and any new `guard.py` copies it (05 December 2026).
 Facts and numbers come from code; a feature that shows model text next to numbers must check the numbers (see
 `apps/dashboard/insights.py`): per-fact allowed figures (spelled numbers included), a direction check, a banned-word list, and a
 fixed fallback sentence per fact so the feature works with AI off. Send the model only what is needed and nothing that identifies a

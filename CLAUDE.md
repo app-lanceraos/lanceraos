@@ -121,7 +121,7 @@ Every module must follow them exactly.
    model_unavailable (only those two) it retries once on the smaller model inside the same
    time budget, one AiCallLog row per model call. There is deliberately NO second API key
    (Groq limits are per organization; see DECISIONS.md, 02 November 2026).
-   AI features so far: Proposals (the first; since 04 December 2026 its proposal text is checked by the pure guard
+   AI features so far: Proposals (the first; since 05 December 2026 its proposal text is checked by the pure guard
    apps/proposals/guard.py, asked for once more when it breaks a rule, and what is still broken is shown as a warning
    computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
    function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
@@ -548,7 +548,7 @@ lanceraos/                          <- Django project root
 │   │                                  shared helpers (apps.invoices.kpis, core.*) from other apps;
 │   │                                  NO other app may import it (AST-tested).
 │   ├── proposals/                  <- Proposals + AI writer (guard.py: the pure rules over AI proposal text, run by
-│   │                                  production and by evaluation/ alike, 04 December 2026)
+│   │                                  production and by evaluation/ alike, 05 December 2026)
 │   ├── contracts/                  <- Contracts + digital signing — BUILT (backend 10 November 2026, Prompt 22; pages and four backend follow-ups Prompt 23: send-check, the 600/hour PATCH limit, the per-status PDF note, management/commands/export_contract_fixtures.py): models.py (one
 │   │                                  table, Contract), clauses.py (the five templates as data, CLAUSE_LIBRARY_VERSION), integrity.py (the
 │   │                                  SHA-256 fingerprint: pure), services.py (create from a template or an accepted proposal, text
@@ -3319,15 +3319,21 @@ job-specific tips, a title. Proposal.ai_model records the model that actually wr
 Three tones: Professional, Friendly, Technical.
 SYNCHRONOUS (no Celery); the model is called outside any transaction, the draft is saved in one
 atomic block, and only then returned. A failed generation creates/changes nothing.
-CHECKED AT RUNTIME (04 December 2026, DECISIONS.md). "Measured = shipped": apps/proposals/guard.py (pure, standard
+CHECKED AT RUNTIME (05 December 2026, DECISIONS.md). "Measured = shipped": apps/proposals/guard.py (pure, standard
 library only) holds the rules plain_text, no_money_time, no_invented_experience (judged only without experience notes),
-no_unlisted_tools and no_new_links (a web address, email address or phone-like number that the job post, notes and
-profile facts do not contain); services.generate_with_facts and the evaluation harness call the same functions. They
-judge the proposal text only, not the title or tips. A reply that breaks a rule is asked for ONCE more (same messages
+no_unlisted_tools and no_new_links; services.generate_with_facts and the evaluation harness call the same functions.
+Every check must run in linear time (it runs on each read of an AI draft; test_guard.py sweeps hostile input).
+no_new_links has two classes of source: a web address with a scheme or "www.", a domain with a path, an email address and
+a phone-like number (starts with "+" or "0", nine digits or more, compared by the last nine) must be in the freelancer's
+OWN text (experience notes or profile facts); a bare domain ("Booking.com") may also come from the job post. Addresses
+are compared whole. All five rules judge the proposal text; the model's TITLE gets plain_text and no_new_links only, and
+one that breaks either is dropped (no retry, no warning; the existing title fallbacks apply; the user's own title is
+never checked). Tips are not checked. A reply that breaks a rule is asked for ONCE more (same messages
 plus one fixed line per broken rule, nothing from the first reply; same model, or the fast model if the first call fell
 back), only if no more than 25 s have passed, inside a 60 s deadline; the reply with fewer broken rules is used, a tie
 keeps the first, and a failing retry or guard never fails the generation. The retry is a second run_ai_task call: it
-counts again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. The proposal detail has `ai_warnings`
+counts again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. generate_with_facts takes
+allow_retry=True; only the evaluation passes False, when its --session-cap has no room for a retry. The proposal detail has `ai_warnings`
 ([{rule, message, detail}]), computed on every read and never stored, non-empty only for an AI-written draft; it can also
 fire on words the user typed. The frontend does not show `ai_warnings` yet.
 The AI writes TEXT ONLY: never prices, rates, line items, dates or durations, never invented

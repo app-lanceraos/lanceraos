@@ -59,8 +59,14 @@ class Command(BaseCommand):
             f"Plan: {len(cases)} case(s) x {repeats} repeat(s) = {planned} model call(s), pause {pause}s "
             f"(about {minutes} min of pausing). Ledger: {ledger['total_calls']} request(s) used of "
             f"{options['session_cap']}.")
+        cap = options['session_cap']
+        left = max(0, cap - ledger['total_calls'])
         self.stdout.write(
-            f'A reply that breaks a runtime rule is asked for once more, as in production: up to {planned * 2} calls.')
+            f'A reply that breaks a runtime rule is asked for once more, as in production: up to {min(planned * 2, left)} '
+            f'calls. No retry is made unless 2 requests are left under the cap of {cap}; HTTP retries and a model '
+            'fallback inside one call are counted but cannot be held back in advance.')
+        if planned > left:
+            self.stdout.write(f'A live run would be refused: {planned} planned call(s), {left} request(s) left.')
         if not options['yes']:
             self.stdout.write('Dry run. Nothing was sent. Re-run with --yes.')
             return
@@ -103,7 +109,7 @@ class Command(BaseCommand):
     def _rescore_guard(self, case, row, used):
         """The first reply and both violation lists again. Whether a retry happened is history and stays as recorded."""
         first = used['data']
-        if row.get('retry_used'):
+        if 'first_proposal_text' in row:  # the retry's reply was used, or the title was dropped
             first = {'title': row['first_title'], 'proposal_text': row['first_proposal_text'], 'tips': row['first_tips']}
         row['first_rules'] = checks.evaluate(case, {'ok': True, 'failure_reason': '', 'data': first})
         sources = {'my_experience': case.my_experience, 'job_description': case.job_description,

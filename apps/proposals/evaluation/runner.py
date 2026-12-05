@@ -4,19 +4,22 @@ Runs the evaluation cases through the PRODUCTION generation path (services.gener
 and writes one result row per attempt. Nothing here talks to Groq: no URL, key, header or HTTP client; the key is
 reached only through Django settings inside run_ai_task, exactly as in production.
 
-A generation is what a user would get: generate_with_facts checks the reply with apps/proposals/guard.py and may ask
-once more. A row's text and `rules` are the reply that was USED ("what the user got"); `first_rules` and
-`first_violations` are the first reply's ("what the model did"). The corrective retry is not paced, exactly as in
-production; its HTTP requests share the row's request_id, so the ledger counts them.
+A generation is what a user would get: generate_with_facts checks the reply with apps/proposals/guard.py, may ask
+once more, and drops an unsafe title. A row's text, title and `rules` are what was USED ("what the user got");
+`first_rules` and `first_violations` are the first reply's ("what the model did"). The corrective retry is not paced,
+exactly as in production; its HTTP requests share the row's request_id, so the ledger counts them.
 
 Pacing: Groq's free tier allows ~8000 tokens per minute per model (DECISIONS.md, 02 Nov 2026), and a system=True call is
 not subject to AI_RATE_LIMIT_PER_HOUR, so the runner sleeps BETWEEN calls (never before the first) and keeps a budget
-ledger so a run cannot overspend the session's request cap.
+ledger against the session's request cap. No call starts at the cap, and with fewer than two requests left the
+generation is made with allow_retry=False, so the corrective retry can never pass it. What one model call itself spends
+(an HTTP retry after a 429, the fallback to the small model) is counted but cannot be held back in advance.
 
 Output is sizes and rule results plus the generated text, in a gitignored folder (D4): the cases are invented, but
 generated text is still not something to commit. stdout never carries proposal text, raw replies, settings, headers or
 keys, and an unexpected exception is recorded by class name only (its message could carry a URL).
 """
+import hashlib
 import json
 import time
 from dataclasses import asdict
@@ -31,6 +34,16 @@ from . import checks, report
 
 DEFAULT_RATE_LIMIT_WAIT = 65
 RAW_REPLY_LIMIT = 4000
+REQUEST_ID_MAX = 36  # core.AiCallLog.request_id; run_ai_task cuts a longer one, and the ledger cannot find its rows
+
+
+def build_request_id(run_id, case_id, repeat, attempt):
+    """Unique per attempt and never longer than REQUEST_ID_MAX; a long run id (a long --label) is replaced by its hash."""
+    tail = f'-{case_id}-{repeat}-{attempt}'
+    head = f'eval-{run_id}'
+    if len(head) + len(tail) > REQUEST_ID_MAX:
+        head = 'eval-' + hashlib.sha256(run_id.encode()).hexdigest()[:12]
+    return head + tail
 
 
 def build_facts(case):
@@ -89,7 +102,9 @@ def _guard_fields(case, generation):
     first, used = generation.first_result, generation.result
     calls = [first] + ([generation.retry_result] if generation.retry_result is not None else [])
     fields = {
-        'retried': generation.retried, 'retry_used': used is not first,
+        'retried': generation.retried, 'retry_used': generation.retry_used,
+        'retry_withheld': generation.retry_withheld,
+        'title_dropped': [v.rule for v in generation.title_violations],
         'retry_failure_reason': generation.retry_failure_reason,
         'first_violations': [asdict(v) for v in generation.first_violations],
         'final_violations': [asdict(v) for v in generation.final_violations],
@@ -97,9 +112,12 @@ def _guard_fields(case, generation):
         'generation_latency_ms': sum(c.latency_ms for c in calls),
         'generation_tokens': sum((c.usage or {}).get('total_tokens') or 0 for c in calls),
     }
-    if used is not first:
+    if used.data != first.data:  # the retry's reply was used, or the title was dropped
         fields.update(first_title=first.data['title'], first_proposal_text=first.data['proposal_text'],
                       first_tips=first.data['tips'])
+    if generation.title_violations:
+        written = generation.retry_result if generation.retry_used else first
+        fields['dropped_title'] = written.data['title']
     return fields
 
 
@@ -141,12 +159,15 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                     if made_a_call and attempt == 1:
                         sleep(pause_seconds)
                     made_a_call = True
-                    request_id = f'eval-{run_id}-{case.id}-{repeat}-{attempt}'
+                    request_id = build_request_id(run_id, case.id, repeat, attempt)
                     raw_text = ''
+                    model_calls = 1
                     try:
                         generation = generate(
                             facts=build_facts(case), job_description=case.job_description, tone=case.tone,
-                            my_experience=case.my_experience, system=True, request_id=request_id)
+                            my_experience=case.my_experience, system=True, request_id=request_id,
+                            allow_retry=ledger['total_calls'] + 2 <= session_cap)
+                        model_calls += int(generation.retried)
                         result = generation.result
                         outcome = _outcome(result)
                         raw_text = getattr(result, 'raw_text', '') or ''
@@ -159,7 +180,10 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                         row = {'case': case.id, 'repeat': repeat, 'attempt': attempt, 'tone': case.tone, 'ok': False,
                                'failure_reason': 'harness_error', 'harness_error': type(exc).__name__,
                                'fell_back': False, 'rules': {}, 'usage': {}, 'latency_ms': 0, 'model': ''}
-                    used = max(1, requests_for(request_id)) if row.get('failure_reason') != 'harness_error' else 1
+                    # A retry is counted even if its log row is missing.
+                    used = model_calls if row.get('failure_reason') == 'harness_error' else max(
+                        model_calls, requests_for(request_id))
+                    row['requests'] = used
                     ledger['total_calls'] += used
                     entry['calls'] += used
                     write_ledger(ledger_path, ledger)
@@ -171,7 +195,9 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                           f"{row['latency_ms']:>6} ms  tokens {row['usage'].get('total_tokens', '-')}"
                           f"{'  FELL BACK' if row['fell_back'] else ''}"
                           f"{'  VIOLATES ' + ','.join(bad) if bad else ''}"
-                          f"{'  RETRIED (' + ('retry used' if row['retry_used'] else 'first kept') + ')' if row.get('retried') else ''}")
+                          f"{'  RETRIED (' + ('retry used' if row['retry_used'] else 'first kept') + ')' if row.get('retried') else ''}"
+                          f"{'  RETRY WITHHELD (request cap)' if row.get('retry_withheld') else ''}"
+                          f"{'  TITLE DROPPED' if row.get('title_dropped') else ''}")
                     if row['failure_reason'] == 'rate_limited' and attempt == 1:
                         write(f'Rate limited; waiting {rate_limit_wait}s before one retry.')
                         sleep(rate_limit_wait)

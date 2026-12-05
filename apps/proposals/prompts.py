@@ -102,8 +102,8 @@ GUARD_RETRY_LINES = {
                               'experience, past clients or results.',
     'no_unlisted_tools': 'Do not name any tool, product, library or platform that the job post or the freelancer facts '
                          'do not name.',
-    'no_new_links': 'Do not include any web address, email address or phone number that the job post or the freelancer '
-                    'facts do not already contain.',
+    'no_new_links': "Do not include any web address, email address or phone number that is not in the freelancer's own "
+                    'notes or facts, even one copied from the job post.',
 }
 
 

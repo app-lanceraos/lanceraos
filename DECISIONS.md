@@ -16480,7 +16480,10 @@ Backend only: `apps/users/models.py` (two columns, `get_for_refresh`, `rotate_fo
 
 **Known gaps, stated plainly (none are fixed by this change).** (1) Account anonymization does not scrub clients, invoices, payments, expenses, proposals, contracts, comment attachments or the stored signature image, and links previously shared with clients keep working until the records are deleted. The Privacy Policy and Terms say so and promise deletion by email on request, handled by hand. (2) `AuditLog`, `ApiRequestLog` and `AiCallLog` have no retention task; they keep IP addresses and browser strings indefinitely. (3) Google Fonts and the Google sign-in script load on every page. Self-hosting the fonts and loading the Google script only on the sign-in pages would remove that disclosure; not done. (4) Groq Zero Data Retention is not enabled; it should be before dashboard insights or Help answers are switched on (DEPLOYMENT.md gate). (5) The policies promise manual handling of data requests (copy, correction, deletion) within 30 days; there is no export feature. (6) `privacy@lanceraos.com` and `support@lanceraos.com` must exist before the pages are public; `SUPPORT_EMAIL` stays empty until the support mailbox works. (7) The lawyer's re-read of both full texts is still a pre-launch gate. (8) Users who accepted an earlier terms version are not asked to re-accept (unchanged rule); the version only records what each person agreed to. (9) `SENTRY_DSN` is read in settings but no code initialises Sentry; if it is ever wired in, Privacy section 7 must name it first (the drift test's dependency check will catch a frontend package, not a backend one).
 
-## 04 December 2026 — One guard for every AI proposal text: measured = shipped (Prompt AI-1A)
+## 05 December 2026 — One guard for every AI proposal text: measured = shipped (Prompt AI-1A)
+
+*Amended the same day by Prompt AI-1A.1 (the entry at the end of this file): G1's "not the title", G6's link policy and
+three of the "unchanged" patterns no longer hold as written here.*
 
 Backend only: new `apps/proposals/guard.py`; `evaluation/checks.py`, `report.py`, `runner.py`, the `evaluate_proposal_ai`
 command, `prompts.py` (retry wording only; `SYSTEM_PROMPT`, `TONE_GUIDANCE` and `REPLY_FORMAT` untouched), `services.py`,
@@ -16535,3 +16538,56 @@ when no source contains them.
 
 **G7 — The known `no_money_time` false positive is left alone.** The pattern is unchanged. At runtime it costs at worst one
 extra call and a warning. Whether to narrow it is for the owner, with the next live measurement (AI-1C).
+
+## 05 December 2026 — Guard fixes: linear-time patterns, a stricter link rule, model titles, exact evaluation cap (Prompt AI-1A.1)
+
+Backend only: `apps/proposals/guard.py`, `services.py`, `prompts.py` (one retry line; `SYSTEM_PROMPT`, `TONE_GUIDANCE` and
+`REPLY_FORMAT` untouched), `evaluation/runner.py`, `report.py`, the `evaluate_proposal_ai` command. No migration, no new
+dependency, no frontend change, no model call. The first model call of a generation is unchanged.
+
+**L1 — Every check runs in linear time.** The guard runs on every detail read of an AI draft, and Python's regex engine
+holds the GIL, so a slow pattern stalls every request of the process. Measured on 8,000 characters: bullet lines on
+newlines 0.65 s, headings on newlines 0.28 s, "N years" on digits 0.88 s, and a **fourth** one the prompt did not list,
+the HTML-tag pattern on `<a` repeated, 0.11 s (2.8 s at 40,000). Fixes: the two `^\s*` became `^[^\S\r\n]*`; `(?<!\d)`
+before `\d+` in the experience pattern; the HTML rule became a per-line scan (first `<name` or `</name`, then any `>`
+after it). `tests/test_guard.py` keeps the old patterns and compares old with new on 20,000 seeded random strings each (no
+difference), and sweeps hostile input over every public `check_*` function, text and sources. One known difference outside
+that alphabet: a lone carriage return (no line feed) before a bullet or heading mark was matched before and is not now.
+Model replies never contain one (the parser turns it into a line feed). `no_money_time` and `no_unlisted_tools` patterns
+are byte-for-byte unchanged.
+
+**L2 — `no_new_links` has two classes of source.** A web address with a scheme or `www.`, a domain followed by a path, an
+email address and a phone number must be in the freelancer's own text (experience notes or profile facts). A bare domain
+may also come from the job post. Addresses are compared whole (lower case, scheme and `www.` removed, trailing
+punctuation and slash removed), so `example.co` is not covered by `example.com`, nor `example.com` by
+`example.com.evil.net`. A phone-like number starts with `+` or `0` and has at least nine digits; two are the same number
+when their last nine digits agree. Product names written like domains (`ASP.NET`, `Socket.io`, the `.js` names) are
+ignored when they stand alone. Alternatives rejected: keep the job post as a source for everything (that is the route a
+prompt injection arrives by); drop it for bare domains too (names such as "Booking.com" would warn constantly).
+Judgement calls inside the rule: a domain with a path counts as a web address, not as a bare domain; digit groups are
+joined by at most three spaces, hyphens, dots or brackets, and a comma, a line break or ". " ends a number; numeric
+day-month-year dates are ignored like ISO dates; the typographic trailing characters AI-1A already stripped
+(`* _ …` and curly quotes) are still stripped. **Accepted limits:** a bare domain that an injected job post writes is
+passed; a product name followed by a slash ("ASP.NET/C#") is flagged unless the notes have it; a phone number written
+directly after another number (only spaces, hyphens or brackets between) is read as one run and missed unless that run
+starts with `+` or `0`; a number written with exactly one dot ("0300.1234567") is still read as a decimal, as before;
+numbers under nine digits or without a leading `+` or `0` are no longer flagged.
+
+**L3 — A model-written title that is not safe is dropped.** The title reaches the client (email subject and body, public
+page) and only its length was checked. `plain_text` and `no_new_links` now run on the title of the reply that is used; if
+either fires the model's title becomes empty and the existing fallbacks apply. One INFO line, ids only. A title the user
+typed is never checked. Alternative rejected: asking the model again (a title is not worth a call and its tokens). No
+money or time rule on titles: "Two-week redesign" is ordinary. Not covered by this: the last fallback is the job post's
+first line, which is third-party text and is not checked.
+
+**L4 — The evaluation's `--session-cap` covers the corrective retry.** `generate_with_facts(allow_retry=True)`;
+production never passes it. The runner passes `False` when fewer than two requests are left, counts every retry in the
+ledger even if its log row is missing, and the dry run and report say so. Found while testing it:
+`core.AiCallLog.request_id` holds 36 characters and the runner's ids were longer for any `--label` over seven characters,
+so the ledger found no rows and counted one request per row. The id is now kept within 36 (a long run id is hashed). Still
+not held back in advance, only counted: an HTTP retry after a 429 and the fallback model inside one `run_ai_task` call.
+
+**Decided, no change:** the retry counts against the hourly AI limit (20 per hour per feature; it protects the shared
+free-tier tokens per minute); the `no_money_time` c06 false positive waits for live data (AI-1C); no extra pause before a
+retry in the evaluation (about 3,400 tokens for two calls, under the 8,000 per minute ceiling); `logger.exception` stays
+in the guard wrapper; Dashboard insights and Help keep their own guards.

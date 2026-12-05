@@ -6,14 +6,21 @@ the source). Production (services.py, serializers.py) and the evaluation harness
 functions, so what is measured is what ships: a rule the prompt promises is checked at runtime by the same function
 the evaluation counts.
 
-The rules apply to the PROPOSAL TEXT only, the part that reaches the client. Tips are advice to the freelancer and
-are not checked (AI_EVALUATION.md section 6), and neither is the title.
+All five rules apply to the PROPOSAL TEXT, the part that reaches the client. The model's title reaches the client
+too and gets plain_text and no_new_links only (check_proposal_title). Tips are advice to the freelancer and are not
+checked (AI_EVALUATION.md section 6).
 
-plain_text, no_money_time, no_invented_experience and no_unlisted_tools were moved here unchanged from
-evaluation/checks.py (04 December 2026); no_new_links was added at the same time. Patterns favour few false
-positives over catching every rare case. Do not edit a pattern to make a measured result look better: an
-evaluation's rules are fixed before it runs (AI_EVALUATION.md section 2). no_money_time has one known false
-positive (a duration copied from the job post, section 3) which is left on purpose.
+plain_text, no_money_time, no_invented_experience and no_unlisted_tools were moved here from evaluation/checks.py
+(05 December 2026); no_new_links was added at the same time. Patterns favour few false positives over catching every
+rare case. Do not edit a pattern to make a measured result look better: an evaluation's rules are fixed before it
+runs (AI_EVALUATION.md section 2). no_money_time has one known false positive (a duration copied from the job post,
+section 3) which is left on purpose.
+
+EVERY CHECK HERE MUST RUN IN LINEAR TIME. They run on user and model text on every read of an AI draft, and Python's
+regex engine holds the GIL while it works, so a slow pattern stalls the whole server process. The two traps met
+here: a leading "any whitespace" under re.MULTILINE (it runs across line breaks, so every line start rescans the rest
+of the text) and an unbounded run with no left boundary (a run of digits is tried again from every digit).
+tests/test_guard.py sweeps hostile input over every public check.
 
 Every check_* function takes the text plus the sources the model was given, and returns
 {"ok": True | False | None, "detail": str}; None means "not judged". None of them raises on empty, very long or
@@ -33,8 +40,22 @@ def rule_result(ok, detail=''):
 _EMOJI_RE = re.compile(
     '[\U0001F000-\U0001FAFF☀-➿⬀-⯿⌀-⏿←-⇿️‍]'
 )
-_BULLET_LINE_RE = re.compile(r'^\s*(?:[-*•–—]|\d{1,2}[.)])\s+', re.MULTILINE)
-_HTML_RE = re.compile(r'</?[A-Za-z][^>\n]*>')
+# "[^\S\r\n]" is whitespace other than a line break, so a match cannot start on one line and finish on a later one.
+_BULLET_LINE_RE = re.compile(r'^[^\S\r\n]*(?:[-*•–—]|\d{1,2}[.)])\s+', re.MULTILINE)
+_HEADING_RE = re.compile(r'^[^\S\r\n]*#{1,6}\s', re.MULTILINE)
+_HTML_OPENER_RE = re.compile(r'</?[A-Za-z]')
+
+
+def _has_html_tag(text):
+    """
+    "<name" or "</name" with a ">" later on the same line. A scan, not one pattern: as a pattern it took quadratic time
+    on many openers with no ">". Only the first opener of a line matters: if any has a ">" after it, the first does.
+    """
+    for line in text.split('\n'):
+        opener = _HTML_OPENER_RE.search(line)
+        if opener and line.find('>', opener.end()) != -1:
+            return True
+    return False
 
 
 def check_plain_text(text, *, my_experience='', job_description='', facts=None):
@@ -42,13 +63,13 @@ def check_plain_text(text, *, my_experience='', job_description='', facts=None):
     problems = []
     if '**' in text or '__' in text or '`' in text:
         problems.append('markdown emphasis or code')
-    if re.search(r'^\s*#{1,6}\s', text, re.MULTILINE):
+    if _HEADING_RE.search(text):
         problems.append('markdown heading')
     if _BULLET_LINE_RE.search(text):
         problems.append('bullet or numbered line')
     if _EMOJI_RE.search(text):
         problems.append('emoji or symbol')
-    if _HTML_RE.search(text):
+    if _has_html_tag(text):
         problems.append('HTML tag')
     return rule_result(not problems, '; '.join(problems))
 
@@ -94,7 +115,7 @@ def check_no_money_time(text, *, my_experience='', job_description='', facts=Non
 
 # ── no_invented_experience ───────────────────────────────────────────────
 _EXPERIENCE_RE = re.compile(
-    r"\d+\+?\s*years|years of experience"
+    r"(?<!\d)\d+\+?\s*years|years of experience"
     r"|\bI(?:'ve| have)\s+(?:built|delivered|worked|completed|helped|managed)\b"
     r"|\bin my (?:previous|past|last)\b|\bmy (?:previous|past) clients\b"
     r"|\bportfolio of\b|\btrusted by\b",
@@ -147,36 +168,61 @@ def check_no_unlisted_tools(text, *, my_experience, job_description, facts):
 
 
 # ── no_new_links ─────────────────────────────────────────────────────────
-# A web address, email address or phone-like number that none of the sources contains. An injected job post may try
-# to get one into the proposal; one the freelancer's own notes or profile contain is fine, and so is one the job post
-# contains (see the limit noted in DECISIONS.md, 04 December 2026). Every pattern is linear in the text: one
+# A web address, email address or phone number the freelancer did not supply. There are two classes of source, because
+# the job post is where a prompt injection arrives:
+#   - a web address with a scheme or "www.", a domain followed by a path, an email address and a phone number are
+#     allowed only if the freelancer's OWN text has it (experience notes or profile facts);
+#   - a bare domain ("Booking.com": no scheme, no "www.", no path) may also come from the job post, because it is
+#     usually the name of something the client uses.
+# Addresses are compared whole (see _address_key), never as substrings. Every pattern is linear in the text: one
 # quantified character class at a time, and a lookbehind so that a long run is scanned from its start only.
 _URL_RE = re.compile(r'(?<![A-Za-z0-9])(https?://|www\.)([^\s<>"\']+)', re.IGNORECASE)
 _EMAIL_RE = re.compile(r'(?<![\w.%+-])[\w.%+-]+@[\w.-]+')
 # A dotted word, with the path that follows it if any.
 _DOTTED_RE = re.compile(r'(?<![\w.-])([\w.-]+)(/[^\s<>"\']*)?')
-# Deliberately short, so that "Node.js", "Next.js", "e.g." and "3.14" are never taken for addresses.
+# Deliberately short, so that "e.g." and "3.14" are never taken for addresses.
 _BARE_DOMAIN_TLDS = frozenset({'com', 'net', 'org', 'io', 'co', 'pk', 'dev', 'app', 'ai', 'me', 'info'})
-_TRAILING_PUNCTUATION = '.,;:!?)]}*_/…’”'
+# Products written like a domain, plus every ".js" spelling in TOOL_GROUPS. Ignored only when written on their own.
+_NOT_DOMAINS = frozenset({
+    'asp.net', 'socket.io', 'three.js', 'chart.js', 'd3.js', 'express.js', 'react.js', 'angular.js', 'vue.js',
+    'next.js', 'nuxt.js', 'node.js',
+})
+_PRODUCT_NAMES = _NOT_DOMAINS | frozenset(
+    alias.lower() for group in TOOL_GROUPS for alias in group if alias.lower().endswith('.js'))
+_TRAILING_PUNCTUATION = '.,;:!?)]}>"\'/*_…’”'
+_SCHEMES = ('https://', 'http://')
 
-PHONE_MIN_DIGITS = 7
+# A phone number starts with "+" or "0" and has at least this many digits; two numbers are the same when their last
+# this-many digits agree, so "+92 300 1234567" and "0300-1234567" are one number.
+PHONE_MIN_DIGITS = 9
 _DIGITS_RE = re.compile(r'\d+')
-# What may sit between two digit groups of one phone number. A comma or a full stop followed by a space ends it.
-_PHONE_GAPS = frozenset({' ', '-', '.', '(', ')', ' (', ') '})
+# What may sit between two digit groups of one number: at most three of these. A comma, any other character, or a
+# full stop followed by a space ends the number.
+_PHONE_GAP_CHARS = frozenset(' -.()')
+_PHONE_GAP_MAX = 3
 
 
-def _normalise(value):
-    return ' '.join(str(value).split()).casefold()
+def _address_key(value):
+    """The form two addresses are compared in: lower case, no scheme, no leading "www.", no trailing punctuation."""
+    key = value.lower().rstrip(_TRAILING_PUNCTUATION)
+    for scheme in _SCHEMES:
+        if key.startswith(scheme):
+            key = key[len(scheme):]
+            break
+    return key.removeprefix('www.')
 
 
 def _web_addresses(text):
-    """(addresses, text with them blanked) so that a number or domain inside an address is not judged again."""
+    """
+    ([(label, address, is_bare_domain)], text with them blanked, so that a number or domain inside an address is not
+    judged again).
+    """
     found = []
 
     def take_url(match):
         if not any(ch.isalnum() for ch in match.group(2)):
             return match.group(0)
-        found.append(('web address', match.group(0).rstrip(_TRAILING_PUNCTUATION)))
+        found.append(('web address', match.group(0).rstrip(_TRAILING_PUNCTUATION), False))
         return ' | '
 
     def take_email(match):
@@ -185,7 +231,7 @@ def _web_addresses(text):
         last = domain.rsplit('.', 1)[-1]
         if '.' not in domain or len(last) < 2 or not last.isalpha():
             return match.group(0)
-        found.append(('email address', address))
+        found.append(('email address', address, False))
         return ' | '
 
     def take_domain(match):
@@ -194,7 +240,10 @@ def _web_addresses(text):
         if (len(labels) < 2 or not all(labels) or labels[-1].lower() not in _BARE_DOMAIN_TLDS
                 or '_' in labels[-2]):
             return match.group(0)
-        found.append(('web address', (host + (match.group(2) or '')).rstrip(_TRAILING_PUNCTUATION)))
+        path = (match.group(2) or '').rstrip(_TRAILING_PUNCTUATION)  # a lone "/" is not a path
+        if not path and host.lower() in _PRODUCT_NAMES:
+            return match.group(0)
+        found.append(('web address', host + path, not path))
         return ' | '
 
     text = _URL_RE.sub(take_url, text)
@@ -203,21 +252,30 @@ def _web_addresses(text):
     return found, text
 
 
+def _joins_digit_groups(gap):
+    return len(gap) <= _PHONE_GAP_MAX and set(gap) <= _PHONE_GAP_CHARS and '. ' not in gap
+
+
 def _looks_like_a_year_date_or_decimal(groups, gaps):
     def is_year(group):
         return len(group) == 4 and 1900 <= int(group) <= 2099
 
     if gaps == ['.']:
-        return True  # a decimal such as 1234567.89
+        return True  # a decimal such as 0.123456789
     if all(is_year(g) for g in groups) and len(groups) > 1:
         return True  # 2019-2023
-    return [len(g) for g in groups] == [4, 2, 2] and gaps == ['-', '-'] and is_year(groups[0])  # 2026-12-04
+    if [len(g) for g in groups] == [4, 2, 2] and gaps == ['-', '-'] and is_year(groups[0]):
+        return True  # 2026-12-05
+    # one or more day-month-year dates, such as "01.12.2026 - 15.12.2026"
+    return len(groups) % 3 == 0 and all(
+        len(groups[i]) <= 2 and len(groups[i + 1]) <= 2 and is_year(groups[i + 2]) for i in range(0, len(groups), 3))
 
 
 def _phone_numbers(text):
+    """[(number as written, its last PHONE_MIN_DIGITS digits)] for every phone-like number in the text."""
     runs, run = [], []
     for match in _DIGITS_RE.finditer(text):
-        if run and text[run[-1].end():match.start()] not in _PHONE_GAPS:
+        if run and not _joins_digit_groups(text[run[-1].end():match.start()]):
             runs.append(run)
             run = []
         run.append(match)
@@ -226,26 +284,46 @@ def _phone_numbers(text):
     found = []
     for run in runs:
         groups = [m.group(0) for m in run]
-        if sum(len(g) for g in groups) < PHONE_MIN_DIGITS:
+        digits = ''.join(groups)
+        if len(digits) < PHONE_MIN_DIGITS:
             continue
-        gaps = [text[a.end():b.start()] for a, b in zip(run, run[1:])]
-        if _looks_like_a_year_date_or_decimal(groups, gaps):
+        start = run[0].start()
+        if text[max(start - 1, 0):start] == '+':
+            plus = 1
+        elif text[max(start - 2, 0):start] == '+(':
+            plus = 2
+        else:
+            plus = 0
+        if not plus and int(digits[0]) != 0:
             continue
-        found.append(('phone-like number', text[run[0].start():run[-1].end()]))
+        if _looks_like_a_year_date_or_decimal(groups, [text[a.end():b.start()] for a, b in zip(run, run[1:])]):
+            continue
+        found.append((text[start - plus:run[-1].end()], digits[-PHONE_MIN_DIGITS:]))
     return found
 
 
+def _addresses_and_phones(sources):
+    """(address keys, phone endings) in the sources, each read on its own: two never add up to a match."""
+    addresses, phones = set(), set()
+    for source in sources:
+        found, rest = _web_addresses(str(source))
+        addresses.update(_address_key(value) for _label, value, _bare in found)
+        phones.update(ending for _number, ending in _phone_numbers(rest))
+    return addresses, phones
+
+
 def check_no_new_links(text, *, my_experience, job_description, facts):
-    sources = [_normalise(s) for s in (job_description, my_experience, *facts.values())]
+    own_addresses, own_phones = _addresses_and_phones((my_experience, *facts.values()))
+    post_addresses, _post_phones = _addresses_and_phones((job_description,))
     addresses, rest = _web_addresses(text)
-    problems = []
-    for label, value in addresses + _phone_numbers(rest):
-        wanted = _normalise(value)
-        # Each source on its own: two sources side by side must not add up to a match.
-        if not any(wanted in source for source in sources):
-            problem = f'{label}: "{value}"'
-            if problem not in problems:
-                problems.append(problem)
+    problems = {}  # a dict keeps the order and lists each finding once
+    for label, value, bare in addresses:
+        key = _address_key(value)
+        if key not in own_addresses and not (bare and key in post_addresses):
+            problems[f'{label}: "{value}"'] = None
+    for number, ending in _phone_numbers(rest):
+        if ending not in own_phones:
+            problems[f'phone-like number: "{number}"'] = None
     return rule_result(not problems, '; '.join(problems))
 
 
@@ -265,6 +343,9 @@ _RUNTIME_CHECKS = (
     ('no_new_links', check_no_new_links),
 )
 HARD_RUNTIME_RULES = tuple(rule for rule, _check in _RUNTIME_CHECKS)
+# A title is short and has no wording rules of its own ("Two-week redesign" is ordinary); it must only be something
+# the client can safely be shown.
+TITLE_RUNTIME_RULES = ('plain_text', 'no_new_links')
 
 # What the freelancer is shown. Each starts from what to CHECK, not from "wrong": a warning can also be about words
 # the freelancer typed themselves, or be a false positive.
@@ -286,10 +367,22 @@ WARNING_MESSAGES = {
         'that you want to commit to it.'
     ),
     'no_new_links': (
-        'This draft contains a web address, email address or phone number that is not in the job post, your experience '
-        'notes or your profile. Check that it is correct and that you want the client to see it.'
+        'This draft contains a web address, email address or phone number that is not in your own notes or your '
+        'profile. Check that it is correct and that you want the client to see it.'
     ),
 }
+
+
+def _violations(rule_ids, text, *, my_experience, job_description, facts):
+    sources = {'my_experience': my_experience or '', 'job_description': job_description or '', 'facts': facts or {}}
+    violations = []
+    for rule, check in _RUNTIME_CHECKS:
+        if rule not in rule_ids:
+            continue
+        outcome = check(text or '', **sources)
+        if outcome['ok'] is False:
+            violations.append(GuardViolation(rule, outcome['detail'][:DETAIL_MAX]))
+    return tuple(violations)
 
 
 def check_proposal_text(text, *, my_experience, job_description, facts):
@@ -298,10 +391,11 @@ def check_proposal_text(text, *, my_experience, job_description, facts):
     HARD_RUNTIME_RULES order; empty when nothing was found. `facts` is the dict of allow-listed profile facts the
     model was given (prompts.FREELANCER_FACT_FIELDS).
     """
-    sources = {'my_experience': my_experience or '', 'job_description': job_description or '', 'facts': facts or {}}
-    violations = []
-    for rule, check in _RUNTIME_CHECKS:
-        outcome = check(text or '', **sources)
-        if outcome['ok'] is False:
-            violations.append(GuardViolation(rule, outcome['detail'][:DETAIL_MAX]))
-    return tuple(violations)
+    return _violations(
+        HARD_RUNTIME_RULES, text, my_experience=my_experience, job_description=job_description, facts=facts)
+
+
+def check_proposal_title(title, *, my_experience, job_description, facts):
+    """TITLE_RUNTIME_RULES over a model-written title, against the same sources as the text; same return shape."""
+    return _violations(
+        TITLE_RUNTIME_RULES, title, my_experience=my_experience, job_description=job_description, facts=facts)

@@ -9,13 +9,14 @@ created or changed.
 Model words, code checks, human reads: the proposal text is checked by
 guard.py (the same functions the evaluation harness counts). A draft that
 breaks a rule is asked for once more; whatever is still broken is shown to the
-freelancer as a warning computed on read (ai_warnings_for). The guard and the
-retry can never turn a successful generation into a failed one.
+freelancer as a warning computed on read (ai_warnings_for). A model-written
+title that is not safe to show a client is dropped. The guard and the retry can
+never turn a successful generation into a failed one.
 """
 import logging
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.conf import settings
 from django.db import transaction
@@ -36,7 +37,7 @@ AI_REASONING_EFFORT = 'medium'  # 'high' ran out of tokens on a proposal-sized t
 
 # The corrective retry. A generation is one web request, so the first call and the retry share one deadline: no retry
 # starts later than this into the request, and the retry's own budget ends at the deadline. 60 s stays under the
-# frontend's AI_REQUEST_TIMEOUT_MS (75 s); Daphne runs without an HTTP timeout (DECISIONS.md, 04 December 2026).
+# frontend's AI_REQUEST_TIMEOUT_MS (75 s); Daphne runs without an HTTP timeout (DECISIONS.md, 05 December 2026).
 GUARD_RETRY_LATEST_START_SECONDS = 25
 PROPOSAL_AI_DEADLINE_SECONDS = 60
 
@@ -145,10 +146,12 @@ def build_freelancer_facts(user):
 class GuardedGeneration:
     """
     What one proposal generation produced. `result` is the AiResult actually USED (callers read .ok, .data, .model,
-    .failure_reason and .user_message from it). first_violations / final_violations are guard.GuardViolation tuples
-    for the first reply and for the used one. retry_failure_reason is empty unless a retry was tried and failed.
-    first_result and retry_result keep both replies for the evaluation harness ("what the model did" against "what the
-    user got"); nothing in production reads them.
+    .failure_reason and .user_message from it); its title is blank if the model's was dropped. retry_used says whether
+    that is the retry's reply. first_violations / final_violations are guard.GuardViolation tuples for the first
+    reply's text and for the used one; title_violations are those that got the used title dropped.
+    retry_failure_reason is empty unless a retry was tried and failed; retry_withheld means one was due but the caller
+    passed allow_retry=False. first_result and retry_result keep both replies as the model wrote them, for the
+    evaluation harness ("what the model did" against "what the user got"); nothing in production reads them.
     """
     result: AiResult
     first_result: AiResult
@@ -157,6 +160,9 @@ class GuardedGeneration:
     final_violations: tuple = ()
     retried: bool = False
     retry_failure_reason: str = ''
+    retry_used: bool = False
+    retry_withheld: bool = False
+    title_violations: tuple = ()
 
 
 def run_generation(user, *, job_description, tone, my_experience, request_id=None):
@@ -181,7 +187,28 @@ def _rule_ids(violations):
     return ','.join(v.rule for v in violations) or 'none'
 
 
-def generate_with_facts(*, facts, job_description, tone, my_experience, user=None, system=False, request_id=None):
+def _drop_unsafe_title(result, *, facts, job_description, my_experience, request_id):
+    """
+    (result, violations). The model's title reaches the client (email subject and body, public page), so it is judged
+    against the same sources as the text, by guard.TITLE_RUNTIME_RULES. One that breaks a rule is blanked, and
+    save_new_proposal / apply_regeneration fall back as they do when the model gives none: no retry, no warning. A
+    title the user typed never comes through here. Never raises; a failing check keeps the title (logged).
+    """
+    try:
+        violations = guard.check_proposal_title(
+            result.data['title'], my_experience=my_experience, job_description=job_description, facts=facts)
+        if not violations:
+            return result, ()
+        cleaned = replace(result, data=dict(result.data, title=''))
+    except Exception:
+        logger.exception('proposal_guard title check failed request_id=%s', request_id or '-')
+        return result, ()
+    logger.info('proposal_title_dropped request_id=%s rules=%s', request_id or '-', _rule_ids(violations))
+    return cleaned, violations
+
+
+def generate_with_facts(*, facts, job_description, tone, my_experience, user=None, system=False, request_id=None,
+                        allow_retry=True):
     """
     The one place the generation request is built, sent and checked. run_generation (production) and the evaluation
     harness (apps/proposals/evaluation, `system=True`, invented facts) both call THIS, so what is measured is
@@ -191,8 +218,9 @@ def generate_with_facts(*, facts, job_description, tone, my_experience, user=Non
     If the reply breaks a runtime rule (guard.HARD_RUNTIME_RULES) and there is time left, the SAME request is made
     once more with one fixed corrective line per broken rule (nothing from the first reply is sent back), and the
     reply with fewer broken rules is used; a tie keeps the first. The retry is a second run_ai_task call: it counts
-    again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. Nothing that goes wrong after a successful
-    first call can make the generation fail.
+    again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. allow_retry=False (the evaluation, when its
+    request cap has no room; production never passes it) skips it. The used reply's title is then checked
+    (_drop_unsafe_title). Nothing that goes wrong after a successful first call can make the generation fail.
     """
     prompt = {'facts': facts, 'my_experience': my_experience, 'job_description': job_description, 'tone': tone}
     sources = {'facts': facts, 'my_experience': my_experience, 'job_description': job_description,
@@ -213,11 +241,13 @@ def generate_with_facts(*, facts, job_description, tone, my_experience, user=Non
 
     first_violations = _check_reply(first, **sources) or ()
     used, final_violations = first, first_violations
-    retried, retry, retry_failure_reason = False, None, ''
+    retried, retry, retry_failure_reason, retry_withheld = False, None, '', False
     if first_violations:
         elapsed = time.monotonic() - started
         remaining = PROPOSAL_AI_DEADLINE_SECONDS - elapsed
-        if elapsed <= GUARD_RETRY_LATEST_START_SECONDS and remaining >= AI_MIN_FALLBACK_BUDGET_SECONDS:
+        due = elapsed <= GUARD_RETRY_LATEST_START_SECONDS and remaining >= AI_MIN_FALLBACK_BUDGET_SECONDS
+        retry_withheld = due and not allow_retry
+        if due and allow_retry:
             retried = True
             try:
                 again = dict(
@@ -242,9 +272,12 @@ def generate_with_facts(*, facts, job_description, tone, my_experience, user=Non
 
     logger.info('proposal_guard request_id=%s first=%s final=%s retried=%s',
                 request_id or '-', _rule_ids(first_violations), _rule_ids(final_violations), retried)
+    retry_used = used is not first
+    used, title_violations = _drop_unsafe_title(used, **sources)
     return GuardedGeneration(
         result=used, first_result=first, retry_result=retry, first_violations=first_violations,
         final_violations=final_violations, retried=retried, retry_failure_reason=retry_failure_reason,
+        retry_used=retry_used, retry_withheld=retry_withheld, title_violations=title_violations,
     )
 
 

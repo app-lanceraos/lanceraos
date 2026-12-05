@@ -154,11 +154,22 @@ Fragments, for illustration of the one real finding (the pilot's c12) and of the
 None. The pilot and Run A produced no checker false negative found by the manual read; the one false positive (c06,
 "24 hours") was deliberately left, see section 3.
 
-**04 December 2026 (after Run A; no model call).** The rules `plain_text`, `no_money_time`, `no_invented_experience` and
+**05 December 2026 (after Run A; no model call).** The rules `plain_text`, `no_money_time`, `no_invented_experience` and
 `no_unlisted_tools` moved unchanged to `apps/proposals/guard.py`, which production now calls at runtime;
 `evaluation/checks.py` adapts a case to them. One HARD rule was added, `no_new_links`. No pre-registered result changed.
 Run A was not rescored here (its result files are not on this machine), and no live run has measured `no_new_links` or
 the corrective retry.
+
+**05 December 2026 (second change the same day; no model call).** The policy of `no_new_links` changed: a web address
+with a scheme or `www.`, a domain with a path, an email address and a phone number now have to be in the freelancer's own
+notes or profile (the job post no longer covers them), a bare domain may still come from the job post, addresses are
+compared whole, and a phone-like number must start with `+` or `0` and have nine digits. **This rule has never run against
+live model output (the first live run is Prompt AI-1C), so changing it now does not adjust a checker after seeing
+results, and no pre-registered result changes.** Three patterns of the moved rules were also replaced to remove quadratic
+running time (`plain_text` bullet and heading lines, `no_invented_experience` "N years"), plus the HTML-tag check of
+`plain_text`, rewritten as a scan. Old and new find the same texts on 20,000 seeded random strings each (a test keeps the
+old patterns); the one known exception, a lone carriage return before a bullet or heading mark, cannot occur in a parsed
+model reply. `no_money_time` and `no_unlisted_tools` are unchanged.
 
 ## 8. Prompt revision
 
@@ -184,7 +195,7 @@ was rate limited at a 25-second pause.
 - The checks are patterns. They cannot judge truthfulness against notes (the manual read does, for ten texts).
 - The tool vocabulary has 93 product groups and deliberately leaves out names that are ordinary English words.
 - Only generation is evaluated, not regeneration, and not the fallback model's behaviour (it never ran).
-- Since 04 December 2026 the same guard also runs at runtime, on generation and regeneration; what its corrective retry
+- Since 05 December 2026 the same guard also runs at runtime, on generation and regeneration; what its corrective retry
   changes has not been measured live.
 
 ## 12. How to re-run, and when
@@ -201,10 +212,16 @@ Re-run after **any change to `apps/proposals/prompts.py`** and after **any chang
 (`GROQ_MODEL_QUALITY` / `GROQ_MODEL_FAST`), and record the result here. A full pass is 24 requests and takes about
 12 minutes at a 25-second pause.
 
-Since 04 December 2026 a generation that breaks a runtime rule is asked for once more, so a pass makes 24 or more
+Since 05 December 2026 a generation that breaks a runtime rule is asked for once more, so a pass makes 24 or more
 requests (48 if every reply breaks a rule, not counting fallbacks and HTTP retries). The retry is not paced. Each row
 records the used reply (`rules`) and the first one (`first_rules`, `first_violations`, `final_violations`, `retried`),
 and the summary gains a RUNTIME GUARD table: what the model did first against what the user got.
+
+Also since 05 December 2026: no retry is made unless two requests are left under `--session-cap` (the row says
+`retry_withheld` and the report lists it; such a row's text is not what production would have returned). HTTP retries and
+a model fallback inside one call are counted but cannot be held back, so they can still pass the cap. A model title that
+breaks `plain_text` or `no_new_links` is dropped, as in production: the row's `title` is empty (so the soft rule
+`title_ok` counts it), and `title_dropped` and `dropped_title` record why and what the model wrote.
 
 **Dashboard insights** (Section 14) has its own command and its own, much smaller budget (8 requests per model):
 
