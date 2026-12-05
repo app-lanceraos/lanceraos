@@ -482,6 +482,13 @@ DASHBOARD_INSIGHTS_AI_ENABLED = env.bool('DASHBOARD_INSIGHTS_AI_ENABLED', defaul
 # step the guide does not give, in both the original prompt and the one allowed revision), so the owner decides. Set HELP_AI_ENABLED=True to turn
 # written answers on; with it off Help is search plus the guides.
 HELP_AI_ENABLED = env.bool('HELP_AI_ENABLED', default=False)
+# The two smaller AI suggestions of Proposals (Prompt AI-1B): the rewrite of the freelancer's own text and the follow-up
+# message for an unanswered proposal. Per-feature switches; the global AI_ENABLED overrides both. Off means no model call
+# and no AiCallLog row, and the proposal's `ai_actions` does not offer the feature.
+# BOTH DEFAULT TO False: neither has had its live evaluation yet. Switch one on only after Prompt AI-1C's pre-registered
+# evaluation of it is recorded as a pass in AI_EVALUATION.md.
+PROPOSAL_REFINE_AI_ENABLED = env.bool('PROPOSAL_REFINE_AI_ENABLED', default=False)
+PROPOSAL_FOLLOWUP_AI_ENABLED = env.bool('PROPOSAL_FOLLOWUP_AI_ENABLED', default=False)
 # Where Help's "I couldn't find that" points. EMPTY means "show no contact line". Never put a placeholder address here.
 SUPPORT_EMAIL = env('SUPPORT_EMAIL', default='').strip()
 

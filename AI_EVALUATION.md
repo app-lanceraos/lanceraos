@@ -244,6 +244,14 @@ models. `--session-cap` (default 16) is a hard ceiling on model requests per inv
    written with digits, and the score card already tells the freelancer to add a real figure. `scoring.py` stays
    frozen; revisit only if the product wants it.
 
+## 13a. Two more proposal surfaces (05 December 2026): NOT EVALUATED
+
+The rewrite suggestion (`polish.refine_with_source`) and the follow-up message (`polish.follow_up_with_facts`) were built
+in Prompt AI-1B, backend only. Their prompts are frozen at `REFINE_PROMPT_VERSION = 1` and `FOLLOWUP_PROMPT_VERSION = 1`.
+No live request has been made for either, so there is nothing to report. Their evaluation, with its decision rules, is
+written down in Prompt AI-1C **before** any result is seen. Until a pass is recorded here, `PROPOSAL_REFINE_AI_ENABLED`
+and `PROPOSAL_FOLLOWUP_AI_ENABLED` stay False.
+
 ## 14. Dashboard insights (Prompt 09, 06 November 2026)
 
 **What is measured.** The production path for the Dashboard Insights card: `insights.generate_insight_texts` (the same function

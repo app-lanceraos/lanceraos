@@ -8,10 +8,13 @@ created or changed.
 
 Model words, code checks, human reads: the proposal text is checked by
 guard.py (the same functions the evaluation harness counts). A draft that
-breaks a rule is asked for once more; whatever is still broken is shown to the
-freelancer as a warning computed on read (ai_warnings_for). A model-written
-title that is not safe to show a client is dropped. The guard and the retry can
-never turn a successful generation into a failed one.
+breaks a rule is asked for once more (core.ai_guarded.run_guarded, the one
+retry implementation); whatever is still broken is shown to the freelancer as a
+warning computed on read (ai_warnings_for). A model-written title that is not
+safe to show a client is dropped. The guard and the retry can never turn a
+successful generation into a failed one.
+
+The rewrite suggestion and the follow-up message are in polish.py.
 """
 import logging
 import re
@@ -22,7 +25,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from core.ai import AI_MIN_FALLBACK_BUDGET_SECONDS, AiResult, run_ai_task, strip_model_reply_wrapper
+from core.ai import run_ai_task, strip_model_reply_wrapper
+from core.ai_guarded import DEADLINE_SECONDS, RETRY_LATEST_START_SECONDS, GuardedRun, rule_ids, run_guarded
 from core.events import emit
 
 from . import guard
@@ -35,11 +39,9 @@ AI_FEATURE = 'proposal_generate'
 AI_MAX_TOKENS = 4000          # reasoning tokens count against this; ~3x the measured need for 'medium'
 AI_REASONING_EFFORT = 'medium'  # 'high' ran out of tokens on a proposal-sized task (DECISIONS.md, 02 Nov 2026)
 
-# The corrective retry. A generation is one web request, so the first call and the retry share one deadline: no retry
-# starts later than this into the request, and the retry's own budget ends at the deadline. 60 s stays under the
-# frontend's AI_REQUEST_TIMEOUT_MS (75 s); Daphne runs without an HTTP timeout (DECISIONS.md, 05 December 2026).
-GUARD_RETRY_LATEST_START_SECONDS = 25
-PROPOSAL_AI_DEADLINE_SECONDS = 60
+# The corrective retry's two limits (core/ai_guarded.py explains them); read at call time.
+GUARD_RETRY_LATEST_START_SECONDS = RETRY_LATEST_START_SECONDS
+PROPOSAL_AI_DEADLINE_SECONDS = DEADLINE_SECONDS
 
 PROPOSAL_TEXT_MIN, PROPOSAL_TEXT_MAX = 400, 8000
 TIPS_MIN, TIPS_MAX, TIP_MAX_CHARS = 1, 4, 240
@@ -65,7 +67,8 @@ _TITLE_RE = re.compile(r'^[ \t]*TITLE[ \t]*:[ \t]*(.*)$', re.IGNORECASE | re.MUL
 _BULLET_RE = re.compile(r'^\s*(?:[-*\u2022\u2013]|\d{1,2}[.)])\s*(.*)$')
 
 
-def _clean_line(text):
+def clean_model_text(text):
+    """Model text without control characters (line breaks and tabs stay), look-alike spaces and hyphens folded."""
     return _CONTROL_CHARS_RE.sub('', text.translate(_ASCII_FOLD)).strip()
 
 
@@ -99,7 +102,7 @@ def parse_proposal_reply(text):
     end_marker = next((m for m in end_markers if m.start() >= tips_marker.end()), None)
 
     title_match = _TITLE_RE.search(text[:proposal_marker.start()])
-    title = _clean_line(title_match.group(1)) if title_match else ''
+    title = clean_model_text(title_match.group(1)) if title_match else ''
     if len(title) > MODEL_TITLE_MAX:
         raise ValueError('title is longer than 100 characters.')
 
@@ -121,7 +124,7 @@ def parse_proposal_reply(text):
             tips[-1] = f'{tips[-1]} {line}'
         else:
             tips.append(line)
-    tips = [' '.join(_clean_line(tip).split()) for tip in tips]
+    tips = [' '.join(clean_model_text(tip).split()) for tip in tips]
     tips = [tip for tip in tips if tip]
     if not TIPS_MIN <= len(tips) <= TIPS_MAX:
         raise ValueError('expected 1-4 tips.')
@@ -143,25 +146,12 @@ def build_freelancer_facts(user):
 
 
 @dataclass(frozen=True)
-class GuardedGeneration:
+class GuardedGeneration(GuardedRun):
     """
-    What one proposal generation produced. `result` is the AiResult actually USED (callers read .ok, .data, .model,
-    .failure_reason and .user_message from it); its title is blank if the model's was dropped. retry_used says whether
-    that is the retry's reply. first_violations / final_violations are guard.GuardViolation tuples for the first
-    reply's text and for the used one; title_violations are those that got the used title dropped.
-    retry_failure_reason is empty unless a retry was tried and failed; retry_withheld means one was due but the caller
-    passed allow_retry=False. first_result and retry_result keep both replies as the model wrote them, for the
-    evaluation harness ("what the model did" against "what the user got"); nothing in production reads them.
+    What one proposal generation produced: core.ai_guarded.GuardedRun (the reply used, both replies as written, the
+    broken rules and what happened to the retry) plus title_violations, the guard.GuardViolation tuple that got the
+    used reply's model-written title dropped (`result` then carries a blank title).
     """
-    result: AiResult
-    first_result: AiResult
-    retry_result: AiResult = None
-    first_violations: tuple = ()
-    final_violations: tuple = ()
-    retried: bool = False
-    retry_failure_reason: str = ''
-    retry_used: bool = False
-    retry_withheld: bool = False
     title_violations: tuple = ()
 
 
@@ -171,20 +161,6 @@ def run_generation(user, *, job_description, tone, my_experience, request_id=Non
         facts=build_freelancer_facts(user), job_description=job_description, tone=tone,
         my_experience=my_experience, user=user, request_id=request_id,
     )
-
-
-def _check_reply(result, *, facts, job_description, my_experience, request_id):
-    """guard.check_proposal_text on a successful reply, or None if the guard itself failed (logged, never the text)."""
-    try:
-        return guard.check_proposal_text(
-            result.data['proposal_text'], my_experience=my_experience, job_description=job_description, facts=facts)
-    except Exception:
-        logger.exception('proposal_guard check failed request_id=%s', request_id or '-')
-        return None
-
-
-def _rule_ids(violations):
-    return ','.join(v.rule for v in violations) or 'none'
 
 
 def _drop_unsafe_title(result, *, facts, job_description, my_experience, request_id):
@@ -203,82 +179,52 @@ def _drop_unsafe_title(result, *, facts, job_description, my_experience, request
     except Exception:
         logger.exception('proposal_guard title check failed request_id=%s', request_id or '-')
         return result, ()
-    logger.info('proposal_title_dropped request_id=%s rules=%s', request_id or '-', _rule_ids(violations))
+    logger.info('proposal_title_dropped request_id=%s rules=%s', request_id or '-', rule_ids(violations))
     return cleaned, violations
 
 
 def generate_with_facts(*, facts, job_description, tone, my_experience, user=None, system=False, request_id=None,
-                        allow_retry=True):
+                        allow_retry=True, model=None):
     """
     The one place the generation request is built, sent and checked. run_generation (production) and the evaluation
     harness (apps/proposals/evaluation, `system=True`, invented facts) both call THIS, so what is measured is
     exactly what users get; a test pins that both reach run_ai_task with the same arguments. `system` is
-    forwarded only when true, so production's call to run_ai_task is unchanged.
+    forwarded only when true, so production's call to run_ai_task is unchanged. `model` replaces the quality model
+    for an evaluation only; production never passes it.
 
     If the reply breaks a runtime rule (guard.HARD_RUNTIME_RULES) and there is time left, the SAME request is made
-    once more with one fixed corrective line per broken rule (nothing from the first reply is sent back), and the
-    reply with fewer broken rules is used; a tie keeps the first. The retry is a second run_ai_task call: it counts
-    again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. allow_retry=False (the evaluation, when its
-    request cap has no room; production never passes it) skips it. The used reply's title is then checked
-    (_drop_unsafe_title). Nothing that goes wrong after a successful first call can make the generation fail.
+    once more with one fixed corrective line per broken rule, and the reply with fewer broken rules is used
+    (core.ai_guarded.run_guarded). The retry is a second run_ai_task call: it counts again toward
+    AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. allow_retry=False (the evaluation, when its request cap
+    has no room; production never passes it) skips it. The used reply's title is then checked (_drop_unsafe_title).
+    Nothing that goes wrong after a successful first call can make the generation fail.
     """
     prompt = {'facts': facts, 'my_experience': my_experience, 'job_description': job_description, 'tone': tone}
-    sources = {'facts': facts, 'my_experience': my_experience, 'job_description': job_description,
-               'request_id': request_id}
+    sources = {'facts': facts, 'my_experience': my_experience, 'job_description': job_description}
     extra = {'system': True} if system else {}
     call = dict(
-        feature=AI_FEATURE, user=user, model=settings.GROQ_MODEL_QUALITY, messages=build_generation_messages(**prompt),
+        feature=AI_FEATURE, user=user, model=model or settings.GROQ_MODEL_QUALITY,
+        messages=build_generation_messages(**prompt),
         max_tokens=AI_MAX_TOKENS, reasoning_effort=AI_REASONING_EFFORT,
         parse=parse_proposal_reply, request_id=request_id,
         # Falls back to the smaller model ONLY when the big one is rate-limited or gone (core.ai
         # AI_FALLBACK_REASONS). There is deliberately no second API key: see DECISIONS.md, 02 Nov 2026.
         fallback_model=settings.GROQ_MODEL_FAST, **extra,
     )
-    started = time.monotonic()
-    first = run_ai_task(**call)
-    if not first.ok:
-        return GuardedGeneration(result=first, first_result=first)
-
-    first_violations = _check_reply(first, **sources) or ()
-    used, final_violations = first, first_violations
-    retried, retry, retry_failure_reason, retry_withheld = False, None, '', False
-    if first_violations:
-        elapsed = time.monotonic() - started
-        remaining = PROPOSAL_AI_DEADLINE_SECONDS - elapsed
-        due = elapsed <= GUARD_RETRY_LATEST_START_SECONDS and remaining >= AI_MIN_FALLBACK_BUDGET_SECONDS
-        retry_withheld = due and not allow_retry
-        if due and allow_retry:
-            retried = True
-            try:
-                again = dict(
-                    call, model=first.model,
-                    messages=build_generation_messages(**prompt, retry_rules=[v.rule for v in first_violations]),
-                    total_budget=min(settings.AI_TOTAL_BUDGET_SECONDS, remaining),
-                )
-                if first.fell_back:
-                    del again['fallback_model']  # already on the smaller model: there is nothing further to fall to
-                retry = run_ai_task(**again)
-                if not retry.ok:
-                    retry_failure_reason = retry.failure_reason
-                else:
-                    violations = _check_reply(retry, **sources)
-                    if violations is None:
-                        retry_failure_reason = 'guard_error'  # unjudged text never replaces judged text
-                    elif len(violations) < len(first_violations):
-                        used, final_violations = retry, violations
-            except Exception:
-                logger.exception('proposal_guard retry failed request_id=%s', request_id or '-')
-                retry_failure_reason = 'error'
-
-    logger.info('proposal_guard request_id=%s first=%s final=%s retried=%s',
-                request_id or '-', _rule_ids(first_violations), _rule_ids(final_violations), retried)
-    retry_used = used is not first
-    used, title_violations = _drop_unsafe_title(used, **sources)
-    return GuardedGeneration(
-        result=used, first_result=first, retry_result=retry, first_violations=first_violations,
-        final_violations=final_violations, retried=retried, retry_failure_reason=retry_failure_reason,
-        retry_used=retry_used, retry_withheld=retry_withheld, title_violations=title_violations,
+    outcome = run_guarded(
+        call,
+        check=lambda data: guard.check_proposal_text(data['proposal_text'], **sources),
+        build_retry_args=lambda first, violations: {
+            'messages': build_generation_messages(**prompt, retry_rules=[v.rule for v in violations])},
+        allow_retry=allow_retry, latest_retry_start=GUARD_RETRY_LATEST_START_SECONDS,
+        deadline=PROPOSAL_AI_DEADLINE_SECONDS, run=run_ai_task, clock=time.monotonic,
+        # Generation's own log lines keep this module's logger and their wording from before the runner was shared.
+        log=logger, log_label='proposal_guard',
     )
+    if not outcome.result.ok:
+        return GuardedGeneration(**vars(outcome))
+    used, title_violations = _drop_unsafe_title(outcome.result, request_id=request_id, **sources)
+    return GuardedGeneration(**dict(vars(outcome), result=used), title_violations=title_violations)
 
 
 def ai_warnings_for(proposal):

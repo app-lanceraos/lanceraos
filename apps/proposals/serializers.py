@@ -25,14 +25,15 @@ from apps.clients.models import Client
 from apps.clients.serializers import validate_currency_code
 
 from . import scoring
-from .models import MAX_AMOUNT, TONE_CHOICES, Proposal, ProposalItem, _today
+from .models import BODY_MAX, MAX_AMOUNT, TONE_CHOICES, Proposal, ProposalItem, _today
+from .polish import REFINE_MIN_CHARS, ai_actions_for
+from .prompts import FOLLOWUP_ANGLE_TEXT, REFINE_ACTION_TEXT
 from .services import ai_warnings_for
 
 TITLE_MAX = 200
 JOB_DESCRIPTION_MAX = 6000
 JOB_DESCRIPTION_MIN_FOR_AI = 50
 MY_EXPERIENCE_MAX = 1500
-BODY_MAX = 8000
 PAYMENT_TERMS_MAX = 1000
 MAX_SCOPE_SECTIONS = 10
 SCOPE_TITLE_MAX = 120
@@ -216,6 +217,8 @@ class ProposalDetailSerializer(serializers.ModelSerializer):
     (apps/proposals/scoring.py) and, for an AI-written draft, the rule
     warnings (`ai_warnings`, apps/proposals/guard.py) — both computed on every
     read, never stored, so neither can go stale against an edited body.
+    `ai_actions` says which AI suggestions may be offered right now
+    (apps/proposals/polish.py: the same functions the two endpoints check).
 
     Owner-only. `view_token` itself is never a key; the client link is exposed
     as `public_url` (None for a draft, which has no public page). The client's
@@ -229,6 +232,7 @@ class ProposalDetailSerializer(serializers.ModelSerializer):
     word_count = serializers.IntegerField(read_only=True)
     quality = serializers.SerializerMethodField()
     ai_warnings = serializers.SerializerMethodField()
+    ai_actions = serializers.SerializerMethodField()
     converted_invoice = serializers.UUIDField(source='converted_invoice_id', read_only=True)
     public_url = serializers.SerializerMethodField()
 
@@ -239,7 +243,7 @@ class ProposalDetailSerializer(serializers.ModelSerializer):
             'job_description', 'my_experience', 'body', 'ai_tips', 'ai_generated', 'ai_generated_at', 'ai_model',
             'currency', 'scope_sections', 'payment_terms', 'tax_rate', 'discount_amount', 'subtotal',
             'tax_amount', 'total', 'valid_until', 'status', 'is_editable', 'is_expired', 'items',
-            'word_count', 'quality', 'ai_warnings', 'sent_via', 'sent_at', 'viewed_at', 'responded_at', 'withdrawn_at',
+            'word_count', 'quality', 'ai_warnings', 'ai_actions', 'sent_via', 'sent_at', 'viewed_at', 'responded_at', 'withdrawn_at',
             'response_message', 'converted_invoice', 'public_url', 'created_at', 'updated_at',
         ]
         read_only_fields = fields
@@ -249,6 +253,9 @@ class ProposalDetailSerializer(serializers.ModelSerializer):
 
     def get_ai_warnings(self, obj):
         return ai_warnings_for(obj)
+
+    def get_ai_actions(self, obj):
+        return ai_actions_for(obj)
 
     def get_public_url(self, obj):
         return None if obj.status == 'draft' else obj.public_url
@@ -274,6 +281,18 @@ class GenerateRequestSerializer(serializers.Serializer):
             request = self.context['request']
             self.fields['client'] = serializers.PrimaryKeyRelatedField(
                 queryset=Client.objects.filter(user=request.user), required=False, allow_null=True)
+
+
+class RefineRequestSerializer(serializers.Serializer):
+    """Input to refine-ai: the text the user is looking at (not the stored body) and what to do to it."""
+    action = serializers.ChoiceField(choices=list(REFINE_ACTION_TEXT))
+    text = serializers.CharField(min_length=REFINE_MIN_CHARS, max_length=BODY_MAX)
+
+
+class FollowUpRequestSerializer(serializers.Serializer):
+    """Input to follow-up-ai; both optional (the proposal's tone, and an angle chosen from the days since sent)."""
+    tone = serializers.ChoiceField(choices=TONE_CHOICES, required=False)
+    angle = serializers.ChoiceField(choices=list(FOLLOWUP_ANGLE_TEXT), required=False)
 
 
 # ══════════════════════════════════════════════════════════════════

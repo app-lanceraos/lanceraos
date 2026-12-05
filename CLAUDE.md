@@ -117,11 +117,16 @@ Every module must follow them exactly.
    in core/ai.py. Never call the Groq API directly from views.
    Feature code calls core.ai.run_ai_task() (never raw HTTP), and never
    inside transaction.atomic() or while holding select_for_update() locks.
+   A feature that asks again when a reply breaks a rule goes through core/ai_guarded.run_guarded (05 December 2026:
+   ONE retry/deadline/selection implementation, never a second copy); its checks are pure guards, and number checks
+   start from core/ai_guards.py (digits and spelled-out numbers). The Dashboard insights keep their own copy of the
+   number check until their own step migrates them.
    run_ai_task takes an optional fallback_model: if the first model is rate_limited or
    model_unavailable (only those two) it retries once on the smaller model inside the same
    time budget, one AiCallLog row per model call. There is deliberately NO second API key
    (Groq limits are per organization; see DECISIONS.md, 02 November 2026).
-   AI features so far: Proposals (the first; since 05 December 2026 its proposal text is checked by the pure guard
+   AI features so far: Proposals (the first; its rewrite suggestion and follow-up message, 05 December 2026, are
+   backend only and OFF by default, see Module 6; since 05 December 2026 its proposal text is checked by the pure guard
    apps/proposals/guard.py, asked for once more when it breaks a rule, and what is still broken is shown as a warning
    computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
    function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
@@ -412,6 +417,9 @@ lanceraos/                          <- Django project root
 │   ├── asgi.py                     <- ASGI config (Daphne + Channels)
 │   └── wsgi.py                     <- WSGI fallback entrypoint
 ├── core/
+│   ├── ai_guarded.py      ← run_guarded: the ONE guarded run (check, one corrective retry, deadline, choose the better
+│   │                         reply) every retrying AI feature uses; imports nothing from apps/ (05 December 2026)
+│   ├── ai_guards.py       ← pure number checks over AI text (digits and spelled numbers), standard library only
 │   ├── ai.py              ← The ONLY module that talks to Groq: call_groq (hard time budget, typed
 │   │                         AiError reasons), run_ai_task (the one function features call — kill
 │   │                         switch, can_use_ai plan seam, per-user hourly limit, AiCallLog row,
@@ -551,7 +559,8 @@ lanceraos/                          <- Django project root
 │   │                                  shared helpers (apps.invoices.kpis, core.*) from other apps;
 │   │                                  NO other app may import it (AST-tested).
 │   ├── proposals/                  <- Proposals + AI writer (guard.py: the pure rules over AI proposal text, run by
-│   │                                  production and by evaluation/ alike, 05 December 2026)
+│   │                                  production and by evaluation/ alike, 05 December 2026; polish.py: the rewrite suggestion
+│   │                                  and the follow-up message, checked by the pure polish_guard.py, both OFF by default)
 │   ├── contracts/                  <- Contracts + digital signing — BUILT (backend 10 November 2026, Prompt 22; pages and four backend follow-ups Prompt 23: send-check, the 600/hour PATCH limit, the per-status PDF note, management/commands/export_contract_fixtures.py): models.py (one
 │   │                                  table, Contract), clauses.py (the five templates as data, CLAUSE_LIBRARY_VERSION), integrity.py (the
 │   │                                  SHA-256 fingerprint: pure), services.py (create from a template or an accepted proposal, text
@@ -925,7 +934,8 @@ Legal pages (15 November 2026): the final Privacy Policy and Terms of Service, o
 version string. `frontend/src/pages/PrivacyPolicy.jsx` (`/privacy`, 16 sections) and
 `TermsOfService.jsx` (`/terms`, 22 sections) render the legal texts VERBATIM through
 `components/LegalContent.jsx` (a contents block, `Section`/`SubHeading`, `MailLink`, no draft
-banner). `CURRENT_TERMS_VERSION` in `apps/users/constants.py` (`2026-11-15`, an ISO date)
+banner). `CURRENT_TERMS_VERSION` in `apps/users/constants.py` (`2026-12-05` since 05 December 2026: section 6 of
+the Privacy Policy gained the rewrite and follow-up data flows; an ISO date)
 is the "Version" shown on both pages and what `User.terms_version` records at registration
 and Google onboarding; it is bumped whenever a right or a duty in either document changes.
 STANDING RULE (STANDARDS.md, "Legal pages stay true"): any change to a cookie, a third-party
@@ -3348,6 +3358,23 @@ profession and the user's own my_experience reach the model (allowlist in prompt
 Quality score (1-10) is computed by CODE, not the model (apps/proposals/scoring.py): 7 deterministic,
 explainable checks. This REVERSES this section's earlier "the AI returns a quality score".
 
+Rewrite suggestion and follow-up message (BUILT, backend only, 05 December 2026, Prompt AI-1B; no page calls them yet):
+Both live in apps/proposals/polish.py (builders `refine_with_source` / `follow_up_with_facts`, the ones the evaluation
+will call), are checked by the pure apps/proposals/polish_guard.py, retry once through core/ai_guarded.run_guarded and
+return what is still broken as `warnings`. Neither writes to a proposal and neither sends anything; the only row is
+core.AiCallLog. Both are OFF by default (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`; the global
+`AI_ENABLED` overrides) until a pre-registered live evaluation passes (Prompt AI-1C); prompts frozen at version 1.
+A switched-off feature answers 200 with `reason: "ai_off"` and makes no model call (the Help convention).
+The proposal detail has `ai_actions` ({refine, follow_up}), computed on read by the same functions the endpoints check.
+- POST /api/proposals/{id}/refine-ai/ {action: shorter|clearer|professional|friendly|technical, text: 120-8000 chars}
+  (draft only, 403 otherwise) -> {text, words_before, words_after, warnings, model}. The text is the one in the REQUEST:
+  the editor autosaves, so the server never overwrites the stored body. 30 model calls/hour/user.
+- POST /api/proposals/{id}/follow-up-ai/ {tone?, angle?: check_in|questions|close_loop} (sent or viewed, not expired,
+  at least 2 days since sending; else 409 with reason not_sent | not_awaiting_response | expired | too_early)
+  -> {subject, message, days_since_sent, angle, tone, warnings, model}. The model is told ONLY the title, the days, the
+  tone and the angle; it writes {CLIENT_NAME} and {MY_NAME} and code puts the names in after the checks. The subject is
+  built by code. The default angle follows the days (2-4 check_in, 5-9 questions, 10+ close_loop). 15 calls/hour/user.
+
 Key API endpoints — built (part 1):
 - GET/POST /api/proposals/ (paginated like invoice_list; ?status= ?search=; POST = manual create)
 - GET/PUT/DELETE /api/proposals/{id}/ (PUT and DELETE: draft only; detail includes `quality` and `ai_warnings`, never view_token).
@@ -3716,7 +3743,7 @@ segfault on this dev machine, not a real failure, see DECISIONS.md), incl. the 1
 | Payments + Expenses  | Reports built, backend (08 Nov 2026, Prompt 16): P&L and Statement of Income as JSON and PDF, `rollup.summarize_range`, one rounding rule; tax figures, comparison and export are not built. Expense ledger built, backend only (08 Nov 2026, Prompt 14): `Expense` model + `payments.0004_expense`, the seven `/api/expenses/` routes, `expense_*` modules, the shared `rollup.py` engine, `check_payment_ledger` expense checks. Receipts, recurring/imported expenses, P&L not built. Import engine built, backend only (08 Nov 2026, Prompt 12): Wise preset + column mapping + duplicate detection + preview/commit/undo + `RateResolver`, migration `payments.0003`. Payments core built (07 Nov 2026): Payment ledger, CRUD, link/unlink to invoices, summary, rates frozen per payment date, backfill of the 20 dev-DB payments, `check_payment_ledger`; `GET /api/payments/currencies/` (08 Nov). Not built: expenses, P&L, certificate, alerts | Payments page built (08 Nov 2026): `/payments` with KPI strip, 12-month chart, by-source card, filterable list, add/edit with duplicate step, side panel, link/unlink; plus "Use a Payment I Already Recorded" in the invoice's Add Payment popup; import SCREENS built (08 Nov 2026, Prompt 13): an Import dialog (file + source, check columns, review every row, import, undo, past imports) opened from the page header / empty state / mobile menu, and "Imported from" + "Transaction ID" in the side panel; Expenses page built (08 Nov 2026, Prompt 15): `/expenses` with KPI strip (each card shows how much is marked deductible), 12-month spending chart, by-category card, filterable list, add / edit / duplicate / delete with the after-saving duplicate step and the fee double-counting warning, no side panel; plus two import-dialog fixes (stale "Past imports", closing mid-undo); report pages built (09 Nov 2026, Prompt 17): `/pnl` (period + currency selects, headline numbers, chart, month table, by-source and by-category cards, notes, PDF) and `/income-certificate` ("Income Statement": options, preview, printed identity, PDF) | backend suite 2043 -> 2178 passing (135 new; `python manage.py test --keepdb`; new tests are in the gitignored `apps/*/tests/`); 08 Nov 2026 (Payments page): backend 2186 passing (8 new, `test_currencies.py`); 08 Nov 2026 (import engine, Prompt 12): backend 2419 passing (233 new, `apps/payments/tests/test_import_*.py`, gitignored), frontend unchanged at 1325 of 1326 passing (160 new in `__tests__/`; the 1 failure is the pre-existing `SecuritySection.test.jsx`) | 08 Nov 2026 (expenses ledger, Prompt 14): backend 2419 -> 2563 passing (144 new, gitignored `apps/*/tests/`; the income-summary golden master is one of them); frontend untouched | 08 Nov 2026 (reports, Prompt 16): backend 2563 -> 2635 passing (new tests in the gitignored `apps/*/tests/`), frontend untouched | 09 Nov 2026 (report pages, Prompt 17): frontend 1640 -> 1816 passing (new tests in gitignored `__tests__/`; the 1 failure is the pre-existing `SecuritySection.test.jsx`), backend untouched (2635 OK) | 08 Nov 2026 (Expenses page, Prompt 15): frontend 1472 -> 1640 passing (168 new in `__tests__/`, gitignored; the 1 failure is the pre-existing `SecuritySection.test.jsx`), backend untouched | In progress |
 | FBR Tax              | Built (10 Nov 2026, Prompt 20): `apps.tax` (no model, no migration) — overview, law, slab calculator, summary PDF; Prompt 21 changed one sentence (overview note 3) | Built (10 Nov 2026, Prompt 21): `/tax` (Estimate, Calculator, How this works), the summary PDF download, the Settings > Tax & PSEB text fix | backend `apps.tax` tests (untracked); frontend 1979 -> 2112 tests (133 new, gitignored; the 1 failure is the pre-existing `SecuritySection.test.jsx`) | Built (no AI, no Pro gating; pre-launch accountant review still required) |
 | Health Score         | Built (09 Nov 2026, Prompt 18): `apps/health` (no model, no migration) — `GET /api/health/score/` and `/mini/`; five areas, rescaled total, computed tips | Built (09 Nov 2026, Prompt 19): `/health` (window pills, score + grade, radar, "Where to start", five area cards, notes) and the Dashboard "Financial health" widget | backend `apps.health` tests (untracked, see DECISIONS.md); frontend 1816 -> 1979 tests (162 new, gitignored; the 1 failure is the pre-existing `SecuritySection.test.jsx`) | Built (no AI, no history, no Pro gating) |
-| Proposals            | Built: part 1 (model, CRUD, code-computed score, AI generation) and part 2 (send by email/link, public no-login page, accept/decline, withdraw, duplicate, idempotent convert to draft invoice, audit + bell/email) | Built: part A (list, create, autosaving draft editor, score/tips) and part B (Send dialog with pre-flight and verify-by-checking, the client's public page `/proposal/:token`, withdraw, convert to invoice, activity timeline, client link, client's answer, in-app Preview) — 04 Nov 2026 | backend 479 passing (`apps.proposals` 299 + `core` 181; untouched by part B); frontend 1037 of 1038 passing (221 new for part B; the 1 failure is the pre-existing `SecuritySection.test.jsx`) | Complete; real-deployment smoke tests (DEPLOYMENT.md Section 8, items 12-16) still to run |
+| Proposals            | Built: part 1 (model, CRUD, code-computed score, AI generation) and part 2 (send by email/link, public no-login page, accept/decline, withdraw, duplicate, idempotent convert to draft invoice, audit + bell/email) | Built: part A (list, create, autosaving draft editor, score/tips) and part B (Send dialog with pre-flight and verify-by-checking, the client's public page `/proposal/:token`, withdraw, convert to invoice, activity timeline, client link, client's answer, in-app Preview) — 04 Nov 2026 | backend 479 passing (`apps.proposals` 299 + `core` 181; untouched by part B); frontend 1037 of 1038 passing (221 new for part B; the 1 failure is the pre-existing `SecuritySection.test.jsx`); 05 December 2026 (rewrite and follow-up suggestions, backend): full backend suite 3592 -> 3734 OK, `apps.proposals` 590 + `core` 225, frontend 2988 of 2988 | Complete; real-deployment smoke tests (DEPLOYMENT.md Section 8, items 12-16) still to run |
 | Contracts            | Built (10 Nov 2026, Prompt 22): `apps/contracts` (one table, five templates as data, send with both sides signing by typing a name, public sign/decline page API, SHA-256 fingerprint checked at signing, signed PDF, audit + bell + emails, Celery `send_signed_copies`); Prompt 23 added `GET .../send-check/`, the 600/hour PATCH limit, the per-status PDF signing sentence and the `export_contract_fixtures` command | Built (10 Nov 2026, Prompt 23): `/contracts`, `/contracts/new`, `/contracts/:id` and the public `/contract/:token`; the generic `useDraftAutosave`; "Create contract" on an accepted proposal | backend `apps/contracts/tests/` + `apps/invoices/tests/test_contract_pdf.py` (untracked); frontend 2538 of 2539 (the 1 failure is the pre-existing `SecuritySection.test.jsx`; new tests in gitignored `*.test.*`) | Built (no AI, no Pro gating; a lawyer must read `CONTRACTS_LAW.md` and the wording before public launch) |
 | Subscriptions        | -       | -        | -     | Not started |
 | Dashboard            | Built: apps/dashboard (no models, no migration) — GET /api/dashboard/summary/ with per-section isolation (the invoice KPI maths extracted to apps/invoices/kpis.py, invoice_summary output byte-identical); AI insights, 06 Nov 2026: `GET /api/dashboard/insights/` (prompts.py, insight_facts.py, insights.py, evaluation.py + `evaluate_dashboard_insights`), the per-feature switch `DASHBOARD_INSIGHTS_AI_ENABLED` DEFAULTS TO OFF | Built: `/dashboard` (greeting, 4 KPI cards, 6-month chart, Needs attention, Upcoming recurring, Recent activity, Exchange rates, the Insights card and the Financial health widget, 09 Nov 2026), now the landing page | backend `apps/dashboard/tests/` 150 passing (54 summary + 96 insights); frontend `Dashboard.test.jsx`, `Dashboard.health.test.jsx`, `DashboardInsightsCard.test.jsx`, `DashboardHealthCard.test.jsx`, `dashboardHelpers.test.js`, `App.dashboard.test.jsx`, a Dashboard case in `AppShell.test.jsx` | Built (04 Nov 2026); AI insights card built, text off by default (06 Nov 2026); Financial health widget built (09 Nov 2026) |
@@ -3752,6 +3779,9 @@ GROQ_MODEL_VISION=
 # AI_ENABLED=True (kill switch), AI_REQUEST_TIMEOUT_SECONDS=25,
 # AI_TOTAL_BUDGET_SECONDS=40 (hard ceiling 60), AI_MAX_RETRY_WAIT_SECONDS=8,
 # AI_RATE_LIMIT_PER_HOUR=20 (per user, per feature)
+# Proposals' rewrite suggestions and follow-up messages (05 December 2026). Optional booleans, BOTH DEFAULT False;
+# the global AI_ENABLED overrides them. Do not switch on before AI_EVALUATION.md records a pass (Prompt AI-1C).
+# PROPOSAL_REFINE_AI_ENABLED=False, PROPOSAL_FOLLOWUP_AI_ENABLED=False
 RESEND_API_KEY=
 DEFAULT_FROM_EMAIL=LanceraOS <noreply@lanceraos.com>
 # (RESEND_FROM_EMAIL was listed here earlier but no code ever read it — core/email.py reads

@@ -513,6 +513,24 @@ Smoke tests, once both are live: **(1)** `/privacy` shows "Privacy Policy", "Las
 4. **The facts the pages state about operations are true on the day.** Check: the application server and database really are in the Sydney region (Appendix D), the nightly `deploy/backup.sh` cron exists and keeps 14 dumps (Appendix D.4), Cloudflare Email Routing for `reply+<token>@lanceraos.com` forwards to the webhook, and the staff panel is limited to named people. If hosting moves to Railway, update section 7 and section 8 of the Privacy Policy in the same change.
 5. **Know the gaps the pages admit** (DECISIONS.md, 15 November 2026): anonymization does not scrub client, invoice, payment, proposal or contract records or the signature image, and old shared links keep working until the records are deleted; the audit, request and AI logs have no retention task; Google Fonts and Google's sign-in script load on every page; data requests are handled by hand. Each is a promise to handle on request until it is built; when one is built, change section 10 (or 7 and 9) of the Privacy Policy in the same change.
 
+## 7q. AI rewrite and follow-up suggestions (05 December 2026, Prompt AI-1B) **[U]**
+
+Backend plus the two legal pages. **No migration, no new dependency, no new service, no worker or Beat change.** Deploy
+order: the web service (it carries the new terms version string and the two endpoints), then Vercel (the Privacy Policy
+paragraph and the new version on both legal pages).
+
+Two new OPTIONAL environment variables, both booleans, **both default False**: `PROPOSAL_REFINE_AI_ENABLED` (rewrite
+suggestions) and `PROPOSAL_FOLLOWUP_AI_ENABLED` (follow-up messages). The global `AI_ENABLED` overrides both.
+**Gate: do not set either to True before `AI_EVALUATION.md` records a pass for that feature (Prompt AI-1C).** Groq Zero
+Data Retention (7p, gate 2) applies to them too. No page calls these endpoints yet.
+
+Smoke tests with both flags unset: **(1)** the detail of a proposal carries `"ai_actions": {"refine": false,
+"follow_up": false}`; **(2)** `POST /api/proposals/<id>/refine-ai/` on your own draft with
+`{"action": "shorter", "text": "<at least 120 characters>"}` answers **200** `{"text": null, "reason": "ai_off", ...}` and
+writes no `core.AiCallLog` row; **(3)** `/privacy` and `/terms` show "Last updated: 5 December 2026 · Version 2026-12-05".
+Rollback: redeploy the previous web image and Vercel deployment; nothing is migrated, and `User.terms_version` rows
+written with the new string are harmless.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

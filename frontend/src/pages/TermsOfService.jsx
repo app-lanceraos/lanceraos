@@ -1,6 +1,6 @@
 // src/pages/TermsOfService.jsx
 //
-// The final Terms of Service (version 2026-11-15), rendered verbatim from the text Ali Amir's legal
+// The final Terms of Service (version 2026-12-05), rendered verbatim from the text Ali Amir's legal
 // draft supplied. Do not reword it here: a change to what LanceraOS does that touches a right or a
 // duty must change this file AND the Privacy Policy in the same change, and bump
 // CURRENT_TERMS_VERSION in apps/users/constants.py (STANDARDS.md, "Legal pages stay true").
@@ -50,8 +50,8 @@ export default function TermsOfService() {
   return (
     <LegalPageShell
       title="Terms of Service"
-      lastUpdated="15 November 2026"
-      version="2026-11-15"
+      lastUpdated="5 December 2026"
+      version="2026-12-05"
       related={{ to: '/privacy', label: 'Privacy Policy' }}
     >
       <LegalContents items={SECTIONS} />

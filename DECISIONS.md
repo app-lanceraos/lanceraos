@@ -16642,3 +16642,66 @@ browser and are not swept. Like all backend tests it is gitignored (`core/tests/
 
 **P3 — Left alone.** A reader quirk met while testing, older than this change: while the delimiter is being chosen, a data
 line over 4,000 characters among the first 20 lines refuses a good comma file as `bad_csv`.
+
+## 05 December 2026 — One shared guarded runner, and two AI suggestions: rewrite and follow-up (Prompt AI-1B)
+
+Backend, plus the two legal pages. New: `core/ai_guarded.py`, `core/ai_guards.py`, `apps/proposals/polish.py`,
+`apps/proposals/polish_guard.py`, two routes, two settings. Changed: `apps/proposals/services.py` (now calls the shared
+runner), `prompts.py` (additions only; the generation prompt, `TONE_GUIDANCE`, `REPLY_FORMAT` and `scoring.py` are
+untouched, and a test pins the generated messages by hash), `serializers.py`, `views.py`, `urls.py`, `models.py`
+(`BODY_MAX` moved there from the serializers). No migration, no new dependency, no live model call, no email.
+
+**D1 — One runner, extracted now.** `core/ai_guarded.run_guarded` holds the retry flow of Prompt AI-1A: first attempt,
+pure check, one corrective retry within 25 s of the start and a 60 s deadline, same model as the first reply (no further
+fallback if it had fallen back), fewer distinct broken rules wins, a tie or a failed retry keeps the first, and a guard
+that raises never fails a good generation. `generate_with_facts` is a thin caller. It imports nothing from `apps/`;
+violations are anything with `.rule` and `.detail`. The existing generation, view and evaluation tests pass unedited.
+*Rejected:* three copies of the retry code (generation, rewrite, follow-up, with more features coming): the deadline and
+the tie rules would drift apart. Proposal generation keeps its own logger and the log line `proposal_guard ...` (its
+tests pin the exact line); new features log `ai_guard feature=<name> ...`.
+
+**D2 — The rewrite is a suggestion; the server never overwrites.** The endpoint takes the text the person is looking at
+and returns a suggestion. *Rejected:* rewriting the stored body: the editor autosaves, so a server write would race it
+and could erase the latest edits.
+
+**D3 — The follow-up model is told no personal data and writes no name.** It gets the title (as delimited data), the days
+since sending, the tone and a fixed angle. It writes `{CLIENT_NAME}` and `{MY_NAME}`; code substitutes them after the
+guard (the text is split at the client token before either name goes in, so a name that looks like a token is never
+replaced). It is not told whether the proposal was opened, and a guard rule blocks wording that claims it. *Rejected:*
+sending the client's name: it buys one word of the greeting at the price of a client's name going to the provider.
+A title is free text: a name the freelancer put in a title does go to the provider, and the Privacy Policy says so.
+
+**D4 — Retry, then warn; never block.** What still breaks a rule after the one retry comes back as `warnings` beside the
+text; the person edits before copying. *Rejected:* refusing to return it: the checks have false positives.
+
+**D5 — Both features default OFF** (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`) until the
+pre-registered evaluation of Prompt AI-1C passes. Switched off answers 200 with `reason: "ai_off"`, as Help does: no
+model call, no `AiCallLog` row. Prompts are frozen at version 1.
+
+**D6 — Not built here:** sending a follow-up from LanceraOS (Prompt AI-2 builds one "send a message to a client" path),
+any frontend component, the live evaluation, and anything in `apps/dashboard` or `apps/help`.
+
+**Choices the prompt left open.** (a) `ai_actions` and the two views read the same `polish.refine_blocker` /
+`follow_up_blocker`; an ineligible proposal is refused before the body is validated and before the switch is looked at.
+(b) The two new builders take their own tags and every reply marker out of user text by REPLACING a character, not
+removing the match, so one linear pass cannot be undone by what is left (`prompts.sanitize_polish_text`); a title also
+loses every brace. The generation prompt does not use it. (c) With no display name, the sign-off line that held only the
+name is removed; with no client name the greeting says "there". The name is the profile's display name, never the
+business name or the username. (d) Both reply formats require the closing `===END===`. (e) New rules have their own
+warning and retry wording: the proposal guard's messages name sources ("your experience notes or profile") that a
+rewrite does not have.
+
+**Number guard.** `core/ai_guards.py` copies the number semantics of `apps/dashboard/insights.py` (tokens, normal form,
+spelled words, "one" left out, compounds rejected). Dashboard insights are migrated onto it in the Insights step, not
+here; until then a test fails if the two word lists or tokenisers differ.
+
+**Legal.** Privacy Policy section 6 gained the two data flows, both described as off unless switched on. A new thing we
+may do with data bumps the version (STANDARDS.md), so `CURRENT_TERMS_VERSION` and both pages are `2026-12-05`. No
+wording in the Terms changed. Users who accepted an earlier version are not asked again (unchanged rule).
+
+**Known limits, not fixed.** The follow-up guard allows no number but the days and no web address at all, so a title with
+a figure or a domain in it ("5 page site", "Booking.com sync") raises a warning when the message repeats it; its view and
+pressure rules are fixed word lists ("order tracking" in a title trips one, "expiring" slips past another). The rewrite
+guard does not judge experience claims or promises that carry no figure, tool or link, and tool names are matched as in
+the proposal guard, whose source test is a substring one ("excellent" allows "Excel").
+

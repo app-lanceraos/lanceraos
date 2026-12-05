@@ -1,7 +1,8 @@
 # apps/proposals/views.py
 """
 Proposals: list/create, detail/update/delete, the two AI-generate endpoints
-(part 1) and send / withdraw / duplicate / convert-to-invoice (part 2). The
+(part 1), the two AI suggestions (rewrite, follow-up message: nothing is saved
+or sent) and send / withdraw / duplicate / convert-to-invoice (part 2). The
 public client page is views_public.py. Function views only (@api_view),
 everything scoped to the authenticated user; another user's proposal is a 404,
 never a 403.
@@ -31,15 +32,18 @@ from rest_framework.response import Response
 from apps.clients.models import Client
 from apps.invoices.models import Invoice, InvoiceItem
 from apps.users.models import User
+from core.ai import AI_USER_MESSAGES
 from core.email import send_client_facing_email, sender_display_name
 from core.events import emit
 
+from . import polish, polish_guard
 from .emails import build_client_proposal_email
 from .models import Proposal, ProposalItem, _today
 from core.ratelimit import rate_limited
 from .serializers import (
-    ConfirmSerializer, ConvertRequestSerializer, GenerateRequestSerializer, ProposalDetailSerializer,
-    ProposalListSerializer, ProposalSerializer, SendRequestSerializer, JOB_DESCRIPTION_MIN_FOR_AI, TITLE_MAX,
+    ConfirmSerializer, ConvertRequestSerializer, FollowUpRequestSerializer, GenerateRequestSerializer,
+    ProposalDetailSerializer, ProposalListSerializer, ProposalSerializer, RefineRequestSerializer,
+    SendRequestSerializer, JOB_DESCRIPTION_MIN_FOR_AI, TITLE_MAX,
 )
 from .services import ProposalNotEditable, apply_regeneration, run_generation, save_new_proposal
 
@@ -283,6 +287,118 @@ def proposal_generate_ai(request, pk):
     except ProposalNotEditable:
         return _error(NOT_DRAFT_MESSAGE, status.HTTP_403_FORBIDDEN)
     return Response(_detail(proposal))
+
+
+# ══════════════════════════════════════════════════════════════════
+# AI SUGGESTIONS — rewrite and follow-up message. Neither writes to a
+# proposal and neither sends anything; the only row is core.AiCallLog.
+# ══════════════════════════════════════════════════════════════════
+
+_FOLLOW_UP_REFUSALS = {
+    'not_sent': 'This proposal has not been sent yet.',
+    'not_awaiting_response': 'This proposal is no longer waiting for an answer.',
+    'expired': 'This proposal has expired.',
+}
+
+
+def _ai_switched_off(**empty):
+    """The Help convention: a feature that is switched off is a 200 that says so, never an HTTP error."""
+    return Response({**empty, 'reason': 'ai_off', 'notice': AI_USER_MESSAGES['disabled']})
+
+
+def _ai_not_allowed():
+    return _error(AI_USER_MESSAGES['not_allowed'], status.HTTP_403_FORBIDDEN, reason='not_allowed')
+
+
+def _too_early_message(proposal):
+    wait = polish.FOLLOW_UP_MIN_DAYS - polish.whole_days_since_sent(proposal)
+    days = 'day' if wait == 1 else 'days'
+    return f'It is too early to follow up on this proposal. Please wait {wait} more {days}.'
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def proposal_refine_ai(request, pk):
+    """
+    A suggested rewrite of the text in the request (not of the stored body: the
+    editor autosaves, and overwriting here would race it). Draft only (403).
+    Body: {"action": shorter|clearer|professional|friendly|technical, "text"}.
+    200: {text, words_before, words_after, warnings, model}; with the feature
+    switched off, 200 {text: null, reason: "ai_off", notice}. Writes nothing to
+    the proposal. 30 model calls/hour per user (a corrective retry counts).
+    """
+    proposal = get_object_or_404(Proposal, pk=pk, user=request.user)
+    blocker = polish.refine_blocker(proposal, request.user)
+    if blocker == 'not_draft':
+        return _error(NOT_DRAFT_MESSAGE, status.HTTP_403_FORBIDDEN)
+    serializer = RefineRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return _validation_error(serializer.errors)
+    if blocker == 'ai_off':
+        return _ai_switched_off(text=None)
+    if blocker == 'not_allowed':
+        return _ai_not_allowed()
+
+    text = serializer.validated_data['text']
+    result_run = polish.refine_with_source(
+        text=text, action=serializer.validated_data['action'], user=request.user,
+        request_id=getattr(request, 'request_id', None),
+    )
+    result = result_run.result
+    if not result.ok:
+        return _ai_failure_response(result)
+    suggestion = result.data['text']
+    return Response({
+        'text': suggestion, 'words_before': len(text.split()), 'words_after': len(suggestion.split()),
+        'warnings': polish.warnings_for(result_run.final_violations, polish_guard.REFINE_WARNING_MESSAGES),
+        'model': result.model,
+    })
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def proposal_follow_up_ai(request, pk):
+    """
+    A suggested follow-up message for a proposal that was sent and not answered.
+    Body (all optional): {"tone", "angle": check_in|questions|close_loop}.
+    409 with a `reason` when the proposal is not eligible (not_sent,
+    not_awaiting_response, expired, too_early). 200: {subject, message,
+    days_since_sent, angle, tone, warnings, model}; with the feature switched
+    off, 200 {subject: null, message: null, reason: "ai_off", notice}.
+    Nothing is stored or sent. 15 model calls/hour per user (a retry counts).
+    """
+    proposal = get_object_or_404(Proposal, pk=pk, user=request.user)
+    blocker = polish.follow_up_blocker(proposal, request.user)
+    if blocker in _FOLLOW_UP_REFUSALS:
+        return _error(_FOLLOW_UP_REFUSALS[blocker], status.HTTP_409_CONFLICT, reason=blocker)
+    if blocker == 'too_early':
+        return _error(_too_early_message(proposal), status.HTTP_409_CONFLICT, reason=blocker)
+    serializer = FollowUpRequestSerializer(data=request.data)
+    if not serializer.is_valid():
+        return _validation_error(serializer.errors)
+    if blocker == 'ai_off':
+        return _ai_switched_off(subject=None, message=None)
+    if blocker == 'not_allowed':
+        return _ai_not_allowed()
+
+    days = polish.whole_days_since_sent(proposal)
+    tone = serializer.validated_data.get('tone', proposal.tone)
+    angle = serializer.validated_data.get('angle') or polish.default_angle(days)
+    result_run = polish.follow_up_with_facts(
+        title=proposal.title, days_since_sent=days, tone=tone, angle=angle, user=request.user,
+        request_id=getattr(request, 'request_id', None),
+    )
+    result = result_run.result
+    if not result.ok:
+        return _ai_failure_response(result)
+    message = polish.finish_follow_up(
+        result.data['message'], client_name=proposal.client_name, sender_name=request.user.profile.display_name)
+    return Response({
+        'subject': polish.follow_up_subject(proposal.title), 'message': message, 'days_since_sent': days,
+        'angle': angle, 'tone': tone,
+        'warnings': polish.warnings_for(result_run.final_violations, polish_guard.FOLLOW_UP_WARNING_MESSAGES),
+        'model': result.model,
+    })
 
 
 # ══════════════════════════════════════════════════════════════════

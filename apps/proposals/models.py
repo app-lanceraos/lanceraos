@@ -63,6 +63,9 @@ AWAITING_RESPONSE_STATUSES = ('sent', 'viewed')
 # limit read it, so the limit and the columns cannot drift apart.
 MAX_AMOUNT = Decimal('9999999999.99')
 
+# The longest proposal text: the serializers enforce it and the AI rewrite (polish.py) accepts and returns no more.
+BODY_MAX = 8000
+
 
 def _today():
     """Pakistan date: USE_TZ=False and TIME_ZONE='Asia/Karachi', so naive now() IS Pakistan time."""

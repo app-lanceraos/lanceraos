@@ -1,6 +1,6 @@
 // src/pages/PrivacyPolicy.jsx
 //
-// The final Privacy Policy (version 2026-11-15), rendered verbatim from the text Ali Amir's legal
+// The final Privacy Policy (version 2026-12-05), rendered verbatim from the text Ali Amir's legal
 // draft supplied. Do not reword it here: a factual change to what LanceraOS does (a cookie, a
 // third-party service or script, a stored personal field, an AI data flow, a log, a retention rule,
 // the minimum age) must change this file in the SAME change, and a change to a right or a duty must
@@ -43,8 +43,8 @@ export default function PrivacyPolicy() {
   return (
     <LegalPageShell
       title="Privacy Policy"
-      lastUpdated="15 November 2026"
-      version="2026-11-15"
+      lastUpdated="5 December 2026"
+      version="2026-12-05"
       related={{ to: '/terms', label: 'Terms of Service' }}
     >
       <LegalContents items={SECTIONS} />
@@ -183,6 +183,20 @@ export default function PrivacyPolicy() {
           Do not paste more than you need. Job descriptions sometimes include other people&apos;s names or contact details;
           remove anything you are not comfortable sharing. The result is a draft that you read and edit; nothing is sent to
           your client until you send it.
+        </P>
+        <P>
+          <strong>Proposal rewrite suggestions (optional, off unless we switch it on).</strong> If switched on, when you
+          ask for a rewrite of proposal text, we send Groq the text you ask to have rewritten and the kind of rewrite you
+          chose. Whatever that text contains, including any names or figures in it, is sent. The result is a suggestion
+          shown to you: asking for it does not change your proposal and sends nothing to your client.
+        </P>
+        <P>
+          <strong>Follow-up messages (optional, off unless we switch it on).</strong> If switched on, when you ask for a
+          follow-up message for a proposal that has not been answered, we send Groq only the proposal&apos;s title and the
+          number of days since you sent it, with writing instructions for the tone and kind of follow-up you chose. We do
+          not send your client&apos;s name, email address or company, or the proposal text. The title is sent with the
+          request, so a name you put in a title is sent with it. LanceraOS adds the names to the draft after the AI
+          replies, and does not send the message to your client.
         </P>
         <P>
           <strong>Dashboard insights (optional, off unless we switch it on).</strong> If switched on, we send Groq short plain
