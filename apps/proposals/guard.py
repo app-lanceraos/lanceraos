@@ -40,9 +40,9 @@ def rule_result(ok, detail=''):
 _EMOJI_RE = re.compile(
     '[\U0001F000-\U0001FAFF☀-➿⬀-⯿⌀-⏿←-⇿️‍]'
 )
-# "[^\S\r\n]" is whitespace other than a line break, so a match cannot start on one line and finish on a later one.
-_BULLET_LINE_RE = re.compile(r'^[^\S\r\n]*(?:[-*•–—]|\d{1,2}[.)])\s+', re.MULTILINE)
-_HEADING_RE = re.compile(r'^[^\S\r\n]*#{1,6}\s', re.MULTILINE)
+# "[^\S\n]" is whitespace other than a line feed, so a match cannot start on one line and finish on a later one.
+_BULLET_LINE_RE = re.compile(r'^[^\S\n]*(?:[-*•–—]|\d{1,2}[.)])\s+', re.MULTILINE)
+_HEADING_RE = re.compile(r'^[^\S\n]*#{1,6}\s', re.MULTILINE)
 _HTML_OPENER_RE = re.compile(r'</?[A-Za-z]')
 
 

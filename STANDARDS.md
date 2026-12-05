@@ -58,8 +58,9 @@ is recorded (Proposals: `python manage.py evaluate_proposal_ai --yes`, results i
 Any AI text a person may send to a third party is checked by a pure guard in the app (`apps/<app>/guard.py`) before it
 is shown, and the evaluation harness calls the same functions (the first: `apps/proposals/guard.py`, DECISIONS.md,
 05 December 2026).
-Pattern checks that run on user or model text must be linear-time; `test_guard.py`'s adversarial sweep enforces it for
-the proposals guard, and any new `guard.py` copies it (05 December 2026).
+Every pattern that runs on text a user or a model controls is linear-time; `core/tests/test_regex_linear.py` enforces it
+for literal patterns (and compiled ones held in a module). A new `guard.py` also copies `test_guard.py`'s sweep over its
+public checks (05 December 2026). See "Regular expressions" below.
 Facts and numbers come from code; a feature that shows model text next to numbers must check the numbers (see
 `apps/dashboard/insights.py`): per-fact allowed figures (spelled numbers included), a direction check, a banned-word list, and a
 fixed fallback sentence per fact so the feature works with AI off. Send the model only what is needed and nothing that identifies a
@@ -69,6 +70,22 @@ person or client. Decide the pass rule of an evaluation BEFORE running it and do
 Code searches a library of hand-written guides first; if no guide matches well enough, the model is never called. When it is called,
 it sees only the redacted question and the two or three best guides, and its reply is parsed and checked (links, numbers, banned words,
 markup, length) before anything is shown. Every outcome carries guides, so the feature works with AI off. See "Help guides" at the end.
+
+## Regular expressions
+
+Every pattern that runs on text a user or a model controls is linear-time, on the whole backend, whatever length limit
+sits in front of it today. Python's regex engine holds the GIL, so one slow pattern stalls every request of the process.
+`core/tests/test_regex_linear.py` enforces it for literal patterns; add to its allowlist only a pattern no user, upload,
+header or model reply can reach, with the reason.
+
+- An optional piece owns its trailing (or leading) whitespace: `(?:(?P<sign>[+-])\s*)?`, never two `\s*` separated only
+  by optional groups.
+- A search that fails must not be retried from every character of a run: give an open-ended repeat a left boundary
+  (`(?<![.!?])[.!?]+...`), or consume the run it has judged and put it back.
+- "An opener, anything, a closer" is retried from every opener: use `str.find`, or consume to the end when the closer is
+  missing.
+- Under `re.MULTILINE`, `^\s*` runs across lines: use `^[^\S\n]*`.
+- When replacing a pattern, keep the old one in a test and compare the two on seeded random strings from its own alphabet.
 
 ## Multi-row writes are atomic; state-dependent edits re-check state under a lock
 

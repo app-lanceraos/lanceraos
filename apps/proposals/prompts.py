@@ -27,7 +27,10 @@ FREELANCER_FACT_FIELDS = {
 }
 
 DELIMITER_TAGS = ('job_post', 'freelancer_facts')
-_DELIMITER_RE = re.compile(r'<\s*/?\s*(?:' + '|'.join(DELIMITER_TAGS) + r')\b[^>]*>', re.IGNORECASE)
+# Linear on purpose: "/" owns the space after it, and a tag that is never closed consumes the rest of the text (the
+# "open" group, put back unchanged): if it has no ">" after it, no later tag has one either.
+_DELIMITER_RE = re.compile(
+    r'<\s*(?:/\s*)?(?:' + '|'.join(DELIMITER_TAGS) + r')\b(?:[^>]*>|(?P<open>[^>]*))', re.IGNORECASE)
 
 NO_EXPERIENCE_LINE = '(none provided: do not state or imply any experience, years, clients or results)'
 
@@ -116,7 +119,7 @@ def sanitize_delimiters(text):
     """
     text = text or ''
     while True:
-        cleaned = _DELIMITER_RE.sub('', text)
+        cleaned = _DELIMITER_RE.sub(lambda m: '' if m['open'] is None else m[0], text)
         if cleaned == text:
             return cleaned
         text = cleaned

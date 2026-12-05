@@ -116,7 +116,7 @@ AI_USER_MESSAGES = {
 _FEATURE_RE = re.compile(r'^[a-z][a-z0-9_]{2,59}$')
 
 # Matches Groq's own wait text: "try again in 3.5s", "850ms", "2m3.5s".
-_RETRY_WAIT_RE = re.compile(r'try again in\s+(?:(\d+)m)?\s*([\d.]+)\s*(ms|s)\b', re.IGNORECASE)
+_RETRY_WAIT_RE = re.compile(r'try again in\s+(?:(\d+)m\s*)?([\d.]+)\s*(ms|s)\b', re.IGNORECASE)
 _RETRY_WAIT_BUFFER_SECONDS = 1.0
 _RETRY_WAIT_UNPARSEABLE_SECONDS = 15.0
 

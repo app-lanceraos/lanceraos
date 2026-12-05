@@ -1,6 +1,5 @@
 # apps/contracts/constants.py
 """Every limit and fixed list of the Contracts module, named once (Prompt 22)."""
-import re
 
 SECTION_MAX = 30
 TITLE_MAX = 200
@@ -24,7 +23,8 @@ SENDS_PER_HOUR = 10
 TOKEN_MAX_LENGTH = 32  # Contract.view_token's column width
 
 # The text a freelancer still has to write is wrapped in double square brackets in the template.
-PLACEHOLDER_RE = re.compile(r'\[\[.*?\]\]', re.DOTALL)
+BLANK_OPEN = '[['
+BLANK_CLOSE = ']]'
 
 TEMPLATE_KEYS = ['web_development', 'design', 'consulting', 'content_writing', 'custom']
 TEMPLATE_CHOICES = [

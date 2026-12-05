@@ -386,6 +386,9 @@ Before writing any Django model, answer these 6 questions for every table:
 - CSRF: CSRF tokens on all state-changing requests
 - Secrets: all API keys and credentials in environment variables,
   never hardcoded, never committed to git
+- Slow patterns (ReDoS): every regular expression that runs on text a user or a model controls is
+  linear-time (STANDARDS.md "Regular expressions"; `core/tests/test_regex_linear.py` sweeps every one
+  in `apps/` and `core/`; DECISIONS.md, 05 December 2026)
 - Auth: every protected endpoint requires @permission_classes([IsAuthenticated])
 - HTTPS: enforced in production; Secure flag on all cookies
 
@@ -3095,6 +3098,9 @@ Key API endpoints:
 - GET /api/payments/income-certificate/ + /api/payments/income-certificate/pdf/ (BUILT, Prompt 16; the first is the JSON preview)
 - GET /api/payments/exchange-rates/
 - CRUD /api/payments/alerts/
+
+An uploaded file is outside text: every pattern in `apps/payments/importing/` must stay linear-time (on 05 December 2026
+the amount pattern and the date's trailing-time pattern were not: one legal 2 MB file held a worker for 47 s; DECISIONS.md).
 
 BUILT (08 November 2026, Prompt 12) — the payment import engine (backend only; DECISIONS.md I1-I13). `Payment` gained `external_id` and
 `import_batch`; new table `payment_import_batches`; `rates.RateResolver` (one query for a whole file). Multipart-only upload endpoints (a JSON

@@ -101,7 +101,9 @@ MAX_AVERAGE_SENTENCE_WORDS = 24
 MAX_PARAGRAPH_WORDS = 120
 PARAGRAPH_RANGE = (2, 8)
 
-_SENTENCE_SPLIT_RE = re.compile(r'[.!?]+(?:\s+|$)|\n+')
+# The look-behind changes nothing about what is split (a run of ".!?" can only ever match from its first character) and
+# keeps the pattern linear: without it a long run followed by a letter was retried from every position in it.
+_SENTENCE_SPLIT_RE = re.compile(r'(?<![.!?])[.!?]+(?:\s+|$)|\n+')
 _PARAGRAPH_SPLIT_RE = re.compile(r'\n\s*\n')
 _DIGIT_RE = re.compile(r'\d')
 

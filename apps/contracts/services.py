@@ -18,7 +18,7 @@ from apps.users.models import User
 
 from . import copy as words
 from .clauses import CLAUSE_LIBRARY_VERSION, TEMPLATE_LABELS, template_sections
-from .constants import PLACEHOLDER_RE, SECTION_TEXT_MAX
+from .constants import BLANK_CLOSE, BLANK_OPEN, SECTION_TEXT_MAX
 from .models import Contract, _today
 
 logger = logging.getLogger(__name__)
@@ -64,6 +64,21 @@ def normalise_sections(sections):
     return result
 
 
+# -- Blanks --------------------------------------------------------------------------------------------------------
+
+def find_blank(text):
+    """
+    (start, end) of the first [[...]] blank in `text` (it may span lines), or None. The first "[[" and the first "]]"
+    after it: if that "[[" is never closed, no later one is either. Two plain searches on purpose: the same rule as a
+    pattern was retried from every "[[" and took quadratic time on a section full of brackets.
+    """
+    start = text.find(BLANK_OPEN)
+    if start == -1:
+        return None
+    close = text.find(BLANK_CLOSE, start + len(BLANK_OPEN))
+    return None if close == -1 else (start, close + len(BLANK_CLOSE))
+
+
 # -- Creating from a template --------------------------------------------------------------------------------------
 
 def fill_scope(sections, scope_sections):
@@ -82,11 +97,12 @@ def fill_scope(sections, scope_sections):
     if not parts or not sections:
         return sections, None
     first = sections[0]
-    match = PLACEHOLDER_RE.search(first['text'])
-    if match is None:
+    blank = find_blank(first['text'])
+    if blank is None:
         return sections, None
+    start, end = blank
     scope_text = '\n\n'.join(parts)
-    new_text = first['text'][:match.start()] + scope_text + first['text'][match.end():]
+    new_text = first['text'][:start] + scope_text + first['text'][end:]
     if len(new_text) > SECTION_TEXT_MAX:
         return sections, words.SCOPE_TOO_LONG
     first['text'] = new_text
@@ -161,7 +177,7 @@ def send_checks(contract, method):
 
     empty = first_section(lambda s: not (s.get('title') or '').strip() or not (s.get('text') or '').strip())
     blank = first_section(
-        lambda s: bool(PLACEHOLDER_RE.search(s.get('title') or '')) or bool(PLACEHOLDER_RE.search(s.get('text') or '')))
+        lambda s: bool(find_blank(s.get('title') or '')) or bool(find_blank(s.get('text') or '')))
     fee_missing = Decimal(contract.fee_amount) == Decimal('0') and not (contract.payment_terms or '').strip()
     if contract.valid_until is None:
         sign_by_fail, sign_by_ok = words.SEND_NO_SIGN_BY, False

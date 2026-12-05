@@ -18,12 +18,17 @@ _ANSWER_RE = re.compile(r'^\s*ANSWER\s*:\s?(.*)$', re.IGNORECASE)
 _SOURCES_RE = re.compile(r'^\s*SOURCES\s*:\s*(.*)$', re.IGNORECASE)
 _END_RE = re.compile(r'^\s*===\s*END\s*===\s*$', re.IGNORECASE)
 _STEP_RE = re.compile(r'^\s*(\d+)[.)]\s+(.*\S)\s*$')
-_STEP_MARKER_RE = re.compile(r'(?m)^\s*\d+[.)]\s')
+# Run only through _without_step_markers. The marker is optional so that a run of blank lines is always consumed whole:
+# as a required part, every line start in the run rescanned the rest of it (quadratic).
+_STEP_MARKER_RE = re.compile(r'(?m)^\s*(\d+[.)]\s)?')
 
 _NUMBER_RE = re.compile(r'\d+(?:[.,]\d+)*')
 _WORD_RE = re.compile(r'[a-z]+')
-_URL_RE = re.compile(r'https?://|www\.|[A-Za-z0-9\-]+\.(?:com|pk|io|org|net|co|app|dev|me|info|biz|edu|gov|ai)\b', re.IGNORECASE)
-_EMAIL_RE = re.compile(r'\S+@\S+')
+# Both are only asked "is there one?". The look-behind (a host is tried from the start of its run) and the single
+# characters around "@" find exactly the same texts as the open-ended forms, in linear time.
+_URL_RE = re.compile(
+    r'https?://|www\.|(?<![A-Za-z0-9\-])[A-Za-z0-9\-]+\.(?:com|pk|io|org|net|co|app|dev|me|info|biz|edu|gov|ai)\b', re.IGNORECASE)
+_EMAIL_RE = re.compile(r'\S@\S')
 _PATH_RE = re.compile(r'(?<![\w/])/[A-Za-z]')
 _ACTION_RE = re.compile(
     r"\bI(?:\s+have\s+|['\u2019]ve\s+|\s+)(?:created|deleted|sent|updated|added|changed|set|saved|removed|recorded)\b", re.IGNORECASE)
@@ -103,6 +108,11 @@ def _numbers(text):
     return {_normalise_number(t) for t in _NUMBER_RE.findall(text)}
 
 
+def _without_step_markers(text):
+    """`text` without the "1. " or "2) " markers at the start of its lines (and the blank space before each)."""
+    return _STEP_MARKER_RE.sub(lambda m: '' if m.group(1) else m.group(0), text)
+
+
 def check_answer(answer, *, guide_text, question_text):
     """
     None when the answer passes, else the first reason from constants.GUARD_REASONS. Step markers ("1. ") at the start of a
@@ -116,8 +126,8 @@ def check_answer(answer, *, guide_text, question_text):
         return 'characters'
     if _URL_RE.search(answer) or _EMAIL_RE.search(answer) or _PATH_RE.search(answer):
         return 'link'
-    body = _STEP_MARKER_RE.sub('', answer)
-    guides_plain = _STEP_MARKER_RE.sub('', guide_text or '')
+    body = _without_step_markers(answer)
+    guides_plain = _without_step_markers(guide_text or '')
     allowed_numbers = _numbers(guides_plain) | _numbers(question_text or '')
     if any(n not in allowed_numbers for n in _numbers(body)):
         return 'number'

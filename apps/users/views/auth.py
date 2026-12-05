@@ -297,7 +297,10 @@ def check_availability(request):
 
     if field == 'email':
         import re
-        if not re.match(r'^\S+@\S+\.\S+$', value):
+        # Anyone can call this with a value of any length, so the pattern must be linear. It reads "a@b.c" with no
+        # spaces: up to the first "@" after the first character, then up to the first "." that leaves a character
+        # between them. (As "\S+@\S+\.\S+" it took quadratic time: 80,000 characters held a worker for 11 seconds.)
+        if not re.match(r'^\S[^\s@]*@\S[^\s.]*\.\S+$', value):
             return Response({'field': 'email', 'available': None, 'error': 'Invalid email format'})
         domain = value.split('@')[-1]
         if domain in DISPOSABLE_DOMAINS:

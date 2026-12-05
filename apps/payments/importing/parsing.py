@@ -14,9 +14,11 @@ MAX_WHOLE_DIGITS = 10
 # ---------------------------------------------------------------------------------------- amounts
 
 _SYMBOLS = '$€£'
+# Linear on purpose (a cell is outside text): every optional piece owns the space after or before it. With two "\s*"
+# separated only by optional pieces, a failing cell was retried for every way of sharing its spaces between them.
 _AMOUNT_RE = re.compile(
-    r'^(?P<open>\()?\s*(?P<sign1>[+-])?\s*(?P<sym1>[' + _SYMBOLS + r'])?\s*(?P<sign2>[+-])?\s*'
-    r'(?P<number>[0-9.,]+)\s*(?P<sym2>[' + _SYMBOLS + r'])?\s*(?P<close>\))?$'
+    r'^(?P<open>\()?\s*(?:(?P<sign1>[+-])\s*)?(?:(?P<sym1>[' + _SYMBOLS + r'])\s*)?(?:(?P<sign2>[+-])\s*)?'
+    r'(?P<number>[0-9.,]+)(?:\s*(?P<sym2>[' + _SYMBOLS + r']))?\s*(?P<close>\))?$'
 )
 
 
@@ -81,8 +83,10 @@ _MONTHS = {
     ], start=1) for name in names
 }
 
+# Linear on purpose: the look-behind lets a match start only at the beginning of a run of "T" and spaces (a cell of
+# 2,000 "T" was retried from each of them), and "AM" owns the space before it.
 _TIME_TAIL = re.compile(
-    r'(?:[T\s]+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[AaPp][Mm])?\s*(?:Z|UTC|GMT|[+-]\d{2}:?\d{2})?)$'
+    r'(?<![T\s])(?:[T\s]+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s*[AaPp][Mm])?\s*(?:Z|UTC|GMT|[+-]\d{2}:?\d{2})?)$'
 )
 _YMD = re.compile(r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$')
 _NUMERIC = re.compile(r'^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$')

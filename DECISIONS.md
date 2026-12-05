@@ -16591,3 +16591,54 @@ not held back in advance, only counted: an HTTP retry after a 429 and the fallba
 free-tier tokens per minute); the `no_money_time` c06 false positive waits for live data (AI-1C); no extra pause before a
 retry in the evaluation (about 3,400 tokens for two calls, under the 8,000 per minute ceiling); `logger.exception` stays
 in the guard wrapper; Dashboard insights and Help keep their own guards.
+
+## 05 December 2026 — Linear-time patterns across the backend, CSV import first (Prompt SEC-1)
+
+Backend only. No migration, no dependency, no `.jsx` change, no model call, no permission or route change, no change to any
+import result, quality score, guard decision or redaction (each rewrite is compared with the old pattern on seeded random
+strings; the old patterns live in the tests as reference constants).
+
+**How it was found.** While reviewing Prompt AI-1A.1, a search for slow patterns turned up ones that take polynomial time
+on crafted input. Python's regex engine holds the GIL while it works, so one of them stalls every request of the worker.
+No evidence that any of them was used. The repository is public, so they are fixed before anything else is shared.
+
+**CSV import, reproduced through `POST /api/payments/import/preview/`** (any signed-in user; test client, this Mac):
+one amount cell `"(" + n spaces + "a"` took 0.076 s at n=100, 0.33 s at 150, 1.02 s at 200, 2.39 s at 250, 4.81 s at
+300; a cell may be 2,000 characters. **A second one in the same file, in the date cell, was not known before:** the
+trailing-time pattern was retried from every character of a run of "T", so a file inside every limit (1,041 rows, 2 MB,
+2,000 "T" per date) held the preview for **47.2 s**. After the fix: 0.004 s for the amount cells, 0.15 s for the 47 s
+file, 0.23 s for a 2 MB file of 2,000-character hostile amount cells (a 2 MB file of ordinary long text takes 0.34 s).
+The limits the endpoint enforces, unchanged: 2 MiB, 2,000 data rows, 60 columns, a cell cut at 2,000 characters (a field
+over 4,000 refuses the file), 20 previews and 10 commits per user per hour.
+
+**The worst one needed no account.** `POST /api/auth/check-availability/` tested an email's shape with
+`^\S+@\S+\.\S+$` on a value of any length: 80,000 characters took **11.6 s**, growing with the square of the length, and
+the request body limit allows about 30 times that. Its 60-per-minute counter does not bound one request. After: 0.024 s
+for 2,500,000 characters.
+
+**Options.** A shorter maximum cell length alone: rejected, 200 characters already cost a second, and the other patterns
+have no cell. A regex library with timeouts (`regex`, `re2`): rejected, a new dependency, and a timeout only limits the
+damage. Linear rewrites plus a permanent sweep test: chosen.
+
+**P1 — What was rewritten.** CSV amount (every optional piece owns its space) and trailing time (starts only at the
+beginning of a run); the quality score's sentence splitter (a left boundary, the pieces are identical; `scoring.py`'s
+constants and golden tests are untouched); the contracts blank finder (now `services.find_blank`, two `str.find` calls;
+no regular expression can both keep the same span and avoid retrying from every `[[`); the Help answer guard's step
+markers, link and email tests; the Help question redaction (email, web address, long token: capped at 300 characters by
+the views, but still a user's text); the Proposals delimiter-tag stripper (job post, experience notes); the email shape
+test above; the AI client's "try again in" pattern (it reads Groq's error body; one character moved); the Dashboard
+evaluation's request ids (kept within `AiCallLog.request_id`'s 36 characters, as the Proposals runner does); and, as
+decided after AI-1A.1, `[^\S\r\n]` became `[^\S\n]` in the guard's bullet and heading patterns, which makes them equal to
+the originals again, a lone carriage return included.
+
+**P2 — The permanent test, `core/tests/test_regex_linear.py`.** It reads every literal pattern in `apps/` and `core/`
+with `ast`, also takes every compiled pattern held in a module global (which covers the ones code builds), and runs each
+against hostile text at 4,000 characters, climbing from 100 so that a very bad one fails instead of hanging. Beyond the
+fixed families it builds two from each pattern's own literal text: without them the "try again in" and tag-stripper traps
+were invisible. One allowlist entry: the DEBUG-only contract fixture exporter, which runs on the built-in clause library.
+**Limits:** a trap needing a longer recipe, or a quadratic pattern still cheap at 4,000 characters, passes; patterns that
+code builds inside a function and never stores are not seen. Frontend (JavaScript) patterns run only in the user's own
+browser and are not swept. Like all backend tests it is gitignored (`core/tests/`).
+
+**P3 — Left alone.** A reader quirk met while testing, older than this change: while the delimiter is being chosen, a data
+line over 4,000 characters among the first 20 lines refuses a good comma file as `bad_csv`.

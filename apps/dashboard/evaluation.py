@@ -9,6 +9,7 @@ Nothing here talks to Groq: no URL, key, header or HTTP client (the key is reach
 core.ai). Output is rule results, usage and the generated text in a gitignored folder; stdout never carries a reply.
 The numbers (the pass rule) are decided in AI_EVALUATION.md section 14 BEFORE any result existed.
 """
+import hashlib
 import json
 import time
 from dataclasses import dataclass
@@ -50,6 +51,16 @@ CASES = (
 )
 
 DEFAULT_RATE_LIMIT_WAIT = 65
+REQUEST_ID_MAX = 36  # core.AiCallLog.request_id; run_ai_task cuts a longer one, and the ledger cannot find its rows
+
+
+def build_request_id(run_id, case_id, repeat):
+    """Unique per request and never longer than REQUEST_ID_MAX; a long run id (a long --label) is replaced by its hash."""
+    tail = f'-{case_id}-{repeat}'
+    head = f'eval-{run_id}'
+    if len(head) + len(tail) > REQUEST_ID_MAX:
+        head = 'eval-' + hashlib.sha256(run_id.encode()).hexdigest()[:12]
+    return head + tail
 
 
 def http_requests_for(request_id):
@@ -96,7 +107,7 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, out_dir, label
                 if made_a_call:
                     sleep(pause_seconds)
                 made_a_call = True
-                request_id = f'eval-{run_id}-{case.id}-{repeat}'
+                request_id = build_request_id(run_id, case.id, repeat)
                 try:
                     result = generate(list(case.facts), system=True, request_id=request_id)
                     row = {
