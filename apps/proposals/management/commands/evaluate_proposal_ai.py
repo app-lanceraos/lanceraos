@@ -7,10 +7,12 @@ Never prints settings, headers, keys, proposal text or raw replies.
 """
 import json
 import math
+from dataclasses import asdict
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
+from apps.proposals import guard
 from apps.proposals.evaluation import checks, report, runner
 from apps.proposals.evaluation.cases import CASES
 
@@ -57,6 +59,8 @@ class Command(BaseCommand):
             f"Plan: {len(cases)} case(s) x {repeats} repeat(s) = {planned} model call(s), pause {pause}s "
             f"(about {minutes} min of pausing). Ledger: {ledger['total_calls']} request(s) used of "
             f"{options['session_cap']}.")
+        self.stdout.write(
+            f'A reply that breaks a runtime rule is asked for once more, as in production: up to {planned * 2} calls.')
         if not options['yes']:
             self.stdout.write('Dry run. Nothing was sent. Re-run with --yes.')
             return
@@ -84,6 +88,8 @@ class Command(BaseCommand):
                     'title': row['title'], 'proposal_text': row['proposal_text'], 'tips': row['tips']}}
                 row['rules'] = checks.evaluate(case, outcome)
                 row['score'] = checks.score_block(case, row['proposal_text'])
+                if 'retried' in row:
+                    self._rescore_guard(case, row, outcome)
             rows.append(row)
         summary = report.summarize(rows)
         target = path.parent / 'rescored'
@@ -93,3 +99,14 @@ class Command(BaseCommand):
         (target / 'summary.txt').write_text(report.format_text(summary), encoding='utf-8')
         self.stdout.write(f'Rescored {len(rows)} row(s); no model call made. Written to {target}.')
         self.stdout.write(report.format_text(summary))
+
+    def _rescore_guard(self, case, row, used):
+        """The first reply and both violation lists again. Whether a retry happened is history and stays as recorded."""
+        first = used['data']
+        if row.get('retry_used'):
+            first = {'title': row['first_title'], 'proposal_text': row['first_proposal_text'], 'tips': row['first_tips']}
+        row['first_rules'] = checks.evaluate(case, {'ok': True, 'failure_reason': '', 'data': first})
+        sources = {'my_experience': case.my_experience, 'job_description': case.job_description,
+                   'facts': runner.build_facts(case)}
+        for key, data in (('first_violations', first), ('final_violations', used['data'])):
+            row[key] = [asdict(v) for v in guard.check_proposal_text(data['proposal_text'], **sources)]

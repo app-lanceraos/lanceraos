@@ -226,7 +226,7 @@ def proposal_generate_ai_create(request):
     result = run_generation(
         request.user, job_description=data['job_description'], tone=tone, my_experience=my_experience,
         request_id=getattr(request, 'request_id', None),
-    )
+    ).result
     if not result.ok:
         return _ai_failure_response(result)
 
@@ -271,7 +271,7 @@ def proposal_generate_ai(request, pk):
     result = run_generation(
         request.user, job_description=job_description, tone=tone, my_experience=my_experience,
         request_id=getattr(request, 'request_id', None),
-    )
+    ).result
     if not result.ok:
         return _ai_failure_response(result)
 

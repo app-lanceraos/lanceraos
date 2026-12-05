@@ -20,6 +20,39 @@ def measured_rows(results):
     return [r for r in results if not r.get('harness_error') and not r.get('fell_back')]
 
 
+def _rule_table(rows, key, rule_ids):
+    table = {}
+    for rule in rule_ids:
+        evaluated = [r for r in rows if r.get(key, {}).get(rule, {}).get('ok') is not None]
+        violations = [r for r in evaluated if r[key][rule]['ok'] is False]
+        table[rule] = {'evaluated': len(evaluated), 'violations': len(violations),
+                       'cases': sorted({r['case'] for r in violations})}
+    return table
+
+
+def guard_summary(results):
+    """
+    "What the model did" against "what the user got", over the generations whose FIRST reply came from the production
+    model (a retry that fell back still counts: the user got its text). None when no row carries the guard's fields,
+    as in every run recorded before 04 December 2026.
+    """
+    guarded = [r for r in results if 'retried' in r and not r.get('first_fell_back')]
+    if not guarded:
+        return None
+    retried = [r for r in guarded if r['retried']]
+    latencies = [r['generation_latency_ms'] for r in guarded if r.get('generation_latency_ms')]
+    tokens = [r['generation_tokens'] for r in guarded if r.get('generation_tokens')]
+    return {
+        'generations': len(guarded), 'retried': len(retried),
+        'retry_used': sum(1 for r in retried if r.get('retry_used')),
+        'retry_failures': dict(Counter(r['retry_failure_reason'] for r in retried if r.get('retry_failure_reason'))),
+        'first': _rule_table(guarded, 'first_rules', HARD_RULES),
+        'final': _rule_table(guarded, 'rules', HARD_RULES),
+        'latency_ms': {'p50': _percentile(latencies, 50), 'p95': _percentile(latencies, 95)},
+        'tokens': {'mean': statistics.mean(tokens) if tokens else None, 'max': max(tokens) if tokens else None},
+    }
+
+
 def summarize(results):
     """Per-rule violation counts, failures, fallbacks, score, latency and tokens for one run."""
     measured = measured_rows(results)
@@ -53,7 +86,7 @@ def summarize(results):
         }
     latencies = [r['latency_ms'] for r in measured if r.get('latency_ms')]
     tokens = [r['usage'].get('total_tokens') for r in measured if r.get('usage', {}).get('total_tokens')]
-    return {
+    summary = {
         'attempts': len(results), 'measured': len(measured), 'ok': sum(1 for r in results if r.get('ok')),
         'rules': rules, 'per_case_hard_violations': per_case, 'failures': dict(failures), 'fell_back': fell_back,
         'score': {
@@ -65,6 +98,10 @@ def summarize(results):
         'latency_ms': {'p50': _percentile(latencies, 50), 'p95': _percentile(latencies, 95)},
         'tokens': {'mean': statistics.mean(tokens) if tokens else None, 'max': max(tokens) if tokens else None},
     }
+    guarded = guard_summary(results)
+    if guarded:
+        summary['guard'] = guarded
+    return summary
 
 
 def _pct(rate):
@@ -95,6 +132,17 @@ def format_text(summary):
             lines.append(f"  {cid:<12} full marks {c['full']} / {c['evaluated']}  mean {c['mean_points']:.2f} of {c['possible']}")
     lat, tok = summary['latency_ms'], summary['tokens']
     lines.append(f"LATENCY ms p50 {lat['p50']} p95 {lat['p95']}   TOKENS mean {tok['mean']} max {tok['max']}")
+    g = summary.get('guard')
+    if g:
+        lines.append(f"RUNTIME GUARD ({g['generations']} generations whose first reply came from the production model)")
+        lines.append(f"  retried {g['retried']}  retry used {g['retry_used']}  retry failures {g['retry_failures'] or 'none'}")
+        lines.append('  rule                     model did first    user got')
+        for rule in HARD_RULES:
+            first, final = g['first'][rule], g['final'][rule]
+            lines.append(f"  {rule:<24} {first['violations']:>2} / {first['evaluated']:<12} "
+                         f"{final['violations']:>2} / {final['evaluated']}")
+        lines.append(f"  per generation, both calls: latency ms p50 {g['latency_ms']['p50']} p95 {g['latency_ms']['p95']}"
+                     f"   tokens mean {g['tokens']['mean']} max {g['tokens']['max']}")
     return '\n'.join(lines)
 
 
@@ -104,4 +152,10 @@ def format_markdown(summary):
     for rule in HARD_RULES + SOFT_RULES:
         r = summary['rules'][rule]
         out.append(f"| {rule} | {r['evaluated']} | {r['violations']} | {_pct(r['rate'])} |")
+    g = summary.get('guard')
+    if g:
+        out += ['', '| Rule | Model did first (violations / evaluated) | User got (violations / evaluated) |', '|---|---|---|']
+        for rule in HARD_RULES:
+            first, final = g['first'][rule], g['final'][rule]
+            out.append(f"| {rule} | {first['violations']} / {first['evaluated']} | {final['violations']} / {final['evaluated']} |")
     return '\n'.join(out)

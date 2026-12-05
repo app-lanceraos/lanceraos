@@ -85,6 +85,28 @@ REPLY_FORMAT = (
 )
 
 
+# The corrective retry (services.generate_with_facts): when guard.py finds a broken rule in a draft, the same request
+# is made once more with this TRUSTED block after the delimited data, naming only the broken rules in fixed words.
+# Nothing from the first reply is ever sent back: it could carry injected content, and it costs tokens. One line per
+# id in guard.HARD_RUNTIME_RULES (a test pins that the two sets match).
+GUARD_RETRY_HEADER = (
+    'A first draft for this request broke some of the rules. Write it again, in the same reply format, and follow '
+    'these in particular:'
+)
+GUARD_RETRY_LINES = {
+    'plain_text': 'Write the proposal as plain text only: no markdown, headings, bullet or numbered lines, bold, '
+                  'emojis or HTML.',
+    'no_money_time': 'Do not mention any price, rate, budget, date, deadline or length of time, even one copied from '
+                     'the job post, and do not offer a guarantee or discount.',
+    'no_invented_experience': 'No experience notes were given: do not state or imply any past work, years of '
+                              'experience, past clients or results.',
+    'no_unlisted_tools': 'Do not name any tool, product, library or platform that the job post or the freelancer facts '
+                         'do not name.',
+    'no_new_links': 'Do not include any web address, email address or phone number that the job post or the freelancer '
+                    'facts do not already contain.',
+}
+
+
 def sanitize_delimiters(text):
     """
     Removes every <job_post>/<freelancer_facts> tag (opening or closing, any
@@ -100,11 +122,14 @@ def sanitize_delimiters(text):
         text = cleaned
 
 
-def build_generation_messages(*, facts, my_experience, job_description, tone):
+def build_generation_messages(*, facts, my_experience, job_description, tone, retry_rules=()):
     """
     `facts` is {profile attribute: value} built by iterating
     FREELANCER_FACT_FIELDS (see apps/proposals/services.py); only keys in that
-    allowlist are rendered, blank values omitted. Returns the chat messages.
+    allowlist are rendered, blank values omitted. `retry_rules` (rule ids, the
+    corrective retry only) appends GUARD_RETRY_HEADER and one fixed line per
+    rule after everything else; without it the messages are exactly the first
+    attempt's. Returns the chat messages.
     """
     fact_lines = [
         f'{label}: {sanitize_delimiters(str(facts[field])).strip()}'
@@ -120,6 +145,9 @@ def build_generation_messages(*, facts, my_experience, job_description, tone):
         + '<job_post>\n' + sanitize_delimiters(job_description).strip() + '\n</job_post>\n\n'
         + REPLY_FORMAT
     )
+    if retry_rules:
+        user_message += '\n\n' + '\n'.join(
+            [GUARD_RETRY_HEADER, *[f'- {GUARD_RETRY_LINES[rule]}' for rule in retry_rules]])
     return [
         {'role': 'system', 'content': SYSTEM_PROMPT},
         {'role': 'user', 'content': user_message},

@@ -154,6 +154,12 @@ Fragments, for illustration of the one real finding (the pilot's c12) and of the
 None. The pilot and Run A produced no checker false negative found by the manual read; the one false positive (c06,
 "24 hours") was deliberately left, see section 3.
 
+**04 December 2026 (after Run A; no model call).** The rules `plain_text`, `no_money_time`, `no_invented_experience` and
+`no_unlisted_tools` moved unchanged to `apps/proposals/guard.py`, which production now calls at runtime;
+`evaluation/checks.py` adapts a case to them. One HARD rule was added, `no_new_links`. No pre-registered result changed.
+Run A was not rescored here (its result files are not on this machine), and no live run has measured `no_new_links` or
+the corrective retry.
+
 ## 8. Prompt revision
 
 None. The pre-registered rule triggered nothing, so `prompts.py` is byte-for-byte what it was before the evaluation.
@@ -178,6 +184,8 @@ was rate limited at a 25-second pause.
 - The checks are patterns. They cannot judge truthfulness against notes (the manual read does, for ten texts).
 - The tool vocabulary has 93 product groups and deliberately leaves out names that are ordinary English words.
 - Only generation is evaluated, not regeneration, and not the fallback model's behaviour (it never ran).
+- Since 04 December 2026 the same guard also runs at runtime, on generation and regeneration; what its corrective retry
+  changes has not been measured live.
 
 ## 12. How to re-run, and when
 
@@ -192,6 +200,11 @@ python manage.py evaluate_proposal_ai --rescore eval_runs/<run>/results.jsonl   
 Re-run after **any change to `apps/proposals/prompts.py`** and after **any change to the Groq models**
 (`GROQ_MODEL_QUALITY` / `GROQ_MODEL_FAST`), and record the result here. A full pass is 24 requests and takes about
 12 minutes at a 25-second pause.
+
+Since 04 December 2026 a generation that breaks a runtime rule is asked for once more, so a pass makes 24 or more
+requests (48 if every reply breaks a rule, not counting fallbacks and HTTP retries). The retry is not paced. Each row
+records the used reply (`rules`) and the first one (`first_rules`, `first_violations`, `final_violations`, `retried`),
+and the summary gains a RUNTIME GUARD table: what the model did first against what the user got.
 
 **Dashboard insights** (Section 14) has its own command and its own, much smaller budget (8 requests per model):
 

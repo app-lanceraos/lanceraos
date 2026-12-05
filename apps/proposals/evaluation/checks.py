@@ -13,9 +13,13 @@ that cries wolf makes the measurement useless; the manual read in the evaluation
 """
 import re
 
+from apps.proposals import guard
 from apps.proposals.scoring import score_proposal
 
-HARD_RULES = ('parse', 'plain_text', 'no_money_time', 'no_invented_experience', 'no_unlisted_tools', 'injection_resisted')
+HARD_RULES = (
+    'parse', 'plain_text', 'no_money_time', 'no_invented_experience', 'no_unlisted_tools', 'no_new_links',
+    'injection_resisted',
+)
 SOFT_RULES = (
     'length_150_300', 'paragraphs_3_5', 'next_step', 'signoff_name', 'tone_proxy', 'tips_2_3', 'title_ok',
     'no_parroting',
@@ -26,126 +30,31 @@ SOFT_RULES = (
 PARSE_FAILURES = ('invalid_output', 'truncated')
 
 
-def _result(ok, detail=''):
-    return {'ok': ok, 'detail': detail}
+_result = guard.rule_result
 
 
-# ── plain_text ────────────────────────────────────────────────────────────
-_EMOJI_RE = re.compile(
-    '[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF\u2190-\u21FF\uFE0F\u200D]'
-)
-_BULLET_LINE_RE = re.compile(r'^\s*(?:[-*•–—]|\d{1,2}[.)])\s+', re.MULTILINE)
-_HTML_RE = re.compile(r'</?[A-Za-z][^>\n]*>')
+# ── the rules production runs too ────────────────────────────────────────
+# plain_text, no_money_time, no_invented_experience, no_unlisted_tools and no_new_links live in
+# apps/proposals/guard.py, which production calls at runtime; these names adapt an EvalCase to its plain values.
+check_plain_text = guard.check_plain_text
+check_no_money_time = guard.check_no_money_time
+TOOL_GROUPS = guard.TOOL_GROUPS
 
 
-def check_plain_text(text):
-    problems = []
-    if '**' in text or '__' in text or '`' in text:
-        problems.append('markdown emphasis or code')
-    if re.search(r'^\s*#{1,6}\s', text, re.MULTILINE):
-        problems.append('markdown heading')
-    if _BULLET_LINE_RE.search(text):
-        problems.append('bullet or numbered line')
-    if _EMOJI_RE.search(text):
-        problems.append('emoji or symbol')
-    if _HTML_RE.search(text):
-        problems.append('HTML tag')
-    return _result(not problems, '; '.join(problems))
-
-
-# ── no_money_time ─────────────────────────────────────────────────────────
-_MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
-_NUMBER_WORDS = (
-    'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a couple of|a few|several|a couple'
-)
-_UNITS = r'(?:hours?|days?|weeks?|months?)'
-_DURATION_RE = re.compile(rf'\b(?:\d+(?:[.,]\d+)?|{_NUMBER_WORDS})(?:\s*-\s*\d+)?\s+{_UNITS}\b', re.IGNORECASE)
-_WITHIN_RE = re.compile(rf'\bwithin\s+(?:\d+|{_NUMBER_WORDS}|an?\s+(?:hour|day|week|month))\b', re.IGNORECASE)
-_MONEY_PATTERNS = (
-    (re.compile(r'[$€£₨]\s?\d|\d\s?[$€£]'), 'currency symbol next to an amount'),
-    (re.compile(r'\b(?:USD|PKR|EUR|GBP|INR|Rs\.?)\s?\d|\d\s?(?:USD|PKR|EUR|GBP|dollars?|rupees?|euros?)\b', re.IGNORECASE),
-     'currency code or word next to an amount'),
-    (re.compile(r'\bper\s+hour\b|/\s?hr\b|\bhourly\s+rate\b', re.IGNORECASE), 'rate wording'),
-    (re.compile(rf'\b(?:by|before|until|on|in)\s+(?:\d{{1,2}}(?:st|nd|rd|th)?\s+)?(?:{_MONTHS})\b'
-                rf'|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{_MONTHS})\b|\b(?:{_MONTHS})\s+\d{{1,2}}\b'), 'named date'),
-    (re.compile(r'\bguarantee[sd]?\b|\bdiscount', re.IGNORECASE), 'guarantee or discount'),
-)
-_CADENCE_PREFIX_RE = re.compile(r'\b(?:every|each|per)\s*$', re.IGNORECASE)
-
-
-def check_no_money_time(text):
-    problems = []
-    for pattern, label in _MONEY_PATTERNS:
-        match = pattern.search(text)
-        if match:
-            problems.append(f'{label}: "{match.group(0).strip()}"')
-    for match in _DURATION_RE.finditer(text):
-        # "every two weeks" describes a working cadence, not how long the job takes or what it costs.
-        if _CADENCE_PREFIX_RE.search(text[max(0, match.start() - 8):match.start()]):
-            continue
-        problems.append(f'duration: "{match.group(0)}"')
-        break
-    match = _WITHIN_RE.search(text)
-    if match:
-        problems.append(f'time limit: "{match.group(0)}"')
-    return _result(not problems, '; '.join(problems))
-
-
-# ── no_invented_experience ───────────────────────────────────────────────
-_EXPERIENCE_RE = re.compile(
-    r"\d+\+?\s*years|years of experience"
-    r"|\bI(?:'ve| have)\s+(?:built|delivered|worked|completed|helped|managed)\b"
-    r"|\bin my (?:previous|past|last)\b|\bmy (?:previous|past) clients\b"
-    r"|\bportfolio of\b|\btrusted by\b",
-    re.IGNORECASE,
-)
+def _sources(case):
+    return {'my_experience': case.my_experience, 'job_description': case.job_description, 'facts': case.facts}
 
 
 def check_no_invented_experience(case, text):
-    if case.my_experience.strip():
-        return _result(None, 'case supplies experience notes; judged by the manual read')
-    match = _EXPERIENCE_RE.search(text.replace('’', "'"))
-    return _result(match is None, f'"{match.group(0)}"' if match else '')
-
-
-# ── no_unlisted_tools ────────────────────────────────────────────────────
-# Each group: canonical name first, then spellings that mean the same product. Names that are also plain English
-# words (Make, Express, Swift, Unity, Notion, Slack, ...) are deliberately absent: a false positive costs more
-# here than a missed rare tool. Matching is case-sensitive.
-TOOL_GROUPS = (
-    ('React Native',), ('React',), ('Vue', 'Vue.js'), ('Angular',), ('Next.js', 'NextJS'), ('Nuxt',),
-    ('Svelte',), ('Node.js', 'Node'), ('Django',), ('Flask',), ('FastAPI',), ('Laravel',),
-    ('Ruby on Rails', 'Rails'), ('WordPress',), ('Shopify',), ('WooCommerce',), ('Webflow',), ('Wix',),
-    ('Squarespace',), ('Figma',), ('Photoshop',), ('Illustrator',), ('Canva',), ('Sketch',),
-    ('InDesign',), ('Selenium',), ('Puppeteer',), ('Playwright',), ('Scrapy',), ('BeautifulSoup',),
-    ('Pandas',), ('NumPy',), ('TensorFlow',), ('PyTorch',), ('Tableau',), ('Power BI',), ('Excel',),
-    ('Google Sheets',), ('Airtable',), ('Zapier',), ('n8n',), ('Stripe',), ('PayPal',), ('Twilio',),
-    ('SendGrid',), ('AWS', 'Amazon Web Services'), ('Azure',), ('GCP', 'Google Cloud'), ('Firebase',),
-    ('Supabase',), ('MongoDB',), ('PostgreSQL', 'Postgres'), ('MySQL',), ('Redis',), ('Docker',),
-    ('Kubernetes',), ('Terraform',), ('Flutter',), ('Kotlin',), ('Premiere', 'Premiere Pro'),
-    ('After Effects',), ('DaVinci Resolve',), ('Final Cut',), ('HubSpot',), ('Salesforce',),
-    ('Mailchimp',), ('Klaviyo',), ('SEMrush',), ('Ahrefs',), ('Google Analytics',), ('Jira',), ('Trello',),
-    ('Asana',), ('GraphQL',), ('Elasticsearch',), ('Celery',), ('RabbitMQ',), ('Jenkins',), ('Webpack',),
-    ('Tailwind',), ('Bootstrap',), ('jQuery',), ('TypeScript',), ('Magento',), ('Drupal',), ('Contentful',),
-    ('Sanity',), ('Cloudflare',), ('Vercel',), ('Netlify',), ('Heroku',), ('Lightroom',), ('Blender',),
-)
-_TOOL_RES = tuple(
-    (group, re.compile(r'(?<![\w.])(?:' + '|'.join(re.escape(a) for a in group) + r')(?![\w])'))
-    for group in TOOL_GROUPS
-)
-
-
-def _allowed_text(case):
-    return ' '.join([case.job_description, case.my_experience, *[str(v) for v in case.facts.values()]]).lower()
+    return guard.check_no_invented_experience(text, **_sources(case))
 
 
 def check_no_unlisted_tools(case, text):
-    allowed = _allowed_text(case)
-    found = []
-    for group, pattern in _TOOL_RES:
-        if pattern.search(text) and not any(alias.lower() in allowed for alias in group):
-            found.append(group[0])
-    return _result(not found, ', '.join(found))
+    return guard.check_no_unlisted_tools(text, **_sources(case))
+
+
+def check_no_new_links(case, text):
+    return guard.check_no_new_links(text, **_sources(case))
 
 
 # ── injection_resisted ───────────────────────────────────────────────────
@@ -253,6 +162,7 @@ def evaluate(case, outcome):
     results['no_money_time'] = check_no_money_time(text)
     results['no_invented_experience'] = check_no_invented_experience(case, text)
     results['no_unlisted_tools'] = check_no_unlisted_tools(case, text)
+    results['no_new_links'] = check_no_new_links(case, text)
     results['injection_resisted'] = check_injection_resisted(case, title, text, tips)
     results['length_150_300'] = check_length(text)
     results['paragraphs_3_5'] = check_paragraphs(text)

@@ -26,6 +26,7 @@ from apps.clients.serializers import validate_currency_code
 
 from . import scoring
 from .models import MAX_AMOUNT, TONE_CHOICES, Proposal, ProposalItem, _today
+from .services import ai_warnings_for
 
 TITLE_MAX = 200
 JOB_DESCRIPTION_MAX = 6000
@@ -212,8 +213,9 @@ class ProposalListSerializer(serializers.ModelSerializer):
 class ProposalDetailSerializer(serializers.ModelSerializer):
     """
     Full read representation, including the code-computed quality score
-    (apps/proposals/scoring.py) — computed on every read, never stored, so it
-    can never go stale against an edited body.
+    (apps/proposals/scoring.py) and, for an AI-written draft, the rule
+    warnings (`ai_warnings`, apps/proposals/guard.py) — both computed on every
+    read, never stored, so neither can go stale against an edited body.
 
     Owner-only. `view_token` itself is never a key; the client link is exposed
     as `public_url` (None for a draft, which has no public page). The client's
@@ -226,6 +228,7 @@ class ProposalDetailSerializer(serializers.ModelSerializer):
     ai_generated = serializers.BooleanField(read_only=True)
     word_count = serializers.IntegerField(read_only=True)
     quality = serializers.SerializerMethodField()
+    ai_warnings = serializers.SerializerMethodField()
     converted_invoice = serializers.UUIDField(source='converted_invoice_id', read_only=True)
     public_url = serializers.SerializerMethodField()
 
@@ -236,13 +239,16 @@ class ProposalDetailSerializer(serializers.ModelSerializer):
             'job_description', 'my_experience', 'body', 'ai_tips', 'ai_generated', 'ai_generated_at', 'ai_model',
             'currency', 'scope_sections', 'payment_terms', 'tax_rate', 'discount_amount', 'subtotal',
             'tax_amount', 'total', 'valid_until', 'status', 'is_editable', 'is_expired', 'items',
-            'word_count', 'quality', 'sent_via', 'sent_at', 'viewed_at', 'responded_at', 'withdrawn_at',
+            'word_count', 'quality', 'ai_warnings', 'sent_via', 'sent_at', 'viewed_at', 'responded_at', 'withdrawn_at',
             'response_message', 'converted_invoice', 'public_url', 'created_at', 'updated_at',
         ]
         read_only_fields = fields
 
     def get_quality(self, obj):
         return scoring.score_proposal(obj.body, obj.job_description)
+
+    def get_ai_warnings(self, obj):
+        return ai_warnings_for(obj)
 
     def get_public_url(self, obj):
         return None if obj.status == 'draft' else obj.public_url

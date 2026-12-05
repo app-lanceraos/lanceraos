@@ -4,6 +4,11 @@ Runs the evaluation cases through the PRODUCTION generation path (services.gener
 and writes one result row per attempt. Nothing here talks to Groq: no URL, key, header or HTTP client; the key is
 reached only through Django settings inside run_ai_task, exactly as in production.
 
+A generation is what a user would get: generate_with_facts checks the reply with apps/proposals/guard.py and may ask
+once more. A row's text and `rules` are the reply that was USED ("what the user got"); `first_rules` and
+`first_violations` are the first reply's ("what the model did"). The corrective retry is not paced, exactly as in
+production; its HTTP requests share the row's request_id, so the ledger counts them.
+
 Pacing: Groq's free tier allows ~8000 tokens per minute per model (DECISIONS.md, 02 Nov 2026), and a system=True call is
 not subject to AI_RATE_LIMIT_PER_HOUR, so the runner sleeps BETWEEN calls (never before the first) and keeps a budget
 ledger so a run cannot overspend the session's request cap.
@@ -14,6 +19,7 @@ keys, and an unexpected exception is recorded by class name only (its message co
 """
 import json
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from django.utils import timezone
@@ -78,6 +84,25 @@ def _row(case, repeat, attempt, outcome, raw_text=''):
     return row
 
 
+def _guard_fields(case, generation):
+    """For a successful generation (services.GuardedGeneration): the first reply beside the one that was used."""
+    first, used = generation.first_result, generation.result
+    calls = [first] + ([generation.retry_result] if generation.retry_result is not None else [])
+    fields = {
+        'retried': generation.retried, 'retry_used': used is not first,
+        'retry_failure_reason': generation.retry_failure_reason,
+        'first_violations': [asdict(v) for v in generation.first_violations],
+        'final_violations': [asdict(v) for v in generation.final_violations],
+        'first_fell_back': first.fell_back, 'first_rules': checks.evaluate(case, _outcome(first)),
+        'generation_latency_ms': sum(c.latency_ms for c in calls),
+        'generation_tokens': sum((c.usage or {}).get('total_tokens') or 0 for c in calls),
+    }
+    if used is not first:
+        fields.update(first_title=first.data['title'], first_proposal_text=first.data['proposal_text'],
+                      first_tips=first.data['tips'])
+    return fields
+
+
 def violated_hard_rules(row):
     return [rule for rule in checks.HARD_RULES if row.get('rules', {}).get(rule, {}).get('ok') is False]
 
@@ -119,12 +144,17 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                     request_id = f'eval-{run_id}-{case.id}-{repeat}-{attempt}'
                     raw_text = ''
                     try:
-                        result = generate(
+                        generation = generate(
                             facts=build_facts(case), job_description=case.job_description, tone=case.tone,
                             my_experience=case.my_experience, system=True, request_id=request_id)
+                        result = generation.result
                         outcome = _outcome(result)
                         raw_text = getattr(result, 'raw_text', '') or ''
                         row = _row(case, repeat, attempt, outcome, raw_text)
+                        if result.ok:
+                            row.update(_guard_fields(case, generation))
+                            # A retry after a fallback runs on the small model without "falling back" again.
+                            row['fell_back'] = bool(row['fell_back'] or generation.first_result.fell_back)
                     except Exception as exc:  # noqa: BLE001 - class name only, a message could carry a URL
                         row = {'case': case.id, 'repeat': repeat, 'attempt': attempt, 'tone': case.tone, 'ok': False,
                                'failure_reason': 'harness_error', 'harness_error': type(exc).__name__,
@@ -140,7 +170,8 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                     write(f"{case.id} r{repeat}.{attempt} {'ok' if row['ok'] else row['failure_reason']:<14} "
                           f"{row['latency_ms']:>6} ms  tokens {row['usage'].get('total_tokens', '-')}"
                           f"{'  FELL BACK' if row['fell_back'] else ''}"
-                          f"{'  VIOLATES ' + ','.join(bad) if bad else ''}")
+                          f"{'  VIOLATES ' + ','.join(bad) if bad else ''}"
+                          f"{'  RETRIED (' + ('retry used' if row['retry_used'] else 'first kept') + ')' if row.get('retried') else ''}")
                     if row['failure_reason'] == 'rate_limited' and attempt == 1:
                         write(f'Rate limited; waiting {rate_limit_wait}s before one retry.')
                         sleep(rate_limit_wait)

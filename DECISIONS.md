@@ -16479,3 +16479,59 @@ Backend only: `apps/users/models.py` (two columns, `get_for_refresh`, `rotate_fo
 **Alternatives considered.** (a) Keep 16 with a guardian-consent line: rejected, a checkbox cannot establish a guardian or capacity, and we hold financial data. (b) Keep log retention vague, versus build deletion tasks for `AuditLog`, `ApiRequestLog` and `AiCallLog` before publishing: chosen to describe retention by purpose ("as long as needed for security ...") now and NOT build tasks in this change (out of scope; a log-cleanup task is future work and must update section 10 when built). (c) Paraphrase the texts into the app's voice: rejected, the wording was drafted as a legal document and is rendered verbatim; a correction is allowed only when the repo proves a sentence false. (d) Hand-check the cookie and provider lists at release time: rejected in favour of drift tests, since the last drafts went stale in under three months.
 
 **Known gaps, stated plainly (none are fixed by this change).** (1) Account anonymization does not scrub clients, invoices, payments, expenses, proposals, contracts, comment attachments or the stored signature image, and links previously shared with clients keep working until the records are deleted. The Privacy Policy and Terms say so and promise deletion by email on request, handled by hand. (2) `AuditLog`, `ApiRequestLog` and `AiCallLog` have no retention task; they keep IP addresses and browser strings indefinitely. (3) Google Fonts and the Google sign-in script load on every page. Self-hosting the fonts and loading the Google script only on the sign-in pages would remove that disclosure; not done. (4) Groq Zero Data Retention is not enabled; it should be before dashboard insights or Help answers are switched on (DEPLOYMENT.md gate). (5) The policies promise manual handling of data requests (copy, correction, deletion) within 30 days; there is no export feature. (6) `privacy@lanceraos.com` and `support@lanceraos.com` must exist before the pages are public; `SUPPORT_EMAIL` stays empty until the support mailbox works. (7) The lawyer's re-read of both full texts is still a pre-launch gate. (8) Users who accepted an earlier terms version are not asked to re-accept (unchanged rule); the version only records what each person agreed to. (9) `SENTRY_DSN` is read in settings but no code initialises Sentry; if it is ever wired in, Privacy section 7 must name it first (the drift test's dependency check will catch a frontend package, not a backend one).
+
+## 04 December 2026 — One guard for every AI proposal text: measured = shipped (Prompt AI-1A)
+
+Backend only: new `apps/proposals/guard.py`; `evaluation/checks.py`, `report.py`, `runner.py`, the `evaluate_proposal_ai`
+command, `prompts.py` (retry wording only; `SYSTEM_PROMPT`, `TONE_GUIDANCE` and `REPLY_FORMAT` untouched), `services.py`,
+`views.py`, `serializers.py`. No migration, no new dependency, no model call, no frontend change.
+
+**Context.** The proposal system prompt makes promises (plain text; no price, date or duration; no invented experience; no
+tool nobody named) that were checked only in the evaluation harness. `services.generate_with_facts` called `run_ai_task`
+once and returned: nothing looked at the text before it was saved and shown, and the freelancer sends it to a client.
+"Model words, code checks, human reads" was missing its middle step in production.
+
+**Options.** (1) Flag only: show warnings, no second call. Rejected as the whole answer: it leaves every fixable draft for
+the person to fix. (2) **Chosen: ask once more, keep the reply that breaks fewer rules, flag what is left.** (3) Fail
+closed: reject a reply that breaks a rule. Rejected because the checker has a measured false positive (AI_EVALUATION.md
+section 3): a good proposal would be refused, quota spent and the person left with nothing.
+
+**G1 — One pure module, called by both sides.** `guard.py` imports the standard library only (AST-tested); production and
+`evaluation/checks.py` call the same functions ("measured = shipped"). Four rules moved with their patterns unchanged;
+`no_new_links` is new and joins `HARD_RULES`. `parse` and `injection_resisted` stay evaluation-only (they need a test
+case). The guard judges the proposal text only, not the title or the tips.
+
+**G2 — The retry.** Same messages plus a fixed trusted block after the delimited data naming only the broken rules; nothing
+from the first reply is sent back. It starts only if at most 25 s have passed, and its budget is
+`min(AI_TOTAL_BUDGET_SECONDS, 60 - elapsed)`. 60 s is under the frontend's `AI_REQUEST_TIMEOUT_MS` (75 s); Daphne is
+started without `--http-timeout` (`Dockerfile`, `railway/web.json`), so the server does not cut the request. The
+Cloudflare Tunnel's own proxy timeout is not set in this repository and was not verified. The reply with fewer broken rules
+wins; a tie keeps the first. A retry that fails or raises keeps the first draft and records why; if the guard itself fails
+on the first reply it is logged and the draft is treated as clean, and if it fails on the retry the first draft is kept,
+because unjudged text should not replace judged text. One INFO line per successful generation, rule ids only.
+
+**G3 — After a fallback the retry stays on the fast model.** It uses the model that produced the first text, and passes
+`fallback_model` only if the first call did not fall back: the big model had just been rate limited or unavailable, and
+asking it again would waste the time left. In the evaluation, such a row is marked `fell_back` from the first call, so
+fast-model text never enters production-model rates.
+
+**G4 — The retry is a second `run_ai_task` call.** It counts again toward `AI_RATE_LIMIT_PER_HOUR` (20), so a user whose
+every generation is retried gets about 10 an hour, and it writes its own `AiCallLog` row under the same request id. A
+retry refused by that limit keeps the first draft silently. It also spends free-tier tokens immediately after the first
+call. Alternative rejected: a hidden call that bypasses the limit (the limit protects a shared allowance).
+
+**G5 — Warnings are computed on read, never stored** (`ai_warnings` on the detail, like `quality`): only for an AI-written
+draft, from the stored body, job post, notes and the allow-listed profile facts. Alternative rejected: a stored column set
+at generation time, with a migration: it goes stale the moment the text is edited, and a rule change would not reach
+existing drafts. Cost, accepted: the guard runs on every detail read (autosave responses included), and a warning can fire
+on words the user typed, so every message says what to check rather than what is wrong.
+
+**G6 — What `no_new_links` flags, and its limit.** `http(s)://` and `www.` addresses, email addresses, bare domains on a
+short list of endings (com, net, org, io, co, pk, dev, app, ai, me, info), and runs of seven or more digits written like a
+phone number, unless the same string is in the job post, the notes or a profile fact. Decimals, year lists and ranges and
+ISO dates are not numbers to flag. **The job post is a source, so a link that an injected post itself writes out is not
+caught**; only an address the sources do not contain is. Names that look like domains ("ASP.NET", "Socket.io") are flagged
+when no source contains them.
+
+**G7 — The known `no_money_time` false positive is left alone.** The pattern is unchanged. At runtime it costs at worst one
+extra call and a warning. Whether to narrow it is for the owner, with the next live measurement (AI-1C).

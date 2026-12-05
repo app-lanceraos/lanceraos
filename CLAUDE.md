@@ -121,7 +121,10 @@ Every module must follow them exactly.
    model_unavailable (only those two) it retries once on the smaller model inside the same
    time budget, one AiCallLog row per model call. There is deliberately NO second API key
    (Groq limits are per organization; see DECISIONS.md, 02 November 2026).
-   AI features so far: Proposals (the first) and the Dashboard insights card (the second, 06 November 2026 —
+   AI features so far: Proposals (the first; since 04 December 2026 its proposal text is checked by the pure guard
+   apps/proposals/guard.py, asked for once more when it breaks a rule, and what is still broken is shown as a warning
+   computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
+   function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
    facts and numbers computed by code, model text number-checked before it is shown, a per-feature kill switch
    DASHBOARD_INSIGHTS_AI_ENABLED that DEFAULTS TO OFF after its evaluation, see DECISIONS.md and AI_EVALUATION.md section 14);
    and Help (the third, 11 November 2026 — a code-run search over hand-written guides picks the guides, a GATE decides whether the model is
@@ -544,7 +547,8 @@ lanceraos/                          <- Django project root
 │   │                                  Sits at the TOP of the dependency tree: imports models and
 │   │                                  shared helpers (apps.invoices.kpis, core.*) from other apps;
 │   │                                  NO other app may import it (AST-tested).
-│   ├── proposals/                  <- Proposals + AI writer
+│   ├── proposals/                  <- Proposals + AI writer (guard.py: the pure rules over AI proposal text, run by
+│   │                                  production and by evaluation/ alike, 04 December 2026)
 │   ├── contracts/                  <- Contracts + digital signing — BUILT (backend 10 November 2026, Prompt 22; pages and four backend follow-ups Prompt 23: send-check, the 600/hour PATCH limit, the per-status PDF note, management/commands/export_contract_fixtures.py): models.py (one
 │   │                                  table, Contract), clauses.py (the five templates as data, CLAUSE_LIBRARY_VERSION), integrity.py (the
 │   │                                  SHA-256 fingerprint: pure), services.py (create from a template or an accepted proposal, text
@@ -3315,6 +3319,17 @@ job-specific tips, a title. Proposal.ai_model records the model that actually wr
 Three tones: Professional, Friendly, Technical.
 SYNCHRONOUS (no Celery); the model is called outside any transaction, the draft is saved in one
 atomic block, and only then returned. A failed generation creates/changes nothing.
+CHECKED AT RUNTIME (04 December 2026, DECISIONS.md). "Measured = shipped": apps/proposals/guard.py (pure, standard
+library only) holds the rules plain_text, no_money_time, no_invented_experience (judged only without experience notes),
+no_unlisted_tools and no_new_links (a web address, email address or phone-like number that the job post, notes and
+profile facts do not contain); services.generate_with_facts and the evaluation harness call the same functions. They
+judge the proposal text only, not the title or tips. A reply that breaks a rule is asked for ONCE more (same messages
+plus one fixed line per broken rule, nothing from the first reply; same model, or the fast model if the first call fell
+back), only if no more than 25 s have passed, inside a 60 s deadline; the reply with fewer broken rules is used, a tie
+keeps the first, and a failing retry or guard never fails the generation. The retry is a second run_ai_task call: it
+counts again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. The proposal detail has `ai_warnings`
+([{rule, message, detail}]), computed on every read and never stored, non-empty only for an AI-written draft; it can also
+fire on words the user typed. The frontend does not show `ai_warnings` yet.
 The AI writes TEXT ONLY: never prices, rates, line items, dates or durations, never invented
 experience, and never tools the freelancer did not mention. Only display_name, business_name,
 profession and the user's own my_experience reach the model (allowlist in prompts.py).
@@ -3323,7 +3338,7 @@ explainable checks. This REVERSES this section's earlier "the AI returns a quali
 
 Key API endpoints — built (part 1):
 - GET/POST /api/proposals/ (paginated like invoice_list; ?status= ?search=; POST = manual create)
-- GET/PUT/DELETE /api/proposals/{id}/ (PUT and DELETE: draft only; detail includes `quality`, never view_token).
+- GET/PUT/DELETE /api/proposals/{id}/ (PUT and DELETE: draft only; detail includes `quality` and `ai_warnings`, never view_token).
   Rate limits per user per hour: PUT 600 (`UPDATES_PER_HOUR` — the editor autosaves, raised from 30 on
   03 November 2026), every other mutation (create, delete, duplicate, withdraw, convert) 30
   (`MUTATIONS_PER_HOUR`), send 10 (`SENDS_PER_HOUR`)
