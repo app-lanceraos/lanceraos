@@ -31,6 +31,7 @@ from apps.proposals.prompts import FREELANCER_FACT_FIELDS
 from apps.proposals.services import generate_with_facts
 
 from . import checks, report
+from .stop_rule import StopRuleA
 
 DEFAULT_RATE_LIMIT_WAIT = 65
 RAW_REPLY_LIMIT = 4000
@@ -136,6 +137,9 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
     `model` (the evaluation's --model fast) forces that model through generate_with_facts' own `model` argument; None is
     production's quality model and passes nothing. A forced fast model has the fast model as its fallback too, so it
     never "falls back" and every one of its rows is a measured row of that model.
+    Stops, besides at the request cap, by stop rule A of AI_EVALUATION.md section 13b as read in section 13c (stop_rule.py:
+    6 or more attempts and more than a third failed, or 3 attempts in a row failed; a rate limit the wait recovered is not a
+    failure); the sentence is written to `write`, kept in summary.json as `stopped`, and shown in summary.txt.
     """
     ledger = read_ledger(ledger_path)
     planned = len(cases) * repeats
@@ -151,12 +155,15 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
     rows = []
     made_a_call = False
     stopped = False
+    stop_sentence = ''
+    stop_rule = StopRuleA()
     with open(run_dir / 'results.jsonl', 'w', encoding='utf-8') as sink:
         for repeat in range(1, repeats + 1):
             for case in cases:
                 for attempt in (1, 2):
                     if ledger['total_calls'] >= session_cap:
-                        write(f'Request cap {session_cap} reached; stopping cleanly.')
+                        stop_sentence = f'Request cap {session_cap} reached; stopping cleanly.'
+                        write(stop_sentence)
                         stopped = True
                         break
                     if made_a_call and attempt == 1:
@@ -208,10 +215,16 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                     break
                 if stopped:
                     break
+                stop_sentence = stop_rule.record(row['ok'])
+                if stop_sentence:
+                    write(stop_sentence)
+                    stopped = True
+                    break
             if stopped:
                 break
 
     summary = report.summarize(rows)
+    summary['stopped'] = stop_sentence
     (run_dir / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     (run_dir / 'summary.txt').write_text(report.format_text(summary), encoding='utf-8')
     return run_dir, rows

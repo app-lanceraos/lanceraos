@@ -284,10 +284,10 @@ fast model's fallback is itself, so none of its rows is a fallback row. Defaults
 actions (the fast model: `shorter`, `friendly`), follow-up 2 repeats (the fast model: 1), generation Run B is the existing command
 with its default 2 repeats. `summary.txt` carries, under the letter and item of 13b that reads it, every number the rules use (B
 trigger counts, C.1 to C.6 with their thresholds, E.1 and E.2 for the fast model); C.7 is the manual read, by a person. The stop
-rule (13b A) is built into the new command only: when more than a third of its attempts so far have failed, the run stops and says
-so (with the rule as written, the first failed attempt of a run stops it; that is deliberate). The existing generation command
-keeps its own behaviour (it stops at the request cap), so 13b A is the operator's job for generation Run B. All of it shares one
-request ledger (`eval_runs/ledger.json`) and `--session-cap` (default 96).
+rule (13b A, read as section 13c's first note says) is built into BOTH commands, from one module (`evaluation/stop_rule.py`): a
+run stops when 6 or more attempts are behind it and more than a third have failed, or when 3 attempts in a row have failed; the
+run says which clause fired (counts only), and `summary.json` / `summary.txt` carry it as `stopped`. A request cap still stops a
+run cleanly as before. All of it shares one request ledger (`eval_runs/ledger.json`) and `--session-cap` (default 96).
 
 **Dashboard insights** (Section 14) has its own command and its own, much smaller budget (8 requests per model):
 
@@ -401,6 +401,22 @@ the numbers are then re-scored offline with `--rescore` and BOTH sets are report
 
 **H. Reporting.** Prompt AI-1C.2 records the numbers in section 13c, each rule's outcome (pass, fail, triggered) set beside the
 letter and item of this section it answers.
+
+## 13c. Notes and results
+
+**06 December 2026, before any live request: how stop rule A (13b A) is read.** Taken literally the rule stops a stage on its
+first failed attempt (1 of 1 is more than a third). That was never its purpose, so it is read as follows, in the code and by the
+operator, for every stage of every command:
+(1) A stage stops when it has at least 6 attempts behind it and more than a third of them have failed; or
+(2) a stage stops after 3 failed attempts in a row, whatever the count (a dead key, an exhausted daily quota and a model that
+returns nothing usable all show up this way, and a pilot of 6 calls is protected by it).
+"Failed" is as in 13b A: an attempt that ended without a usable reply, other than a `rate_limited` that the one recorded wait
+recovered. A usable reply resets the run of consecutive failures. The thresholds of every other rule (B to H) are unchanged, and
+no result existed when this note was written.
+Top-up: a slot whose first reply fell back to the fast model is not a measured row (13b "What is measured"). Such a slot may be
+run again once, later, with `--cases` and `--actions`; the two results files are joined (the later file's rows after the earlier
+file's) and re-summarised with `--rescore`, which counts a slot by its LAST row. The top-up is recorded here. It applies to the
+rewrite and the follow-up; generation Run B reports its fallbacks and is not topped up.
 
 ## 14. Dashboard insights (Prompt 09, 06 November 2026)
 

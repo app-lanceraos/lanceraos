@@ -7,8 +7,9 @@ writes one result row per attempt. Nothing here talks to Groq: no URL, key, head
 It shares what runner.py already decided: the ledger file (one request budget across every evaluation command), the
 request id, the pause BETWEEN calls (never before the first), the one recorded wait after a `rate_limited` result, and
 the rule that a corrective retry is withheld when fewer than two requests are left under the cap. It adds AI_EVALUATION.md
-section 13b's stop rule A: the stage stops at once when more than a third of its attempts so far have failed for a reason
-other than a rate limit that the one recorded wait recovered, or when the request cap is reached.
+section 13b's stop rule A, as read in section 13c (stop_rule.py holds the numbers): the stage stops when 6 or more attempts
+are behind it and more than a third have failed, or when 3 attempts in a row have failed (a rate limit that the one recorded
+wait recovered is not a failure), or when the request cap is reached.
 
 An ATTEMPT (a "slot") is one case x action x repeat. A rate-limited first call that the wait recovered leaves two rows in
 results.jsonl for the one slot (attempt 1 and 2); the report counts the slot by its last row.
@@ -32,6 +33,7 @@ from .polish_cases import ACTION_CODES
 from .runner import (
     DEFAULT_RATE_LIMIT_WAIT, build_request_id, http_requests_for, read_ledger, write_ledger,
 )
+from .stop_rule import StopRuleA
 
 SURFACES = ('refine', 'follow_up')
 
@@ -189,7 +191,7 @@ def run_polish_evaluation(surface, attempts, *, pause_seconds, session_cap, ledg
     ledger['runs'].append(entry)
 
     rows, stop = [], ''
-    completed = failed = 0
+    stop_rule = StopRuleA()
     made_a_call = False
     with open(run_dir / 'results.jsonl', 'w', encoding='utf-8') as sink:
         for attempt in attempts:
@@ -226,11 +228,8 @@ def run_polish_evaluation(surface, attempts, *, pause_seconds, session_cap, ledg
                 break
             if stop:
                 break
-            completed += 1
-            failed += int(not row['ok'])
-            if failed * 3 > completed:  # stop rule A: more than a third of the attempts so far have failed
-                stop = (f'Stopped by rule A of AI_EVALUATION.md section 13b: {failed} of {completed} attempts so far '
-                        'failed (more than a third).')
+            stop = stop_rule.record(row['ok'])  # stop rule A, as read in AI_EVALUATION.md section 13c
+            if stop:
                 write(stop)
                 break
     if stop and stop.startswith('Request cap'):

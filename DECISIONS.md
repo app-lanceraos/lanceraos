@@ -16871,3 +16871,38 @@ PASS/FAIL/TRIGGERED words as arithmetic over 13b's thresholds; the owner's recor
 **Residual, accepted.** The harness cannot judge truthfulness or tone; that is the manual read (13b D). The checks are patterns that
 favour few false positives, as in section 2; a checker error found in the results is counted as scored and fixed later with `--rescore`
 (13b G). The whole sample is "a smoke test, not a benchmark", as 13b says.
+
+
+## Date: 06 December 2026 (Prompt AI-1C.1b) — stop rule A is read as "6 attempts, or 3 in a row", in a dated note, and both runners follow it
+
+**Decision.** Section 13b A of AI_EVALUATION.md ("a stage stops at once if more than a third of its attempts so far have failed") taken
+literally stops a run on its first failed attempt (1 of 1 is more than a third). Prompt AI-1C.1 implemented it as written and said so (its
+"Choices" item 2). The wording was the architect's error: the rule exists to stop a stage that is going wrong (a dead key, a used-up daily
+quota, a model that returns nothing usable) without spending the free tier's day, not to end a run on one unlucky call. Section 13b is
+pre-registered and is NOT edited; its own text says a rule found unworkable is described in a dated note in 13c. The first entry of the new
+section 13c, dated before any live request, reads the rule as two clauses: (1) at least 6 attempts behind it and more than a third failed;
+(2) 3 failed attempts in a row, whatever the count. "Failed" keeps 13b A's meaning (the slot's last row is not ok; a `rate_limited` that the
+one recorded wait recovered is not a failure; a `harness_error` and an unrecovered `rate_limited` are). A usable reply resets the run.
+The code follows the note: `apps/proposals/evaluation/stop_rule.py` holds `STOP_MIN_ATTEMPTS = 6`, `STOP_CONSECUTIVE_FAILURES = 3` and
+`StopRuleA`; `polish_runner.py` uses it in place of `failed * 3 > completed`, and `runner.py` (the generation harness, used for Run B and the
+fast-model generation stage) now has the rule too, where it had none (it stopped only at the request cap). A stopped generation run keeps
+`stopped` in `summary.json` and a STOPPED line in `summary.txt`. The rule's sentence names the clause that fired and carries counts only.
+The note also records the top-up for slots whose first reply fell back (rewrite and follow-up only, joined result files, `--rescore` counts
+a slot by its last row); `polish_report.slot_rows` already did that and a test now pins it for a join of two files.
+
+**Reason.** 6 because a third of 6 is 2, so the proportion clause needs at least three failures and cannot fire on one or two unlucky
+calls; it is also the size of a pilot, so a pilot is covered by clause 2. 3 in a row because three consecutive failures are what a dead key,
+an exhausted quota or a model that returns nothing usable look like, and a transient failure rarely repeats three times. The read is
+recorded before any result exists, so it cannot have been chosen to fit one. The generation harness gets the same rule from the same module
+because the 13b text applies it to every stage ("operator's job" for Run B was a gap, not a decision, and two copies of the numbers would
+drift).
+
+**Alternatives.** A: edit 13b: rejected, it is pre-registered and the point of the note is that the history shows what was committed and
+what was read. B: a pure proportion rule with a minimum of 6 and no consecutive clause: rejected, a dead key would burn five calls and a
+retry each before it stopped. C: only the consecutive clause: rejected, a model that fails every other call would never stop. D: keep the
+literal rule and tell the operator to ignore it: rejected, the code is what stops a live run.
+
+**Residual, accepted.** A run can still spend up to 5 failed attempts (and their retries) before the proportion clause fires, and 2 more
+failures after a dead key's first would be needed to stop it; both are small against the day's allowance. Generation `--rescore` does not
+recompute `stopped` (it is not a rule result). Tests that pinned the old behaviour (the first failure stops the run; 2 of 5 stops) were
+changed to the new rule.

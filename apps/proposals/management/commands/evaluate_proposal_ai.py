@@ -68,7 +68,8 @@ class Command(BaseCommand):
         self.stdout.write(
             f'A reply that breaks a runtime rule is asked for once more, as in production: up to {min(planned * 2, left)} '
             f'calls. No retry is made unless 2 requests are left under the cap of {cap}; HTTP retries and a model '
-            'fallback inside one call are counted but cannot be held back in advance.')
+            'fallback inside one call are counted but cannot be held back in advance. The run stops by rule A of section 13b, '
+            'as read in section 13c: 6 or more attempts and more than a third failed, or 3 failed in a row.')
         if planned > left:
             self.stdout.write(f'A live run would be refused: {planned} planned call(s), {left} request(s) left.')
         if not options['yes']:

@@ -115,6 +115,8 @@ def _pct(rate):
 def format_text(summary):
     lines = [f"attempts {summary['attempts']}  ok {summary['ok']}  measured (production model, no fallback) {summary['measured']}"
              f"  requests counted in the ledger {summary['requests'] or '-'}"]
+    if summary.get('stopped'):
+        lines.append(f"STOPPED: {summary['stopped']}")
     lines.append('HARD RULES (rule: violations / evaluated)')
     for rule in HARD_RULES:
         r = summary['rules'][rule]
