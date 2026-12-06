@@ -27,7 +27,7 @@ from core.email_html import one_line
 
 from . import polish_guard
 from .models import AWAITING_RESPONSE_STATUSES, BODY_MAX
-from .prompts import build_followup_messages, build_refine_messages
+from .prompts import build_followup_messages, build_refine_messages, sanitize_title
 from .services import clean_model_text
 
 REFINE_FEATURE = 'proposal_refine'
@@ -182,6 +182,7 @@ def follow_up_with_facts(*, title, days_since_sent, tone, angle, user=None, syst
     them in). `system` and `model` as in refine_with_source.
     """
     prompt = (title, days_since_sent, tone, angle)
+    shown_title = sanitize_title(title)  # the title as the model was shown it: the guard judges against the same text
     extra = {'system': True} if system else {}
     call = dict(
         feature=FOLLOW_UP_FEATURE, user=user, model=model or settings.GROQ_MODEL_QUALITY,
@@ -191,7 +192,8 @@ def follow_up_with_facts(*, title, days_since_sent, tone, angle, user=None, syst
     )
     return run_guarded(
         call, run=run_ai_task, allow_retry=allow_retry,
-        check=lambda data: polish_guard.check_follow_up_text(data['message'], days_since_sent=days_since_sent),
+        check=lambda data: polish_guard.check_follow_up_text(
+            data['message'], days_since_sent=days_since_sent, title=shown_title),
         build_retry_args=lambda first, violations: {
             'messages': build_followup_messages(*prompt, retry_rules=[v.rule for v in violations])},
     )

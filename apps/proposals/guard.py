@@ -123,6 +123,11 @@ _EXPERIENCE_RE = re.compile(
 )
 
 
+def experience_claims(text):
+    """Every experience claim in the text as written (the pattern check_no_invented_experience uses), in order."""
+    return [match.group(0) for match in _EXPERIENCE_RE.finditer(text.replace('’', "'"))]
+
+
 def check_no_invented_experience(text, *, my_experience, job_description, facts):
     """Judged only when the freelancer supplied no experience notes: with notes, a claim may well be true."""
     if my_experience.strip():
@@ -152,17 +157,22 @@ TOOL_GROUPS = (
     ('Tailwind',), ('Bootstrap',), ('jQuery',), ('TypeScript',), ('Magento',), ('Drupal',), ('Contentful',),
     ('Sanity',), ('Cloudflare',), ('Vercel',), ('Netlify',), ('Heroku',), ('Lightroom',), ('Blender',),
 )
-_TOOL_RES = tuple(
-    (group, re.compile(r'(?<![\w.])(?:' + '|'.join(re.escape(a) for a in group) + r')(?![\w])'))
-    for group in TOOL_GROUPS
-)
+def _tool_pattern(group, flags=0):
+    return re.compile(r'(?<![\w.])(?:' + '|'.join(re.escape(a) for a in group) + r')(?![\w])', flags)
+
+
+# The same boundaries on both sides: a tool counts as named in the sources only when one of its spellings stands as a
+# whole word there, case-insensitively (the output text is matched case-sensitively, the sources are not). A substring
+# test let "excellent" in a job post permit "Excel" in the proposal (changed 06 December 2026, before the rewrite's
+# first live evaluation; AI_EVALUATION.md section 7).
+_TOOL_RES = tuple((group, _tool_pattern(group), _tool_pattern(group, re.IGNORECASE)) for group in TOOL_GROUPS)
 
 
 def check_no_unlisted_tools(text, *, my_experience, job_description, facts):
-    allowed = ' '.join([job_description, my_experience, *[str(v) for v in facts.values()]]).lower()
+    allowed = ' '.join([job_description, my_experience, *[str(v) for v in facts.values()]])
     found = []
-    for group, pattern in _TOOL_RES:
-        if pattern.search(text) and not any(alias.lower() in allowed for alias in group):
+    for group, in_text, in_sources in _TOOL_RES:
+        if in_text.search(text) and not in_sources.search(allowed):
             found.append(group[0])
     return rule_result(not found, ', '.join(found))
 

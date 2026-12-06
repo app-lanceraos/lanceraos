@@ -9,6 +9,7 @@ Logging helpers used by every app. Centralized here so that:
     caller gets the same "never raise, always log the failure instead
     of crashing the request" behavior for free for free.
 """
+import json
 import logging
 import re
 
@@ -153,6 +154,91 @@ def redact_sensitive_fields(data):
     if isinstance(data, list):
         return [redact_sensitive_fields(item) for item in data]
     return _redact_value_content(data)
+
+
+# ══════════════════════════════════════════════════════════════════
+# REQUEST-LOG BODIES — what ApiRequestLog may keep of a request body
+# ══════════════════════════════════════════════════════════════════
+#
+# The owner's decision (5 December 2026, DECISIONS.md): a request body is kept ONLY for a request that failed, shortened,
+# deleted after REQUEST_BODY_RETENTION_DAYS (core.tasks.scrub_old_request_bodies), and NEVER for a request that can start
+# a model call. Redaction by key name (above) stays the first step; shortening is the second.
+
+LOG_STRING_MAX = 200     # characters kept of any one string value (then "…")
+LOG_LIST_MAX = 20        # items kept of any one list
+LOG_DEPTH_MAX = 4        # containers nested deeper than this become "…"
+LOG_TOTAL_MAX = 4000     # characters of the whole stored JSON; over it, only the top-level keys with sizes are kept
+LOG_SUMMARY_KEYS = 40    # most top-level keys in the summary form
+LOG_SUMMARY_KEY_MAX = 60
+LOG_ELLIPSIS = '…'
+
+
+def _shorten_value(value, depth):
+    if isinstance(value, str):
+        return value if len(value) <= LOG_STRING_MAX else value[:LOG_STRING_MAX] + LOG_ELLIPSIS
+    if isinstance(value, (dict, list)):
+        if depth > LOG_DEPTH_MAX:
+            return LOG_ELLIPSIS
+        if isinstance(value, dict):
+            return {_shorten_value(str(k), depth + 1): _shorten_value(v, depth + 1) for k, v in value.items()}
+        return [_shorten_value(item, depth + 1) for item in value[:LOG_LIST_MAX]]
+    return value
+
+
+def _describe(value):
+    """A value's type and size, never its content: "<str 1832>", "<list 40>", "<int>"."""
+    name = type(value).__name__
+    return f'<{name} {len(value)}>' if isinstance(value, (str, list, dict)) else f'<{name}>'
+
+
+def shorten_for_log(data):
+    """
+    A size-limited copy of already-redacted JSON data for ApiRequestLog: strings cut to LOG_STRING_MAX characters
+    (with "…"), lists cut to their first LOG_LIST_MAX items, containers nested deeper than LOG_DEPTH_MAX replaced by
+    "…". When the result as JSON would still exceed LOG_TOTAL_MAX characters, only the top-level keys are kept, each
+    value replaced by its type and length. Pure and linear in the size of the input; never mutates it.
+    """
+    shortened = _shorten_value(data, 1)
+    if len(json.dumps(shortened, ensure_ascii=False, default=str)) <= LOG_TOTAL_MAX:
+        return shortened
+    if isinstance(data, dict):
+        return {
+            str(key)[:LOG_SUMMARY_KEY_MAX]: _describe(value)
+            for key, value in list(data.items())[:LOG_SUMMARY_KEYS]
+        }
+    return _describe(data)
+
+
+# The functions that can start a model call. A view that calls one of them (directly, or through a helper in its own
+# module) must carry @no_request_body_log: core/tests/test_ai_view_logging.py reads every view with ast and fails when
+# one does not. ADD A NEW AI SERVICE'S ENTRY POINT HERE when it is written.
+AI_ENTRY_POINT_NAMES = frozenset({
+    'call_groq', 'run_ai_task', 'run_guarded',
+    'run_generation', 'generate_with_facts',        # apps.proposals: the proposal text
+    'refine_with_source', 'follow_up_with_facts',   # apps.proposals.polish: the rewrite and the follow-up
+    'generate_insight_texts', 'get_insights',       # apps.dashboard
+    'answer_question',                              # apps.help
+})
+
+
+def no_request_body_log(view):
+    """
+    Marks a view whose request body is NEVER stored in ApiRequestLog, whatever the status (a job post, a text to
+    rewrite, a question). It sets a flag on the view object and returns it unchanged: the middleware reads it from
+    `request.resolver_match.func` after the response, which also covers a request that is refused before the view runs
+    (401, 403, 405, a CSRF failure), a case a flag set inside the view would miss.
+
+    Put it ABOVE @api_view (like core.public_http.no_store). Below it, the flag lands on the plain function that
+    @api_view wraps, which the URL never points at, and is silently ignored: the AST test rejects that order.
+    """
+    view.no_request_body_log = True
+    return view
+
+
+def request_body_log_disabled(request):
+    """True when the view this request resolved to carries @no_request_body_log."""
+    match = getattr(request, 'resolver_match', None)
+    return bool(match is not None and getattr(match.func, 'no_request_body_log', False))
 
 
 # ══════════════════════════════════════════════════════════════════

@@ -60,6 +60,10 @@ deadline or the choice between the two replies. Number checks start from `core/a
 Any AI text a person may send to a third party is checked by a pure guard in the app (`apps/<app>/guard.py`) before it
 is shown, and the evaluation harness calls the same functions (the first: `apps/proposals/guard.py`, DECISIONS.md,
 05 December 2026).
+A view that can start a model call (it calls an entry point listed in `core.observability.AI_ENTRY_POINT_NAMES`, directly or through
+a helper in its own module) carries `@no_request_body_log`, ABOVE `@api_view`, so the request log never keeps the text of an AI
+request; `core/tests/test_ai_view_logging.py` reads every view with ast and fails when one lacks it or has it the wrong way round
+(below `@api_view` it is silently ignored). A NEW AI service adds its entry point to that list (06 December 2026).
 Every pattern that runs on text a user or a model controls is linear-time; `core/tests/test_regex_linear.py` enforces it
 for literal patterns (and compiled ones held in a module). A new `guard.py` also copies `test_guard.py`'s sweep over its
 public checks (05 December 2026). See "Regular expressions" below.

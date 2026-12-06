@@ -469,6 +469,10 @@ AI_TOTAL_BUDGET_SECONDS = min(env.int('AI_TOTAL_BUDGET_SECONDS', default=40), 60
 # A 429 whose "try again in" wait is longer than this fails immediately
 # (rate_limited) instead of sleeping inside a request or a worker slot.
 AI_MAX_RETRY_WAIT_SECONDS = env.int('AI_MAX_RETRY_WAIT_SECONDS', default=8)
+# How long a request/response body stays in core.ApiRequestLog (5 December 2026). Bodies are stored only for failed requests
+# (core.middleware); core.tasks.scrub_old_request_bodies sets request_body and response_body to NULL on rows older than this.
+# The rows themselves (time, address, status, IP, browser, duration) are not deleted by it.
+REQUEST_BODY_RETENTION_DAYS = env.int('REQUEST_BODY_RETENTION_DAYS', default=30)
 # Per user, per feature, per hour — protects the shared free-tier quota.
 AI_RATE_LIMIT_PER_HOUR = env.int('AI_RATE_LIMIT_PER_HOUR', default=20)
 # Per-feature kill switch (Prompt 09): False switches ONLY the Dashboard insights card's model calls off (the card

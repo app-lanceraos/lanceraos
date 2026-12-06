@@ -1,6 +1,6 @@
 // src/pages/PrivacyPolicy.jsx
 //
-// The final Privacy Policy (version 2026-12-05), rendered verbatim from the text Ali Amir's legal
+// The final Privacy Policy (version 2026-12-06), rendered verbatim from the text Ali Amir's legal
 // draft supplied. Do not reword it here: a factual change to what LanceraOS does (a cookie, a
 // third-party service or script, a stored personal field, an AI data flow, a log, a retention rule,
 // the minimum age) must change this file in the SAME change, and a change to a right or a duty must
@@ -43,8 +43,8 @@ export default function PrivacyPolicy() {
   return (
     <LegalPageShell
       title="Privacy Policy"
-      lastUpdated="5 December 2026"
-      version="2026-12-05"
+      lastUpdated="6 December 2026"
+      version="2026-12-06"
       related={{ to: '/terms', label: 'Terms of Service' }}
     >
       <LegalContents items={SECTIONS} />
@@ -143,7 +143,7 @@ export default function PrivacyPolicy() {
           'IP address and a description of your browser and device. We use these to detect sign-ins from a device we do not recognize and to protect accounts. Your active sessions, with this information, are shown to you in Settings so you can review and end them.',
           'Sign-in sessions (at most three devices at a time) and the devices you have marked as trusted.',
           'A security log of account events such as sign-ins, failed sign-ins, password and email changes, two-factor changes, and actions on invoices, proposals and contracts. Entries can include IP address and browser description.',
-          'A technical request log of calls to our servers (the time, the address called, the response status, your IP address and browser description). Sensitive values in requests are redacted before they are stored.',
+          'A technical request log of calls to our servers (the time, the address called, the response status, your IP address and browser description). When a request fails, the log also keeps a shortened copy of what was sent, with sensitive values removed, and we delete that copy after 30 days. A request that succeeds keeps no copy, and the text of a request to an AI feature is never kept in this log.',
           'A log of AI requests that records which feature ran, which model, whether it worked and how large the request was. It does not store the text sent or received.',
         ]} />
 
@@ -308,7 +308,7 @@ export default function PrivacyPolicy() {
             ['After you delete your account', 'A 30-day recovery window, during which you can restore the account in full. After 30 days your account is anonymized (see below)'],
             ['Sign-in sessions and trusted devices', 'Until they expire or you end them. They are deleted when your account is anonymized'],
             ['Backups', 'Our routine backups are kept on a rolling basis (currently the most recent 14 daily backups). Deleted information can remain in a backup until that backup is replaced'],
-            ['Security log, request log and AI request log', 'For as long as needed for security, fraud prevention, troubleshooting and dispute resolution. These logs are not removed when an account is anonymized. They are not linked to your name after anonymization, but they can contain IP addresses'],
+            ['Security log, request log and AI request log', 'For as long as needed for security, fraud prevention, troubleshooting and dispute resolution. These logs are not removed when an account is anonymized. They are not linked to your name after anonymization, but they can contain IP addresses. The shortened copy of a failed request kept in the request log is deleted after 30 days, or when your account is anonymized if that is sooner'],
             ['Records about your clients and your work', 'See below'],
             ['Emails and messages you send us', 'For as long as needed to deal with your request and keep a record of it'],
           ]}

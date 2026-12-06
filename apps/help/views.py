@@ -11,6 +11,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from core.observability import no_request_body_log
 from core.public_http import no_store
 from core.ratelimit import rate_limited
 
@@ -75,6 +76,7 @@ def search_guides(request):
     return Response(service.search_payload(query))
 
 
+@no_request_body_log
 @no_store
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])

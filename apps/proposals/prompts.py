@@ -234,6 +234,7 @@ REFINE_RETRY_LINES = {
     'plain_text': 'Write plain text only: no markdown, headings, bullet or numbered lines, bold, emojis or HTML.',
     'no_new_links': 'Include no web address, email address or phone number that is not in the original text.',
     'no_unlisted_tools': 'Name no tool, product, library or platform that the original text does not name.',
+    'no_new_claims': 'Make no claim about experience, results or guarantees that the original text does not make.',
     'no_new_numbers': 'Use no number that is not in the original text, and write each figure the way the original '
                       'writes it (digits stay digits, words stay words).',
     'length': 'Keep to the length asked for in the rewrite instruction.',

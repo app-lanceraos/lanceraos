@@ -531,6 +531,34 @@ writes no `core.AiCallLog` row; **(3)** `/privacy` and `/terms` show "Last updat
 Rollback: redeploy the previous web image and Vercel deployment; nothing is migrated, and `User.terms_version` rows
 written with the new string are harmless.
 
+## 7r. Request log keeps less (06 December 2026, Prompt AI-1B.1) **[U]**
+
+Backend plus the two legal pages. **No migration, no new dependency, no new service.** One new OPTIONAL environment variable,
+`REQUEST_BODY_RETENTION_DAYS` (integer, default **30**). Deploy order: the web service, the **worker AND the beat service** (the
+new Celery task `core.tasks.scrub_old_request_bodies` must exist in the worker, and beat reads its schedule only at start-up, so
+it has to be restarted; a beat process started before this release will never fire the new entry), then Vercel (the Privacy Policy
+sentence and the new version `2026-12-06` on both legal pages).
+
+What changed: `core.ApiRequestLog` keeps a request body only for a request that FAILED (status 400 or more), shortened to at most
+4,000 characters, and never for a view that can start a model call; a daily task (03:30 Karachi) sets `request_body` and
+`response_body` to NULL on rows older than the retention window. The ROWS are not deleted.
+
+**One-time step after deploying (Railway -> `web` -> shell, or `docker compose exec web ...`):**
+
+1. `python manage.py scrub_request_bodies --dry-run`: prints three counts (request bodies of successful requests, of failed
+   requests to AI views, and rows older than the window) and changes nothing. A large first number is normal: until this release
+   every successful request stored its body.
+2. `python manage.py scrub_request_bodies`: the same, for real. It works in batches of 5,000 rows, is safe to run twice and prints
+   counts only.
+3. Run step 1 again: all three counts must be 0.
+
+Smoke tests: **(1)** a successful `POST /api/proposals/` leaves a row in `api_request_logs` whose `request_body` is NULL; **(2)** a
+failing one (an empty title, 400) leaves a body of at most 4,000 characters; **(3)** a failing `POST /api/proposals/<id>/refine-ai/`
+(a text under 120 characters) leaves `request_body` NULL; **(4)** after the next 03:30 run the worker log shows `[REQUEST LOG]
+Emptied the bodies of N request log rows past retention.`. Rollback: redeploy the previous web, worker and beat images and
+Vercel deployment; nothing is migrated, the emptied bodies are gone for good (that is the point), and `User.terms_version` rows
+written with the new string are harmless.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

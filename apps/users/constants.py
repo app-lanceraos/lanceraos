@@ -13,4 +13,4 @@ this, and models.py/serializers.py must not import from each other.
 # "Legal pages stay true"). Existing users are NOT retroactively required to
 # re-accept, but User.terms_version records which version a given user actually
 # agreed to, which matters if they're ever disputed.
-CURRENT_TERMS_VERSION = '2026-12-05'
+CURRENT_TERMS_VERSION = '2026-12-06'

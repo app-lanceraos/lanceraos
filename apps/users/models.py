@@ -258,6 +258,11 @@ class User(AbstractUser):
         self.trusted_devices.all().delete()
         self.social_accounts.all().delete()
 
+        # What this person sent us in a failed request (shortened, redacted) is personal data too. The log rows stay
+        # (time, address, status, IP, browser: the privacy policy says so); their bodies go.
+        from core.models import ApiRequestLog
+        ApiRequestLog.objects.filter(user=self).update(request_body=None, response_body=None)
+
         try:
             profile = self.profile
         except FreelancerProfile.DoesNotExist:

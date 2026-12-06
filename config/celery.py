@@ -34,6 +34,11 @@ app.conf.beat_schedule = {
         'task': 'apps.users.tasks.cleanup_email_change_requests',
         'schedule': crontab(hour=2, minute=30),
     },
+    # Empties request/response bodies in api_request_logs older than REQUEST_BODY_RETENTION_DAYS (rows are kept).
+    'scrub-old-request-bodies-daily': {
+        'task': 'core.tasks.scrub_old_request_bodies',
+        'schedule': crontab(hour=3, minute=30),
+    },
     'fetch-exchange-rates-daily': {
         'task': 'apps.payments.tasks.fetch_exchange_rates',
         'schedule': crontab(hour=8, minute=0),

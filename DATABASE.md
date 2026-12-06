@@ -89,7 +89,7 @@ same checkbox pattern as `needsDob`. `terms_version` records *which* version of 
 Policy was agreed to (see `apps/users/constants.py`'s `CURRENT_TERMS_VERSION`) — existing users are
 never retroactively required to re-accept when the version bumps, but this preserves a real record
 of what they actually agreed to at the time, which matters if terms are ever disputed. Since 15 November 2026
-it is the ISO date `2026-11-15`, the single version of the Terms of Service AND the Privacy Policy (the same
+it is an ISO date (`2026-12-06` as of 06 December 2026), the single version of the Terms of Service AND the Privacy Policy (the same
 string shown on both pages; a test ties them together), bumped whenever a right or a duty in either changes.
 `date_of_birth` is used only to check the minimum age, which is **18** (raised from 16 on 15 November 2026;
 `MIN_AGE_YEARS` in `apps/users/serializers.py`); existing rows were not touched.
@@ -572,15 +572,17 @@ id, request_id (unique)
 user               FK, nullable, SET_NULL
 method, path, status_code
 ip_address, user_agent
-request_body       JSONField, nullable  — sensitive fields redacted before storage
-response_body      JSONField, nullable  — only populated when status_code >= 500
+request_body       JSONField, nullable  — only for a FAILED request (status >= 400) and never for a view marked
+                                         @no_request_body_log; redacted, then shortened (<= 4,000 characters);
+                                         NULL after REQUEST_BODY_RETENTION_DAYS (30) and when the user is anonymized
+response_body      JSONField, nullable  — only populated when status_code >= 500, shortened the same way
 duration_ms
 created_at
 ```
 
 1. **Mutable?** No — append-only, one row per request.
-2. **Soft deleted?** No — not currently cleaned up automatically; worth a retention policy once
-   volume matters.
+2. **Soft deleted?** No. The ROWS are not cleaned up (that retention is a separate decision); the two body columns are set
+   to NULL after 30 days by `core.tasks.scrub_old_request_bodies` and by `User.anonymize()` (06 December 2026).
 3. **Audit trail?** This is the *technical* trail (what happened at the HTTP level), distinct from
    `AuditLog`'s *security-event* trail.
 4. **Indexed?** `(user, created_at)`, `(status_code, created_at)`, `created_at`.

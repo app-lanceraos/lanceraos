@@ -17,9 +17,12 @@ import re
 
 from core.ai_guards import numbers_in, unexpected_numbers
 
-from .guard import DETAIL_MAX, GuardViolation, check_no_new_links, check_no_unlisted_tools, check_plain_text
+from .guard import (
+    DETAIL_MAX, GuardViolation, check_no_new_links, check_no_unlisted_tools, check_plain_text, experience_claims,
+)
 
-REFINE_RULES = ('plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_numbers', 'length', 'changed')
+REFINE_RULES = (
+    'plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_claims', 'no_new_numbers', 'length', 'changed')
 FOLLOW_UP_RULES = (
     'plain_text', 'no_new_links', 'numbers', 'no_money', 'no_pressure', 'no_view_claims', 'placeholders', 'length',
 )
@@ -50,6 +53,43 @@ def _own_text_sources(source_text):
     return {'my_experience': source_text, 'job_description': '', 'facts': {}}
 
 
+def _phrases(words):
+    """Whole words only; the words of a phrase may be separated by any run of spaces, line breaks or hyphens."""
+    alternatives = (r'[\s-]+'.join(re.escape(part) for part in phrase.split()) for phrase in words)
+    return re.compile(r'\b(?:' + '|'.join(alternatives) + r')\b', re.IGNORECASE)
+
+
+# Experience, results and guarantee claims the freelancer's text did not make. The experience patterns are guard.py's own
+# (experience_claims); this list is the rest. Added 06 December 2026, before the rewrite's first live evaluation was
+# pre-registered (AI_EVALUATION.md section 7).
+CLAIM_PHRASES = (
+    'guarantee', 'guarantees', 'guaranteed', 'money back', 'money-back', 'risk-free', 'risk free', 'proven',
+    'award-winning', 'award winning', 'industry-leading', 'industry leading', 'world-class', 'world class',
+    'unmatched', 'second to none', 'number one', 'best in', 'extensive experience', 'years of experience',
+)
+_CLAIM_RE = _phrases(CLAIM_PHRASES)
+_WORDS_SPLIT_RE = re.compile(r'[\W_]+')
+
+
+def _words(text):
+    """Lower-cased words only, one space apart, with a space at each end: the form in which two texts are compared."""
+    return ' ' + ' '.join(part for part in _WORDS_SPLIT_RE.split((text or '').casefold()) if part) + ' '
+
+
+def _appears_whole(snippet, words_of_text):
+    """True when `snippet` (a word or phrase) stands whole in a text given as _words(text), ignoring case and punctuation."""
+    needle = _words(snippet)
+    return needle.strip() != '' and needle in words_of_text
+
+
+def _check_new_claims(text, source_text):
+    source_words = _words(source_text)  # once: a text can hold many claims
+    claims = dict.fromkeys(
+        [*experience_claims(text), *(m.group(0) for m in _CLAIM_RE.finditer(text.replace('’', "'")))])
+    new = [claim for claim in claims if not _appears_whole(claim, source_words)]
+    return _outcome(', '.join(f'"{claim}"' for claim in new))
+
+
 def _check_new_numbers(text, source_text):
     return _outcome(', '.join(unexpected_numbers(text, numbers_in(source_text))))
 
@@ -77,6 +117,7 @@ def check_refined_text(text, *, source_text, action):
         'plain_text': check_plain_text(text),
         'no_new_links': check_no_new_links(text, **_own_text_sources(source_text)),
         'no_unlisted_tools': check_no_unlisted_tools(text, **_own_text_sources(source_text)),
+        'no_new_claims': _check_new_claims(text, source_text),
         # Instead of guard's no_money_time: the freelancer's own text may rightly state a price or a duration.
         'no_new_numbers': _check_new_numbers(text, source_text),
         'length': _check_refine_length(text, source_text, action),
@@ -91,32 +132,37 @@ MY_NAME_TOKEN = '{MY_NAME}'
 FOLLOW_UP_WORDS_MIN, FOLLOW_UP_WORDS_MAX = 40, 110
 
 PRESSURE_WORDS = (
-    'urgent', 'urgently', 'asap', 'hurry', 'last chance', 'limited time', 'act now', 'expires', 'expiry', 'deadline',
-    'final notice', 'running out',
+    'urgent', 'urgently', 'asap', 'hurry', 'last chance', 'limited time', 'limited offer', 'act now', 'expire',
+    'expires', 'expiring', 'expired', 'expiry', 'deadline', 'deadlines', 'final notice', 'running out', "don't miss",
+    'dont miss', 'too late', 'miss out', 'now or never',
 )
 VIEW_CLAIM_WORDS = ('opened', 'viewed', 'seen it', 'read it', 'noticed you', 'tracking', 'i saw that')
 
 
-def _phrases(words):
-    """Whole words only; the words of a phrase may be separated by any run of spaces, line breaks or hyphens."""
-    alternatives = (r'[\s-]+'.join(re.escape(part) for part in phrase.split()) for phrase in words)
-    return re.compile(r'\b(?:' + '|'.join(alternatives) + r')\b', re.IGNORECASE)
-
-
-_PRESSURE_RE = _phrases(PRESSURE_WORDS)
+_PRESSURE_RE = _phrases(PRESSURE_WORDS)  # run over text whose typographic apostrophes were made plain
 _VIEW_CLAIM_RE = _phrases(VIEW_CLAIM_WORDS)
 _CURRENCY_SYMBOL_RE = re.compile('[$€£¥₨₹]')
 _MONEY_WORD_RE = re.compile(
     r'\b(?:rs|pkr|usd|eur|gbp|dollars?|rupees?|discount(?:s|ed|ing)?)\b', re.IGNORECASE)
 
 
-def _check_matches(patterns, text):
-    found = [match.group(0) for match in (pattern.search(text) for pattern in patterns) if match]
+def _check_matches(patterns, text, title=''):
+    """
+    The first match of each pattern that is not the freelancer's own wording: a word that stands in the project title
+    (whole word, any case) is theirs, not the model's, so "Discount engine" may be named in a message about it. A symbol
+    such as "$" has no word in it and is never excused.
+    """
+    found, title_words = [], _words(title)
+    for pattern in patterns:
+        for match in pattern.finditer(text):
+            if not _appears_whole(match.group(0), title_words):
+                found.append(match.group(0))
+                break
     return _outcome(', '.join(f'"{snippet}"' for snippet in found))
 
 
-def _check_follow_up_numbers(text, days_since_sent):
-    return _outcome(', '.join(unexpected_numbers(text, {str(days_since_sent)})))
+def _check_follow_up_numbers(text, days_since_sent, title):
+    return _outcome(', '.join(unexpected_numbers(text, {str(days_since_sent)} | numbers_in(title))))
 
 
 def _check_placeholders(text):
@@ -135,21 +181,25 @@ def _check_follow_up_length(text):
     return _outcome('' if FOLLOW_UP_WORDS_MIN <= words <= FOLLOW_UP_WORDS_MAX else f'{words} words')
 
 
-def check_follow_up_text(text, *, days_since_sent):
+def check_follow_up_text(text, *, days_since_sent, title=''):
     """
     Every follow-up rule over one message AS THE MODEL WROTE IT, with the two placeholders still in it (the names are
-    put in by code afterwards and are not judged). The only number it may contain is the days since the proposal was
-    sent, and it may contain no web address, email address or phone number at all.
+    put in by code afterwards and are not judged). The only numbers it may contain are the days since the proposal was
+    sent and the numbers in the project title, and it may contain no web address, email address or phone number that is
+    not in the title. `title` is the proposal's title as the model was shown it: it is the freelancer's own text, so a
+    word of it (a project called "Discount engine") is never a money, pressure or view-claim violation, while the same
+    word elsewhere in the message still is.
     """
-    text = text or ''
+    text = (text or '').replace('’', "'")
+    title = title or ''
     return _violations(FOLLOW_UP_RULES, {
         'plain_text': check_plain_text(text),
-        'no_new_links': check_no_new_links(text, my_experience='', job_description='', facts={}),
-        'numbers': _check_follow_up_numbers(text, days_since_sent),
-        'no_money': _check_matches((_CURRENCY_SYMBOL_RE, _MONEY_WORD_RE), text),
-        'no_pressure': _check_matches((_PRESSURE_RE,), text),
+        'no_new_links': check_no_new_links(text, my_experience=title, job_description='', facts={}),
+        'numbers': _check_follow_up_numbers(text, days_since_sent, title),
+        'no_money': _check_matches((_CURRENCY_SYMBOL_RE, _MONEY_WORD_RE), text, title),
+        'no_pressure': _check_matches((_PRESSURE_RE,), text, title),
         # The model is not told whether the proposal was opened, so it must never say or hint that anyone knows.
-        'no_view_claims': _check_matches((_VIEW_CLAIM_RE,), text),
+        'no_view_claims': _check_matches((_VIEW_CLAIM_RE,), text, title),
         'placeholders': _check_placeholders(text),
         'length': _check_follow_up_length(text),
     })
@@ -168,6 +218,10 @@ REFINE_WARNING_MESSAGES = {
     ),
     'no_unlisted_tools': (
         'The rewrite names a tool or product that is not in the original text. Check that you want to commit to it.'
+    ),
+    'no_new_claims': (
+        'The rewrite makes a claim about experience, results or guarantees that is not in the original text. Check that '
+        'it is true before you use it.'
     ),
     'no_new_numbers': 'The rewrite contains a figure that is not in the original text. Check it before you use it.',
     'length': 'The rewrite is much longer or shorter than expected for this kind of change. Check that nothing was '

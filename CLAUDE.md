@@ -149,8 +149,14 @@ Every module must follow them exactly.
 10. Every state-changing action writes a row to the shared core.AuditLog
     table (replaces the pattern of one audit table per app).
 11. Every API request is logged by middleware to core.ApiRequestLog.
-    Request bodies are logged with sensitive fields auto-redacted.
-    Response bodies are only logged when status_code >= 500.
+    Since 06 December 2026 a request body is stored ONLY for a request that failed (status >= 400): redacted by key name,
+    then shortened (`core.observability.shorten_for_log`: strings cut to 200 characters, lists to 20 items, nesting beyond 4
+    levels dropped, the whole body at most 4,000 characters), and emptied by the daily Celery task
+    `core.tasks.scrub_old_request_bodies` after `REQUEST_BODY_RETENTION_DAYS` (30). A successful request stores no body.
+    A view that can start a model call carries `@no_request_body_log` (above `@api_view`): its request body is never stored,
+    whatever the status; `core/tests/test_ai_view_logging.py` fails the build when an AI view lacks it. `User.anonymize()`
+    empties the bodies of the person's rows. Response bodies are only logged when status_code >= 500 (shortened the same
+    way). The rows themselves are not deleted by any of this.
 12. Rate limiting is applied at three tiers:
     - Strict: auth endpoints (login, register, OTP)
     - Moderate: data-mutation endpoints
@@ -228,7 +234,7 @@ This is how you investigate "why didn't this happened?"
    - Added to every log line for that request
    - Passed to every Celery task spawned by that request
    - Returned in the response header as X-Request-ID
-   - Stored in core.ApiRequestLog
+   - Stored in core.ApiRequestLog (request body only for a failed request, shortened, never for an AI view; rule 11)
 
 2. Every Celery task logs:
    - task_id (Celery's own ID)
@@ -439,6 +445,8 @@ lanceraos/                          <- Django project root
 │   ├── money.py               ← Immutable Money value object (USD-anchored currency conversion)
 │   ├── middleware.py        ← Request ID injection + API request logging
 │   ├── models.py            ← AuditLog, ApiRequestLog, NotificationRead, AiCallLog (sizes only, never content)
+│   ├── tasks.py             ← scrub_old_request_bodies (daily; empties request/response bodies past retention, keeps the rows)
+│   ├── request_log_retention.py ← the ONE implementation behind that task and `manage.py scrub_request_bodies [--dry-run]`
 │   ├── management/commands/check_ai_models.py ← verifies the configured Groq models still work
 │   │                         (apps/proposals/management/commands/: evaluate_proposal_ai — dry-run-by-default AI
 │   │                         evaluation, see AI_EVALUATION.md; export_proposal_send_cases — regenerates the
@@ -934,8 +942,9 @@ Legal pages (15 November 2026): the final Privacy Policy and Terms of Service, o
 version string. `frontend/src/pages/PrivacyPolicy.jsx` (`/privacy`, 16 sections) and
 `TermsOfService.jsx` (`/terms`, 22 sections) render the legal texts VERBATIM through
 `components/LegalContent.jsx` (a contents block, `Section`/`SubHeading`, `MailLink`, no draft
-banner). `CURRENT_TERMS_VERSION` in `apps/users/constants.py` (`2026-12-05` since 05 December 2026: section 6 of
-the Privacy Policy gained the rewrite and follow-up data flows; an ISO date)
+banner). `CURRENT_TERMS_VERSION` in `apps/users/constants.py` (`2026-12-06` since 06 December 2026: the request log keeps a shortened body
+of a FAILED request for 30 days and never the text of an AI request; before that `2026-12-05`, section 6 gained the rewrite and
+follow-up data flows; an ISO date)
 is the "Version" shown on both pages and what `User.terms_version` records at registration
 and Google onboarding; it is bumped whenever a right or a duty in either document changes.
 STANDING RULE (STANDARDS.md, "Legal pages stay true"): any change to a cookie, a third-party
@@ -3337,7 +3346,8 @@ SYNCHRONOUS (no Celery); the model is called outside any transaction, the draft 
 atomic block, and only then returned. A failed generation creates/changes nothing.
 CHECKED AT RUNTIME (05 December 2026, DECISIONS.md). "Measured = shipped": apps/proposals/guard.py (pure, standard
 library only) holds the rules plain_text, no_money_time, no_invented_experience (judged only without experience notes),
-no_unlisted_tools and no_new_links; services.generate_with_facts and the evaluation harness call the same functions.
+no_unlisted_tools (a tool is "listed" only when one of its spellings stands as a WHOLE WORD in the job post, notes or profile,
+case-insensitive; since 06 December 2026 "excellent" no longer permits "Excel") and no_new_links; services.generate_with_facts and the evaluation harness call the same functions.
 Every check must run in linear time (it runs on each read of an AI draft; test_guard.py sweeps hostile input).
 no_new_links has two classes of source: a web address with a scheme or "www.", a domain with a path, an email address and
 a phone-like number (starts with "+" or "0", nine digits or more, compared by the last nine) must be in the freelancer's
@@ -3360,7 +3370,11 @@ explainable checks. This REVERSES this section's earlier "the AI returns a quali
 
 Rewrite suggestion and follow-up message (BUILT, backend only, 05 December 2026, Prompt AI-1B; no page calls them yet):
 Both live in apps/proposals/polish.py (builders `refine_with_source` / `follow_up_with_facts`, the ones the evaluation
-will call), are checked by the pure apps/proposals/polish_guard.py, retry once through core/ai_guarded.run_guarded and
+will call), are checked by the pure apps/proposals/polish_guard.py (finalised 06 December 2026, BEFORE the live evaluation is
+pre-registered: the rewrite has a `no_new_claims` rule for experience, results and guarantee claims absent from the source text,
+and the follow-up guard takes the project title as the freelancer's own text, so a number, a word or a link-like token that is in
+the title is not a violation while the same word elsewhere in the message still is, and its pressure list also covers expire,
+expiring, expired, deadlines, don't miss, too late, miss out, now or never and limited offer), retry once through core/ai_guarded.run_guarded and
 return what is still broken as `warnings`. Neither writes to a proposal and neither sends anything; the only row is
 core.AiCallLog. Both are OFF by default (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`; the global
 `AI_ENABLED` overrides) until a pre-registered live evaluation passes (Prompt AI-1C); prompts frozen at version 1.

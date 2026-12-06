@@ -171,6 +171,19 @@ running time (`plain_text` bullet and heading lines, `no_invented_experience` "N
 old patterns); the one known exception, a lone carriage return before a bullet or heading mark, cannot occur in a parsed
 model reply. `no_money_time` and `no_unlisted_tools` are unchanged.
 
+**06 December 2026 (Prompt AI-1B.1; no model call; made before the first live run of the rewrite and follow-up rules).**
+Four corrections, none of which has met live model output. (1) `no_unlisted_tools`: a tool counts as named in the sources only
+as a WHOLE WORD (the same boundaries the text side uses, case-insensitive on the source side); the substring test allowed
+"Excel" because the job post said "excellent". **This changes the PROPOSAL generation rule too, and the proposals Run A (24
+calls) was scored with the old substring rule; it cannot be rescored (`eval_runs/` does not exist on this machine), so a
+pre-registered Run A number for this rule is not comparable with a future one.** The true count of tool false negatives in Run A
+is unknown. (2) The follow-up guard takes the project title: numbers, words and link-like tokens that are in it are the
+freelancer's own and are not violations (the same word elsewhere in the message still is). (3) The pressure list gained
+`expire`, `expires`, `expiring`, `expired`, `deadlines`, `don't miss`, `dont miss`, `too late`, `miss out`, `now or never` and
+`limited offer`. (4) A new hard rewrite rule, `no_new_claims`, for experience, results and guarantee claims absent from the
+source (`polish_guard.CLAIM_PHRASES` and `guard.experience_claims`). The evaluation harness does not yet enumerate the rewrite or
+follow-up rules (it is built in Prompt AI-1C), so no harness list changed.
+
 ## 8. Prompt revision
 
 None. The pre-registered rule triggered nothing, so `prompts.py` is byte-for-byte what it was before the evaluation.
@@ -251,6 +264,10 @@ in Prompt AI-1B, backend only. Their prompts are frozen at `REFINE_PROMPT_VERSIO
 No live request has been made for either, so there is nothing to report. Their evaluation, with its decision rules, is
 written down in Prompt AI-1C **before** any result is seen. Until a pass is recorded here, `PROPOSAL_REFINE_AI_ENABLED`
 and `PROPOSAL_FOLLOWUP_AI_ENABLED` stay False.
+
+**06 December 2026:** the guards of both surfaces were finalised BEFORE pre-registration (section 7, Prompt AI-1B.1): the title-aware
+follow-up rules, the longer pressure list, the rewrite's `no_new_claims` rule and the whole-word tool check. AI-1C pre-registers
+its decision rules against these guards as they now are, and no guard may change after a result is seen.
 
 ## 14. Dashboard insights (Prompt 09, 06 November 2026)
 

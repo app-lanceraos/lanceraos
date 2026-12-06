@@ -35,6 +35,7 @@ from apps.users.models import User
 from core.ai import AI_USER_MESSAGES
 from core.email import send_client_facing_email, sender_display_name
 from core.events import emit
+from core.observability import no_request_body_log
 
 from . import polish, polish_guard
 from .emails import build_client_proposal_email
@@ -207,6 +208,7 @@ def _ai_failure_response(result):
     )
 
 
+@no_request_body_log
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def proposal_generate_ai_create(request):
@@ -241,6 +243,7 @@ def proposal_generate_ai_create(request):
     return Response(_detail(proposal), status=status.HTTP_201_CREATED)
 
 
+@no_request_body_log
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def proposal_generate_ai(request, pk):
@@ -316,6 +319,7 @@ def _too_early_message(proposal):
     return f'It is too early to follow up on this proposal. Please wait {wait} more {days}.'
 
 
+@no_request_body_log
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def proposal_refine_ai(request, pk):
@@ -355,6 +359,7 @@ def proposal_refine_ai(request, pk):
     })
 
 
+@no_request_body_log
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def proposal_follow_up_ai(request, pk):

@@ -12,6 +12,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from core.observability import no_request_body_log
 from core.ratelimit import rate_limited
 
 from . import insights, services
@@ -49,6 +50,7 @@ def dashboard_summary(request):
     return response
 
 
+@no_request_body_log
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def dashboard_insights(request):

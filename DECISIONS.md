@@ -16705,3 +16705,77 @@ pressure rules are fixed word lists ("order tracking" in a title trips one, "exp
 guard does not judge experience claims or promises that carry no figure, tool or link, and tool names are matched as in
 the proposal guard, whose source test is a substring one ("excellent" allows "Excel").
 
+
+## 06 December 2026 — The request log keeps less, and the last guard corrections before the live evaluation (Prompt AI-1B.1)
+
+**Why.** The AI-1B report found that `core.ApiRequestLog` stored the JSON body of EVERY request (up to 20,000 bytes), redacted
+only by key name. That put job posts, proposal and rewrite text, and invoice and client details in a table that nothing pruned,
+that account deletion did not clear, and that the Privacy Policy did not describe (it said the log holds "the time, the address
+called, the response status, your IP address and browser description"). Its section 6 also says "We store only the size,
+timing and outcome of each AI request, not its text", which the request log contradicted for every AI route.
+
+**Part 1 — the owner chose between three options (5 December 2026).**
+- *Keep a body only for failed requests, shortened, deleted after 30 days, never for an AI request: CHOSEN.* A failed
+  request is the one a developer needs the body of; a successful one is the large majority and the least useful.
+- *No bodies at all: rejected.* It loses the context of a 400 or a 500, which is what the log exists for.
+- *Keep everything and correct the policy: rejected.* The most data, kept longest, not cleared on account deletion.
+
+What was built: (1) the middleware still reads the raw bytes before the view (Django caches `request.body`, the view still
+gets it) but parses, redacts and stores them only when the final status is 400 or more. (2) `shorten_for_log`: strings cut to
+200 characters, lists to 20 items, containers nested deeper than 4 levels become "…", and a result still over 4,000 characters
+as JSON becomes the top-level keys with each value replaced by its type and length (`"<str 1832>"`); pure, linear, never
+mutates its input. 5xx response bodies are shortened the same way. (3) `REQUEST_BODY_RETENTION_DAYS` (default 30) and a daily
+Celery task, `core.tasks.scrub_old_request_bodies` (03:30 Karachi), that sets both body columns to NULL on older rows, in batches of
+5,000 primary keys with one UPDATE each, idempotent, logging a count only. The ROWS are not deleted: that retention is a
+separate decision. (4) `manage.py scrub_request_bodies [--dry-run]`, the one-off cleanup (successful requests, failed requests
+to AI views, rows past retention; the three counts never overlap, and a dry run reports what the real run would change);
+it shares one implementation (`core/request_log_retention.py`) with the task. (5) `User.anonymize()` empties the person's
+rows' bodies (the rows stay, with their IP, as the policy says).
+
+**AI views: a decorator, not a list of paths, and an AST test.** `@no_request_body_log` marks a view; the middleware reads the
+flag from `request.resolver_match.func` AFTER the response. It sets an attribute and returns the view unchanged, and it goes
+ABOVE `@api_view` (like `@no_store`). Two reasons it is not a flag set inside the view: a request refused BEFORE the view runs
+(401, 403, 405, a CSRF failure) never reaches the view body, yet its body would still have been stored; and below `@api_view` the
+flag lands on the plain function that the URL never points at and is silently ignored, which is exactly the failure to prevent.
+It is not a list of paths in the middleware because a path list is a second place to forget a new route.
+`core/tests/test_ai_view_logging.py` reads every view with `ast` and fails when a view that calls an entry point of
+`core.observability.AI_ENTRY_POINT_NAMES` (directly, or through a helper in its own module, to a fixed point) lacks the
+decorator or has it below `@api_view`; a new AI service adds its entry point to that one constant. Six views carry it:
+`proposal_generate_ai_create`, `proposal_generate_ai`, `proposal_refine_ai`, `proposal_follow_up_ai`, `dashboard_insights`
+(its request has no body, but it starts a model call, so the rule is uniform), `ask_question` (Help). The one-off command finds
+old AI rows by resolving each distinct path of a failed request with Django's own resolver and reading the same flag, so it
+needs no path list either.
+
+**A real bug fixed on the way.** A JSON body nested thousands of levels deep made `json.loads` raise `RecursionError`, which the
+old extraction did not catch; it ran BEFORE the view and outside the logging `try`, so one 20 KB request could turn into a 500.
+Parsing now happens after the response, inside the `try`, and catches it.
+
+**Legal.** The request-log sentence (section 4.5) and the retention-table row now say what is true; the sentence "We store only
+the size, timing and outcome of each AI request, not its text" is kept and is now true of the request log too. This adds a
+retention promise (30 days), which STANDARDS.md "Legal pages stay true" counts as a duty, so `CURRENT_TERMS_VERSION` and both pages
+are `2026-12-06`. The previous version was `2026-12-05`, set the day before, so this is a change on a NEW day and needs no
+same-day rule; had it fallen on the same day, the procedure (a version is an ISO date, bumped on a right or duty change) would
+have meant reusing the date and changing the text under it. The drift test that said "no beat task mentions the request log" now
+exempts exactly the one scrub entry and checks that the scrubber never calls `.delete(`.
+
+**Not done, on purpose.** Deleting the request-log rows themselves; the audit log's and the AI log's retention (the policy still
+says they are kept as long as needed); a response body filter beyond 5xx.
+
+**Part 2 — four guard corrections, made BEFORE the rewrite and follow-up are pre-registered.** A checker must not change after
+results are seen, and none of these rules has met live model output, so each is a correction made before the first live run
+(AI_EVALUATION.md section 7). 2.1 *Follow-up: the title is the freelancer's own text.* `check_follow_up_text` takes the title as
+the model was shown it (`prompts.sanitize_title`); numbers in it are allowed besides the days; a money, pressure or view-claim
+word is not a violation when the same whole word (any case) stands in the title ("Order tracking app", "Discount engine"), and
+still is anywhere else in the message; a link-like token in the title passes `no_new_links`. A money symbol ("$") is never
+excused. 2.2 *Pressure list:* `expire`, `expires`, `expiring`, `expired`, `deadlines`, `don't miss`, `dont miss`, `too late`,
+`miss out`, `now or never` and `limited offer` added (typographic apostrophes accepted); "soon" and "limited" alone stay
+innocent. 2.3 *Rewrite: `no_new_claims`.* Experience claims (guard.py's own patterns, through a new `experience_claims`) and a list
+of results and guarantee phrases are flagged unless the same whole word or phrase stands in the source text (case, hyphens
+and punctuation ignored); `guarantees` was added to the prompt's list as the obvious inflection of `guarantee`. 2.4 *Tool check:*
+a tool counts as named in the sources only as a whole word, with the boundaries the text side uses; the old substring test let
+"excellent" in a job post permit "Excel" in a proposal.
+
+**A deviation from "no change to prompts".** `build_refine_messages` looks up one fixed corrective line per rule id, so the new
+rule needed a line (`REFINE_RETRY_LINES['no_new_claims']`) or a retry for that rule would raise a `KeyError`; a test pins that
+the rule list and the line list match. The system prompts and every other text are untouched, and `REFINE_PROMPT_VERSION` stays 1
+(the line is only ever sent on the one corrective retry). The owner may prefer to bump it.
