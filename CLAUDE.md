@@ -3381,6 +3381,10 @@ expiring, expired, deadlines, don't miss, too late, miss out, now or never and l
 return what is still broken as `warnings`. Neither writes to a proposal and neither sends anything; the only row is
 core.AiCallLog. Both are OFF by default (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`; the global
 `AI_ENABLED` overrides) until a pre-registered live evaluation passes (Prompt AI-1C); prompts frozen at version 1.
+The decision rules of that evaluation are AI_EVALUATION.md section 13b, committed BEFORE its first live request (06 December 2026,
+Prompt AI-1C.1), with the harness (`python manage.py evaluate_proposal_polish_ai --surface refine|follow_up`, dry run unless `--yes`,
+`apps/proposals/evaluation/polish_*.py`). STANDARD: a live evaluation's decision rules are committed before its first live request,
+and the harness calls the production functions themselves; a rule found unworkable is noted, never rewritten.
 A switched-off feature answers 200 with `reason: "ai_off"` and makes no model call (the Help convention).
 The proposal detail has `ai_actions` ({refine, follow_up}), computed on read by the same functions the endpoints check.
 - POST /api/proposals/{id}/refine-ai/ {action: shorter|clearer|professional|friendly|technical, text: 120-8000 chars}

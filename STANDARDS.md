@@ -71,6 +71,9 @@ Facts and numbers come from code; a feature that shows model text next to number
 `apps/dashboard/insights.py`): per-fact allowed figures (spelled numbers included), a direction check, a banned-word list, and a
 fixed fallback sentence per fact so the feature works with AI off. Send the model only what is needed and nothing that identifies a
 person or client. Decide the pass rule of an evaluation BEFORE running it and do not edit the prompt afterwards to pass it.
+A live evaluation's decision rules are committed (to `AI_EVALUATION.md`, with the harness and the cases) BEFORE its first live
+request, so they are in git history before any result exists; the harness calls the production functions themselves, so what is
+measured is what ships; a rule found unworkable is recorded in a dated note, never rewritten (06 December 2026, section 13b).
 
 **Help (`apps/help`, Prompt 24, 11 November 2026) is the third AI feature and the one with a gate BEFORE the model and a guard AFTER it.**
 Code searches a library of hand-written guides first; if no guide matches well enough, the model is never called. When it is called,

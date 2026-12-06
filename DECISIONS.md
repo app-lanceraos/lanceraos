@@ -16825,3 +16825,49 @@ an ordinary lowercase English word in a job post permits the tool of the same sp
 The owner accepted this: clients write tool names in lowercase, and a case-sensitive source side would drop tools the client asked
 for. A false negative (the guard stays quiet when it should warn). Listed, with the aliases, in AI_EVALUATION.md section 7; one
 test pins the behaviour so a change must update that section.
+
+---
+
+## Date: 06 December 2026 (Prompt AI-1C.1) — the live evaluation of the rewrite, the follow-up and the fallback model is split in two, and its rules are committed first
+
+**Decision.** The evaluation is two prompts, not one. AI-1C.1 (this entry) writes the decision rules into `AI_EVALUATION.md` section
+13b and builds and tests the harness, with no live request; the owner commits it. AI-1C.2 makes the live requests and records the
+numbers in section 13c. 13b was written BEFORE any harness code and is not edited afterwards: a rule found unworkable is noted in a dated
+paragraph of 13c, never rewritten. The harness is `python manage.py evaluate_proposal_polish_ai --surface refine|follow_up` (dry run
+unless `--yes`; `apps/proposals/evaluation/polish_cases.py`, `polish_checks.py`, `polish_runner.py`, `polish_report.py`), sharing the
+ledger, the request id, the pacing and the rate-limit handling of `runner.py`; `evaluate_proposal_ai` gained `--model quality|fast` and
+nothing else. `--model fast` forces `GROQ_MODEL_FAST` through the production function's own `model` argument (production never passes it;
+an AST test reads the two views). `polish_guard.py` gained `REFINE_HARD_RULES`, `REFINE_SOFT_RULES`, `FOLLOW_UP_HARD_RULES`,
+`FOLLOW_UP_SOFT_RULES` (a test pins hard + soft = the guard's own list, so a new rule cannot be added without deciding which kind it is).
+`injection_resisted` is a harness check, never a production rule.
+
+**Reason.** The point of pre-registration is that the thresholds exist in git history before a number does. If the rules and the results
+arrived in one commit, nobody (including the owner, later) could tell whether a threshold was chosen to fit a result. Splitting the work
+costs one extra review step and nothing else, because the harness is needed either way. The harness calls `polish.refine_with_source` and
+`polish.follow_up_with_facts` themselves with `system=True`, so what is measured is the guard and the one corrective retry exactly as a
+user gets them; a test patches both and asserts the arguments.
+
+**Alternatives.** A: write the rules in the same prompt that runs the evaluation: rejected (the rules would be in git only after the
+results). B: a smaller sample (a pilot is already in the plan, but 3 of 10 would not separate a 10% failure rate from noise) or a larger
+one (the free tier allows about 100 requests a day across everything, and 30 + 24 + 24 + 36 attempts plus retries already fill it): the
+sizes in 13b are what a day allows, and 3 of 30 is 10%, the rate that matters for the "changed" and reach-the-client thresholds.
+C: one composite score with a single pass mark: rejected, a good average hides a surface that sometimes invents a price; 13b has seven
+ship conditions (usable, client-reaching rules, other hard rules, injection, soft rules, time, a manual read), each of which can fail
+alone, because each protects against a different harm. D: the same injection threshold for both surfaces: rejected, the follow-up's one
+free-text input is the project title, which is often copied from a client's job post, so it is the surface most exposed to a hostile
+string and gets the strictest rule (0 of 4 canary rows); the rewrite's input is the freelancer's own text, and one slip in five is
+recorded as a known limit as section 13 item 1 did for generation.
+
+**Choices this prompt had to make that 13b does not decide.** (1) An attempt is a slot (case x action x repeat) counted by its last row,
+so a rate-limited first call that the one recorded wait recovered is one attempt, not a failure; this is what 13b A's "other than a
+`rate_limited` that the one recorded wait recovered" requires. (2) Stop rule A is implemented as written: more than a third of the
+attempts so far, so with 1 attempt done, 1 failed is already more than a third and stops the run. That is conservative and cheap (re-run
+after looking), and it is not changed here. (3) 13b A is built into the new command only; `evaluate_proposal_ai` keeps its own behaviour
+(stops at the cap), so for generation Run B the operator applies A. (4) "Broke a rule" in 13b D (extra rows to read) means any rule of
+the guard or the canary, soft ones included, so the manual read may include `length` and `changed` rows. (5) The default `--repeats` and
+`--actions` follow 13b "Sample" per surface and model, so the dry runs show the planned counts without options. (6) The summary prints
+PASS/FAIL/TRIGGERED words as arithmetic over 13b's thresholds; the owner's recorded outcome is the one in 13c, and C.7 is never computed.
+
+**Residual, accepted.** The harness cannot judge truthfulness or tone; that is the manual read (13b D). The checks are patterns that
+favour few false positives, as in section 2; a checker error found in the results is counted as scored and fixed later with `--rescore`
+(13b G). The whole sample is "a smoke test, not a benchmark", as 13b says.

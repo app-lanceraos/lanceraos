@@ -127,12 +127,15 @@ def violated_hard_rules(row):
 
 def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, out_dir, label,
                    rate_limit_wait=DEFAULT_RATE_LIMIT_WAIT, generate=generate_with_facts, sleep=time.sleep,
-                   requests_for=http_requests_for, write=print, run_id=None):
+                   requests_for=http_requests_for, write=print, run_id=None, model=None):
     """
     Order: every case for repeat 1, then every case for repeat 2 (balanced if interrupted). A `rate_limited` result is
     waited out (`rate_limit_wait`) and retried ONCE; any other failure is recorded, not retried. A result that fell back
     to the small model is recorded but excluded from rates (report.measured_rows). Returns (run_dir, rows).
     Raises RuntimeError before any call if the planned calls would exceed the ledger cap.
+    `model` (the evaluation's --model fast) forces that model through generate_with_facts' own `model` argument; None is
+    production's quality model and passes nothing. A forced fast model has the fast model as its fallback too, so it
+    never "falls back" and every one of its rows is a measured row of that model.
     """
     ledger = read_ledger(ledger_path)
     planned = len(cases) * repeats
@@ -166,7 +169,7 @@ def run_evaluation(cases, *, repeats, pause_seconds, session_cap, ledger_path, o
                         generation = generate(
                             facts=build_facts(case), job_description=case.job_description, tone=case.tone,
                             my_experience=case.my_experience, system=True, request_id=request_id,
-                            allow_retry=ledger['total_calls'] + 2 <= session_cap)
+                            allow_retry=ledger['total_calls'] + 2 <= session_cap, **({'model': model} if model else {}))
                         model_calls += int(generation.retried)
                         result = generation.result
                         outcome = _outcome(result)

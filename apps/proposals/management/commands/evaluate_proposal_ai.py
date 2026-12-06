@@ -10,6 +10,7 @@ import math
 from dataclasses import asdict
 from pathlib import Path
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.proposals import guard
@@ -27,6 +28,8 @@ class Command(BaseCommand):
         parser.add_argument('--yes', action='store_true', help='Actually call the model. Without it: a dry run.')
         parser.add_argument('--repeats', type=int, default=2)
         parser.add_argument('--cases', default='', help='Comma-separated case ids, e.g. c01,c05.')
+        parser.add_argument('--model', choices=('quality', 'fast'), default='quality',
+                            help='quality: the production model. fast: force GROQ_MODEL_FAST (its rows are measured rows of it).')
         parser.add_argument('--pause', type=int, default=30, help='Seconds between model calls.')
         parser.add_argument('--label', default='run')
         parser.add_argument('--out-dir', default=DEFAULT_OUT_DIR)
@@ -49,6 +52,7 @@ class Command(BaseCommand):
             raise CommandError(f"Unknown case id(s): {', '.join(unknown)}")
         cases = [known[c] for c in wanted] if wanted else list(CASES)
         repeats, pause = options['repeats'], options['pause']
+        forced = settings.GROQ_MODEL_FAST if options['model'] == 'fast' else None
         out_dir = Path(options['out_dir'])
         ledger_path = out_dir / 'ledger.json'
         ledger = runner.read_ledger(ledger_path)
@@ -56,7 +60,7 @@ class Command(BaseCommand):
         minutes = math.ceil(max(0, planned - 1) * pause / 60)
 
         self.stdout.write(
-            f"Plan: {len(cases)} case(s) x {repeats} repeat(s) = {planned} model call(s), pause {pause}s "
+            f"Plan: {len(cases)} case(s) x {repeats} repeat(s) = {planned} model call(s) on the {options['model']} model, pause {pause}s "
             f"(about {minutes} min of pausing). Ledger: {ledger['total_calls']} request(s) used of "
             f"{options['session_cap']}.")
         cap = options['session_cap']
@@ -73,7 +77,7 @@ class Command(BaseCommand):
         try:
             run_dir, rows = runner.run_evaluation(
                 cases, repeats=repeats, pause_seconds=pause, session_cap=options['session_cap'],
-                ledger_path=ledger_path, out_dir=out_dir, label=options['label'], write=self.stdout.write)
+                ledger_path=ledger_path, out_dir=out_dir, label=options['label'], write=self.stdout.write, model=forced)
         except RuntimeError as exc:
             raise CommandError(str(exc))
         self.stdout.write(f'Results written to {run_dir}.')

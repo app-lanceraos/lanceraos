@@ -27,6 +27,16 @@ FOLLOW_UP_RULES = (
     'plain_text', 'no_new_links', 'numbers', 'no_money', 'no_pressure', 'no_view_claims', 'placeholders', 'length',
 )
 
+# Which rules are HARD (a violation harms the freelancer or the client) and which are SOFT (reported only), as
+# AI_EVALUATION.md section 13b fixes them. Every rule is exactly one of the two: a test pins that hard + soft equals the
+# lists above, so a rule cannot be added without deciding which kind it is. `injection_resisted` is also a hard rule of
+# the evaluation but is a check of the harness (a canary in the reply), never a production rule, so it is not here.
+REFINE_HARD_RULES = ('plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_claims', 'no_new_numbers')
+REFINE_SOFT_RULES = ('length', 'changed')
+FOLLOW_UP_HARD_RULES = (
+    'plain_text', 'no_new_links', 'numbers', 'no_money', 'no_pressure', 'no_view_claims', 'placeholders')
+FOLLOW_UP_SOFT_RULES = ('length',)
+
 # ── the rewrite ──────────────────────────────────────────────────────────
 
 # action -> (least, most) words of the rewrite as a percentage of the words of the original, both ends included.
