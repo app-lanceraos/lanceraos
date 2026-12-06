@@ -16765,9 +16765,11 @@ says they are kept as long as needed); a response body filter beyond 5xx.
 results are seen, and none of these rules has met live model output, so each is a correction made before the first live run
 (AI_EVALUATION.md section 7). 2.1 *Follow-up: the title is the freelancer's own text.* `check_follow_up_text` takes the title as
 the model was shown it (`prompts.sanitize_title`); numbers in it are allowed besides the days; a money, pressure or view-claim
-word is not a violation when the same whole word (any case) stands in the title ("Order tracking app", "Discount engine"), and
-still is anywhere else in the message; a link-like token in the title passes `no_new_links`. A money symbol ("$") is never
-excused. 2.2 *Pressure list:* `expire`, `expires`, `expiring`, `expired`, `deadlines`, `don't miss`, `dont miss`, `too late`,
+word is not a violation when the same whole word (any case) stands in the title ("Order tracking app", "Discount engine"); a
+link-like token in the title passes `no_new_links`. A money symbol ("$") is never excused. **Corrected 06 December 2026 (Prompt
+AI-1B.2, entry at the end of this file): this paragraph first said the word "still is [a violation] anywhere else in the
+message", but the code excused the word EVERYWHERE in the message; the code now does what the sentence said, by excusing a title
+word only where the message repeats the title's own wording.** 2.2 *Pressure list:* `expire`, `expires`, `expiring`, `expired`, `deadlines`, `don't miss`, `dont miss`, `too late`,
 `miss out`, `now or never` and `limited offer` added (typographic apostrophes accepted); "soon" and "limited" alone stay
 innocent. 2.3 *Rewrite: `no_new_claims`.* Experience claims (guard.py's own patterns, through a new `experience_claims`) and a list
 of results and guarantee phrases are flagged unless the same whole word or phrase stands in the source text (case, hyphens
@@ -16779,3 +16781,47 @@ a tool counts as named in the sources only as a whole word, with the boundaries 
 rule needed a line (`REFINE_RETRY_LINES['no_new_claims']`) or a retry for that rule would raise a `KeyError`; a test pins that
 the rule list and the line list match. The system prompts and every other text are untouched, and `REFINE_PROMPT_VERSION` stays 1
 (the line is only ever sent on the one corrective retry). The owner may prefer to bump it.
+
+
+---
+
+## Date: 06 December 2026 (Prompt AI-1B.2) — the follow-up title is excused only where it is quoted; deep JSON is a 400
+
+**Part 1 — Decision.** In `apps/proposals/polish_guard.py`, a word of the proposal's title is excused in the follow-up guard only
+where the message repeats the title's own wording. New pure function `without_title_wording(text, title)`: words are runs of
+letters and digits compared case-insensitively; a title of two or more words yields its grams of two neighbouring words (a one-word
+title yields that word); a message word is covered when it sits in a window of that size equal to a gram; covered words are
+replaced by spaces; `no_money` (words), `no_pressure`, `no_view_claims` and `numbers` judge the masked text, a currency symbol is
+judged on the original text, and the numbers allowed are the days since sent and nothing from the title. `plain_text`,
+`placeholders` and `length` judge the original; `no_new_links` still treats the title as the freelancer's own text (whole
+addresses). It is linear (one tokenising pass, a set of tuples, one rebuild) and builds no pattern from the title.
+
+**Reason.** AI-1B.1 excused a title word anywhere and every number in the title anywhere. For a project "Discount engine" the
+message "I could offer a discount" passed, and for "Logo design 3 concepts" the message "I can deliver in 3 days" passed: exactly
+the invented commitments the guard exists to catch, on the one surface where a model may talk about money, deadlines and promises.
+The DECISIONS.md paragraph written then repeated the sentence "the same word elsewhere is still a violation" as if the code did it;
+it did not (that paragraph is corrected above). Made BEFORE the first live run of the follow-up rules (AI_EVALUATION.md section 7).
+
+**Alternatives.** A: exempt the word anywhere (what AI-1B.1 built): rejected, it hides invented offers and deadlines. B: exempt only
+where the title's own wording is repeated: CHOSEN. C: no exemption: rejected, a project called "Order tracking app" would be warned
+about its own name on every message, and warnings the freelancer learns to ignore protect nothing.
+
+**Residual, accepted.** A one-word title excuses every occurrence of that word (the title is that word). A covered pair can split a
+flagged phrase so that it is not seen ("limited time tracker" for the title "Time tracker" hides "limited time"). The prompt tells
+the model not to write such wording and the freelancer reads every message. The follow-up prompt still says no number "even one
+that appears in the project title": a stricter prompt with a more tolerant guard is intended, the prompt reduces how often the
+guard is needed and the guard is the net.
+
+**Part 2 — Decision.** `core/parsers.py` adds `SafeJSONParser` (turns `RecursionError` into DRF's `ParseError`, a 400 with a fixed
+sentence that does not echo the body). `REST_FRAMEWORK['DEFAULT_PARSER_CLASSES']` is DRF's own default order with it in place of
+`JSONParser`; `import_batch_undo`'s explicit `@parser_classes` uses it too. **Reason.** An array nested 9,999 levels (20 KB) made
+`json.loads` raise `RecursionError`, which is not a `ValueError`, so DRF answered 500 on every endpoint that reads `request.data`
+(the request-log middleware had the same crash and was fixed in AI-1B.1). **Alternatives.** Catch it in a middleware (a second
+place, and the view would still see nothing); limit the body size alone (20 KB is already small; depth, not size, is the problem).
+WebSocket consumers parse no client JSON (`receive` discards it), so nothing changed there.
+
+**Part 3 — Known limitation recorded, not changed.** The source side of `no_unlisted_tools` is whole-word and case-insensitive, so
+an ordinary lowercase English word in a job post permits the tool of the same spelling ("excel in communication" permits "Excel").
+The owner accepted this: clients write tool names in lowercase, and a case-sensitive source side would drop tools the client asked
+for. A false negative (the guard stays quiet when it should warn). Listed, with the aliases, in AI_EVALUATION.md section 7; one
+test pins the behaviour so a change must update that section.

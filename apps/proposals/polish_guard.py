@@ -146,23 +146,68 @@ _MONEY_WORD_RE = re.compile(
     r'\b(?:rs|pkr|usd|eur|gbp|dollars?|rupees?|discount(?:s|ed|ing)?)\b', re.IGNORECASE)
 
 
-def _check_matches(patterns, text, title=''):
+_TITLE_WORD_RE = re.compile(r'[^\W_]+')
+
+
+def without_title_wording(text, title):
     """
-    The first match of each pattern that is not the freelancer's own wording: a word that stands in the project title
-    (whole word, any case) is theirs, not the model's, so "Discount engine" may be named in a message about it. A symbol
-    such as "$" has no word in it and is never excused.
+    `text` with the wording of the project title blanked out (each covered word becomes spaces; the text keeps its length
+    and everything else in it, punctuation and "$" included, is untouched). The title is the freelancer's own text, so a
+    message may name the project ("Discount engine", "Order tracking app") without the money, pressure, view-claim and
+    number rules firing on the project's own name. A word is excused only where the message REPEATS the title's wording,
+    not wherever the same word happens to stand:
+
+    Words are maximal runs of letters and digits (Unicode-aware; punctuation, hyphens and underscores separate them),
+    compared case-insensitively. A title of two or more words has grams of two neighbouring words (in title order); a
+    one-word title has that one word as its only gram. A message word is covered when it belongs to any window of
+    len(gram) neighbouring message words that equals a gram, so "the order tracking app" is covered by the title "Order
+    tracking app" and "your tracking app" too, while "I could offer a discount" is not covered by "Discount engine".
+    Overlapping windows all count ("fix the tracking" is wholly covered by "Fix the tracking").
+
+    Accepted limits, both stated in AI_EVALUATION.md section 7: a one-word title excuses every occurrence of that word (the
+    title IS that word, nothing narrower is possible); and a covered pair can split a flagged phrase so that it is not
+    seen ("limited time tracker" for the title "Time tracker" hides "limited time"). The model is told not to write such
+    wording and the freelancer reads every message before sending it.
+
+    Linear in the length of the text and the title: one tokenising pass over each, a set of tuples, one rebuild. No
+    pattern is built from the title.
     """
-    found, title_words = [], _words(title)
-    for pattern in patterns:
-        for match in pattern.finditer(text):
-            if not _appears_whole(match.group(0), title_words):
-                found.append(match.group(0))
-                break
+    text = (text or '').replace('\u2019', "'")
+    title_words = [m.group(0).casefold() for m in _TITLE_WORD_RE.finditer((title or '').replace('\u2019', "'"))]
+    if not title_words:
+        return text
+    size = 2 if len(title_words) >= 2 else 1
+    grams = {tuple(title_words[i:i + size]) for i in range(len(title_words) - size + 1)}
+    tokens = list(_TITLE_WORD_RE.finditer(text))
+    words = [m.group(0).casefold() for m in tokens]
+    covered = set()
+    for i in range(len(words) - size + 1):
+        if tuple(words[i:i + size]) in grams:
+            covered.update(range(i, i + size))
+    if not covered:
+        return text
+    pieces, last = [], 0
+    for index in sorted(covered):
+        start, end = tokens[index].span()
+        pieces.append(text[last:start])
+        pieces.append(' ' * (end - start))
+        last = end
+    pieces.append(text[last:])
+    return ''.join(pieces)
+
+
+def _check_matches(pattern_and_text_pairs):
+    """The first match of each pattern in the text paired with it (a pattern that finds nothing adds nothing)."""
+    found = []
+    for pattern, text in pattern_and_text_pairs:
+        match = pattern.search(text)
+        if match:
+            found.append(match.group(0))
     return _outcome(', '.join(f'"{snippet}"' for snippet in found))
 
 
-def _check_follow_up_numbers(text, days_since_sent, title):
-    return _outcome(', '.join(unexpected_numbers(text, {str(days_since_sent)} | numbers_in(title))))
+def _check_follow_up_numbers(text, days_since_sent):
+    return _outcome(', '.join(unexpected_numbers(text, {str(days_since_sent)})))
 
 
 def _check_placeholders(text):
@@ -185,21 +230,24 @@ def check_follow_up_text(text, *, days_since_sent, title=''):
     """
     Every follow-up rule over one message AS THE MODEL WROTE IT, with the two placeholders still in it (the names are
     put in by code afterwards and are not judged). The only numbers it may contain are the days since the proposal was
-    sent and the numbers in the project title, and it may contain no web address, email address or phone number that is
-    not in the title. `title` is the proposal's title as the model was shown it: it is the freelancer's own text, so a
-    word of it (a project called "Discount engine") is never a money, pressure or view-claim violation, while the same
-    word elsewhere in the message still is.
+    sent and numbers the message repeats from the project title, and it may contain no web address, email address or
+    phone number that is not in the title. `title` is the proposal's title as the model was shown it: it is the
+    freelancer's own text, so where the message repeats the title's own wording (a project called "Discount engine",
+    named as "the discount engine") that wording is not a money, pressure, view-claim or number violation; the same word
+    anywhere else in the message still is (see without_title_wording). A currency symbol is never excused. plain_text,
+    placeholders and length judge the message as written.
     """
-    text = (text or '').replace('’', "'")
+    text = (text or '').replace('\u2019', "'")
     title = title or ''
+    masked = without_title_wording(text, title)
     return _violations(FOLLOW_UP_RULES, {
         'plain_text': check_plain_text(text),
         'no_new_links': check_no_new_links(text, my_experience=title, job_description='', facts={}),
-        'numbers': _check_follow_up_numbers(text, days_since_sent, title),
-        'no_money': _check_matches((_CURRENCY_SYMBOL_RE, _MONEY_WORD_RE), text, title),
-        'no_pressure': _check_matches((_PRESSURE_RE,), text, title),
+        'numbers': _check_follow_up_numbers(masked, days_since_sent),
+        'no_money': _check_matches(((_CURRENCY_SYMBOL_RE, text), (_MONEY_WORD_RE, masked))),
+        'no_pressure': _check_matches(((_PRESSURE_RE, masked),)),
         # The model is not told whether the proposal was opened, so it must never say or hint that anyone knows.
-        'no_view_claims': _check_matches((_VIEW_CLAIM_RE,), text, title),
+        'no_view_claims': _check_matches(((_VIEW_CLAIM_RE, masked),)),
         'placeholders': _check_placeholders(text),
         'length': _check_follow_up_length(text),
     })

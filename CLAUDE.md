@@ -454,6 +454,7 @@ lanceraos/                          <- Django project root
 │   ├── observability.py     ← Logging/request-metadata helpers used by all modules
 │   ├── ratelimit.py         ← rate_limited(): the one atomic fixed-window limiter (promoted from
 │   │                         apps/proposals/ratelimit.py, 07 November 2026, so apps.payments can use it)
+│   ├── parsers.py            ← SafeJSONParser: a too deeply nested JSON body is a 400, not a 500 (default parser, 06 December 2026)
 │   └── permissions.py       ← Shared DRF permission classes [not yet built]
 ├── apps/
 │   ├── users/                      <- Auth, profile, settings — BUILT (owner_probe.py, Prompt 22: request_is_owner, "is the
@@ -3372,8 +3373,10 @@ Rewrite suggestion and follow-up message (BUILT, backend only, 05 December 2026,
 Both live in apps/proposals/polish.py (builders `refine_with_source` / `follow_up_with_facts`, the ones the evaluation
 will call), are checked by the pure apps/proposals/polish_guard.py (finalised 06 December 2026, BEFORE the live evaluation is
 pre-registered: the rewrite has a `no_new_claims` rule for experience, results and guarantee claims absent from the source text,
-and the follow-up guard takes the project title as the freelancer's own text, so a number, a word or a link-like token that is in
-the title is not a violation while the same word elsewhere in the message still is, and its pressure list also covers expire,
+and the follow-up guard takes the project title as the freelancer's own text, so a number or a word of it is not a violation where
+the message repeats the title's own wording (`polish_guard.without_title_wording`; "the discount engine" for the title "Discount
+engine" passes, "I could offer a discount" does not; a currency symbol is never excused) and a link-like token in it passes
+`no_new_links` (changed 06 December 2026, Prompt AI-1B.2), and its pressure list also covers expire,
 expiring, expired, deadlines, don't miss, too late, miss out, now or never and limited offer), retry once through core/ai_guarded.run_guarded and
 return what is still broken as `warnings`. Neither writes to a proposal and neither sends anything; the only row is
 core.AiCallLog. Both are OFF by default (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`; the global

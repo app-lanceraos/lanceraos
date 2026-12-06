@@ -11,11 +11,12 @@ import json
 from django.db.models import Count
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
-from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.observability import log_event
+from core.parsers import SafeJSONParser
 from core.ratelimit import rate_limited
 
 from apps.payments.constants import IMPORT_MAX_BYTES, PAYMENT_SOURCE_LABELS
@@ -163,7 +164,7 @@ def import_batch_list(request):
 @no_store
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])
-@parser_classes([JSONParser])
+@parser_classes([SafeJSONParser])
 def import_batch_undo(request, pk):
     """Undo a whole import: removes its payments that nothing is linked to and reports the ones kept."""
     if rate_limited(f'payments:import_undo:{request.user.pk}', UNDOS_PER_HOUR):

@@ -178,11 +178,34 @@ as a WHOLE WORD (the same boundaries the text side uses, case-insensitive on the
 calls) was scored with the old substring rule; it cannot be rescored (`eval_runs/` does not exist on this machine), so a
 pre-registered Run A number for this rule is not comparable with a future one.** The true count of tool false negatives in Run A
 is unknown. (2) The follow-up guard takes the project title: numbers, words and link-like tokens that are in it are the
-freelancer's own and are not violations (the same word elsewhere in the message still is). (3) The pressure list gained
+freelancer's own and are not violations (**corrected by the 06 December 2026 Prompt AI-1B.2 note below: this first built excusing the
+word and every title number ANYWHERE in the message; they are now excused only where the message repeats the title's own wording**). (3) The pressure list gained
 `expire`, `expires`, `expiring`, `expired`, `deadlines`, `don't miss`, `dont miss`, `too late`, `miss out`, `now or never` and
 `limited offer`. (4) A new hard rewrite rule, `no_new_claims`, for experience, results and guarantee claims absent from the
 source (`polish_guard.CLAIM_PHRASES` and `guard.experience_claims`). The evaluation harness does not yet enumerate the rewrite or
 follow-up rules (it is built in Prompt AI-1C), so no harness list changed.
+
+**06 December 2026 (Prompt AI-1B.2; no model call; made before the first live run of the follow-up rules).** The follow-up guard's
+title exemption is narrower than AI-1B.1 built it: a money, pressure or view-claim word, and a number, that stands in the project
+title is excused only where the message REPEATS the title's own wording (`polish_guard.without_title_wording`: two neighbouring
+title words, or the one word of a one-word title, matched case-insensitively against the message, covered words masked before the
+`numbers`, `no_money` words, `no_pressure` and `no_view_claims` rules run). "A discount engine" for the title "Discount engine" passes;
+"I could offer a discount" does not; "3 concepts" passes for "Logo design 3 concepts" and "in 3 days" does not. A currency symbol is
+never excused and the numbers allowed besides the title are the days since sent. Residuals: a one-word title excuses every occurrence of
+that word, and a covered pair can split a flagged phrase ("limited time tracker" for "Time tracker"). No rule changed after a result was
+seen: this rule has never met live model output.
+
+**Known limitation of the tool check (06 December 2026, accepted by the owner; a false negative).** The SOURCE side of
+`no_unlisted_tools` is whole-word and case-insensitive, so an ordinary lowercase English word in the job post, the notes or the profile
+permits the tool of the same spelling: "candidates who excel in communication" permits "Excel", "sketch the idea" permits "Sketch". The
+direction is that the guard stays quiet when it should warn; it never warns wrongly. The source side was NOT made case-sensitive because
+clients write tool names in lowercase ("need someone good with excel") and a case-sensitive source side would drop tools the client asked
+for. Aliases in `TOOL_GROUPS` (93 groups, 101 aliases) that are also ordinary English words, judged by reading all of them: Excel, Sketch,
+Stripe, Sanity, Blender, Celery, Bootstrap, Rails (also inside "Ruby on Rails"), Node, Azure, Flask, Premiere, Final Cut, After Effects,
+React (the verb), Angular (the adjective), Illustrator, Playwright (a writer of plays), Svelte, Pandas, Puppeteer, Selenium, Tailwind,
+Flutter, Docker, Terraform, Salesforce ("sales force"), Tableau and Contentful. The first thirteen (the ones the owner named) are the most likely to occur
+in a real job post; each of the rest is a real English word too, but a rarer one in a job post. One test (`WholeWordToolSourcesTests`) pins "excel" as a verb permitting
+"Excel"; a future change to this must update this section.
 
 ## 8. Prompt revision
 
@@ -268,6 +291,8 @@ and `PROPOSAL_FOLLOWUP_AI_ENABLED` stay False.
 **06 December 2026:** the guards of both surfaces were finalised BEFORE pre-registration (section 7, Prompt AI-1B.1): the title-aware
 follow-up rules, the longer pressure list, the rewrite's `no_new_claims` rule and the whole-word tool check. AI-1C pre-registers
 its decision rules against these guards as they now are, and no guard may change after a result is seen.
+**06 December 2026 (Prompt AI-1B.2):** the follow-up title exemption was narrowed before pre-registration (section 7); it is part of the
+guards "as they now are".
 
 ## 14. Dashboard insights (Prompt 09, 06 November 2026)
 

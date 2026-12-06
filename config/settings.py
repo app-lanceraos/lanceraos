@@ -243,6 +243,12 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    # DRF's own default order, with the JSON parser that answers a too deeply nested body with a 400 instead of a 500.
+    'DEFAULT_PARSER_CLASSES': [
+        'core.parsers.SafeJSONParser',
+        'rest_framework.parsers.FormParser',
+        'rest_framework.parsers.MultiPartParser',
+    ],
     # Blanket safety nets only. Per-endpoint rate limits (login, register,
     # forgot-password, 2FA resend, etc.) are enforced explicitly inside
     # each view via Django's cache — v1 declared DRF scoped-throttle rates
