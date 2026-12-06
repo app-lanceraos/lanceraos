@@ -38,9 +38,9 @@
       "topic": "invoices"
     },
     {
-      "slug": "notification-settings",
-      "summary": "Choose which kinds of events you are told about, and know which alerts always stay on.",
-      "title": "Notification settings",
+      "slug": "send-emails-from-your-own-address",
+      "summary": "Connect your own mailbox so emails to your clients come from your address.",
+      "title": "Send emails from your own address",
       "topic": "settings"
     }
   ]

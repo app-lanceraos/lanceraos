@@ -33,13 +33,14 @@ const headingStyle = { margin: '0 0 8px', fontSize: '0.74rem', fontWeight: 700, 
  * @param {object} props.snapshot - what the server holds (autosave.getSnapshot()), after the flush
  * @param {object} [props.quality] - the current server-computed score
  * @param {boolean} props.aiGenerated
+ * @param {Array<{rule: string, message: string}>} [props.aiWarnings] - the server's `ai_warnings` for the saved text
  * @param {string} props.userEmail - replies come here
  * @param {(data: object, info: {method: string, recovered: boolean}) => void} props.onSent
  * @param {() => void} props.onClose
  * @param {(field: string) => void} props.onFix
  * @param {(text?: string) => void} props.onNotDraft
  */
-export default function SendProposalDialog({ proposalId, snapshot, quality, aiGenerated, userEmail, onSent, onClose, onFix, onNotDraft }) {
+export default function SendProposalDialog({ proposalId, snapshot, quality, aiGenerated, aiWarnings, userEmail, onSent, onClose, onFix, onNotDraft }) {
   const savedEmail = String(snapshot.client_email ?? '').trim()
   const [method, setMethod] = useState(savedEmail ? 'email' : 'link')
   const [phase, setPhase] = useState('review') // review | sending | verifying | unconfirmed
@@ -55,8 +56,8 @@ export default function SendProposalDialog({ proposalId, snapshot, quality, aiGe
   methodRef.current = method
 
   const preflight = useMemo(
-    () => preflightSend({ snapshot, method, today: todayInPlatformTimezone(), quality, aiGenerated }),
-    [snapshot, method, quality, aiGenerated],
+    () => preflightSend({ snapshot, method, today: todayInPlatformTimezone(), quality, aiGenerated, aiWarnings }),
+    [snapshot, method, quality, aiGenerated, aiWarnings],
   )
 
   const waiting = phase === 'sending' || phase === 'verifying'

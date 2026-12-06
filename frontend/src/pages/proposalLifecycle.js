@@ -96,13 +96,15 @@ export function buildTimeline(detail) {
  * The checklist the Send dialog shows, mirroring the server's
  * `_send_content_problem` (the server stays the authority). `snapshot` is a
  * SAVE payload (buildSavePayload's shape) — what the server holds after the
- * flush. `today` is a YYYY-MM-DD Pakistan date.
+ * flush. `today` is a YYYY-MM-DD Pakistan date. `aiWarnings` is the server's
+ * `ai_warnings` list ([{rule, message, detail}]) for that saved text; each entry
+ * becomes one "Worth a look" warning (`ai_warning_<rule>`) and never blocks.
  *
  * Returns { checks, warnings, canSend }. The first failing blocking check is
  * the one the server would report; the client is never stricter than the
  * server (the one allowed divergence is documented in the test).
  */
-export function preflightSend({ snapshot, method, today = todayInPlatformTimezone(), quality, aiGenerated }) {
+export function preflightSend({ snapshot, method, today = todayInPlatformTimezone(), quality, aiGenerated, aiWarnings = [] }) {
   const checks = []
 
   const bodyOk = Boolean(String(snapshot.body ?? '').trim())
@@ -146,6 +148,14 @@ export function preflightSend({ snapshot, method, today = todayInPlatformTimezon
   }
   if (aiGenerated) {
     warnings.push({ id: 'ai_draft', message: 'Part of this text was written by AI. Read all of it and make sure everything in it is true.' })
+  }
+  // The code guard's findings on the saved text (the editor's "Check this text" card): shown, never blocking.
+  if (Array.isArray(aiWarnings)) {
+    for (const warning of aiWarnings) {
+      if (warning && typeof warning.rule === 'string' && typeof warning.message === 'string' && warning.message) {
+        warnings.push({ id: `ai_warning_${warning.rule}`, message: warning.message })
+      }
+    }
   }
   if (quality && quality.score !== undefined && quality.score !== null) {
     warnings.push({ id: 'score', message: `Quality score: ${quality.score} of ${quality.max}.` })

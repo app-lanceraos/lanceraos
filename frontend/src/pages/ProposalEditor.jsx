@@ -27,6 +27,7 @@ import Card from '@/components/Card'
 import FormSelect from '@/components/FormSelect'
 import FosAlert from '@/components/FosAlert'
 import ProposalClientFields from '@/components/ProposalClientFields'
+import ProposalAiWarnings from '@/components/ProposalAiWarnings'
 import ProposalBanners from '@/components/ProposalBanners'
 import ProposalColumns from '@/components/ProposalColumns'
 import { DialogButtons, ProposalDialog, dialogText } from '@/components/ProposalDialog'
@@ -156,7 +157,8 @@ function EditorSkeleton() {
 
 function serverValuesOf(detail) {
   return {
-    status: detail.status, ai_tips: detail.ai_tips || [], ai_generated: detail.ai_generated, quality: detail.quality,
+    status: detail.status, ai_tips: detail.ai_tips || [], ai_warnings: detail.ai_warnings || [],
+    ai_generated: detail.ai_generated, quality: detail.quality,
     word_count: detail.word_count, subtotal: detail.subtotal, tax_amount: detail.tax_amount, total: detail.total,
     updated_at: detail.updated_at,
   }
@@ -189,6 +191,8 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
       ...previous,
       status: data.status, quality: data.quality, word_count: data.word_count, subtotal: data.subtotal,
       tax_amount: data.tax_amount, total: data.total, updated_at: data.updated_at,
+      // Computed by the server from the text it now holds; a reply without the key leaves the last list alone.
+      ai_warnings: Array.isArray(data.ai_warnings) ? data.ai_warnings : previous.ai_warnings,
     }))
     if (!('items' in sent || 'tax_rate' in sent || 'discount_amount' in sent)) return
     // What the server now holds is the snapshot (already merged with `sent`).
@@ -251,8 +255,8 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
       patchForm(replaced)
       setServer((previous) => ({
         ...previous,
-        ai_tips: data.ai_tips || [], ai_generated: data.ai_generated, quality: data.quality, word_count: data.word_count,
-        updated_at: data.updated_at,
+        ai_tips: data.ai_tips || [], ai_warnings: data.ai_warnings || [], ai_generated: data.ai_generated,
+        quality: data.quality, word_count: data.word_count, updated_at: data.updated_at,
       }))
       autosave.commitSnapshot(replaced)
       setDialog(null)
@@ -434,6 +438,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
           counter={<ProposalCounter count={charCount(form.body)} max={LIMITS.body} />}
           hint={`${wordCount(form.body)} words`}
         />
+        <ProposalAiWarnings warnings={server.ai_warnings} pending={scorePending} />
         {server.ai_generated && (
           <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--status-amber-text)', lineHeight: 1.5 }}>
             AI drafts can say things you never told it. Read the whole text and correct anything that isn&apos;t true.
@@ -532,7 +537,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
       {dialog === 'send' && (
         <SendProposalDialog
           proposalId={detail.id} snapshot={autosave.getSnapshot()} quality={server.quality} aiGenerated={server.ai_generated}
-          userEmail={userEmail} onSent={handleSent} onClose={closeSend} onFix={fixField} onNotDraft={onNotDraft}
+          aiWarnings={server.ai_warnings} userEmail={userEmail} onSent={handleSent} onClose={closeSend} onFix={fixField} onNotDraft={onNotDraft}
         />
       )}
 
