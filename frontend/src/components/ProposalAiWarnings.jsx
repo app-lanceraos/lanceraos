@@ -13,6 +13,8 @@ import { useId } from 'react'
 import { AlertTriangle } from 'lucide-react'
 
 const DETAIL_SHOW_MAX = 120
+const DEFAULT_HEADING = 'Check this text'
+const DEFAULT_INTRO = 'These checks are made by software on your last saved text. They point at places to read again; they do not prove that anything is wrong.'
 
 function shortDetail(detail) {
   if (typeof detail !== 'string') return ''
@@ -27,8 +29,10 @@ function shortDetail(detail) {
  * @param {object} props
  * @param {Array<{rule: string, message: string, detail?: string}>} [props.warnings] - the server's `ai_warnings`
  * @param {boolean} [props.pending] - edits are waiting to be saved, so the list describes the last saved text
+ * @param {string} [props.heading] - the card's heading (the rewrite panel says "Check before you use this")
+ * @param {string} [props.intro] - the line under the heading, for a list that is not about the last saved text
  */
-export default function ProposalAiWarnings({ warnings, pending = false }) {
+export default function ProposalAiWarnings({ warnings, pending = false, heading = DEFAULT_HEADING, intro = DEFAULT_INTRO }) {
   const headingId = useId()
   const items = Array.isArray(warnings)
     ? warnings.filter((warning) => warning && typeof warning.message === 'string' && warning.message)
@@ -42,10 +46,10 @@ export default function ProposalAiWarnings({ warnings, pending = false }) {
     >
       <h3 id={headingId} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-primary)' }}>
         <AlertTriangle size={15} aria-hidden="true" style={{ color: 'var(--status-amber-text)', flexShrink: 0 }} />
-        Check this text
+        {heading}
       </h3>
       <p style={{ margin: '4px 0 8px', fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-        These checks are made by software on your last saved text. They point at places to read again; they do not prove that anything is wrong.
+        {intro}
       </p>
       {pending && (
         <p style={{ margin: '0 0 8px', fontSize: '0.74rem', color: 'var(--status-amber-text)' }}>Based on your last saved text</p>

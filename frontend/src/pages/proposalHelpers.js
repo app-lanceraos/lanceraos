@@ -53,6 +53,16 @@ export const TONE_OPTIONS = [
   { value: 'technical', label: 'Technical' },
 ]
 
+// The five rewrites the draft editor offers on the proposal text. The values are the keys of REFINE_ACTION_TEXT
+// (apps/proposals/prompts.py), in its order; ai_polish_contract.json pins both sides to each other.
+export const REFINE_ACTIONS = [
+  { value: 'shorter', label: 'Shorter' },
+  { value: 'clearer', label: 'Clearer' },
+  { value: 'professional', label: 'More professional' },
+  { value: 'friendly', label: 'Friendlier' },
+  { value: 'technical', label: 'More technical' },
+]
+
 // The AI endpoints can legitimately take up to 60 s (server hard ceiling); the
 // shared Axios instance's 15 s default would abandon a healthy call and invite
 // a duplicate-creating retry (DECISIONS.md, D5).
@@ -72,6 +82,7 @@ export const LIMITS = {
   jobDescriptionMinForAi: 50, // JOB_DESCRIPTION_MIN_FOR_AI
   myExperience: 1500,         // MY_EXPERIENCE_MAX
   body: 8000,                 // BODY_MAX
+  bodyMinForRewrite: 120,     // REFINE_MIN_CHARS (apps/proposals/polish.py)
   paymentTerms: 1000,         // PAYMENT_TERMS_MAX
   scopeSections: 10,          // MAX_SCOPE_SECTIONS
   scopeTitle: 120,            // SCOPE_TITLE_MAX

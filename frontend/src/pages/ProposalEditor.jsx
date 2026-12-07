@@ -23,6 +23,7 @@ import useTitle from '@/hooks/useTitle'
 import useAuthStore from '@/store/authStore'
 import useProposalActions from '@/hooks/useProposalActions'
 import useProposalAutosave from '@/hooks/useProposalAutosave'
+import useRewriteSuggestion from '@/hooks/useRewriteSuggestion'
 import Card from '@/components/Card'
 import FormSelect from '@/components/FormSelect'
 import FosAlert from '@/components/FosAlert'
@@ -35,6 +36,7 @@ import ProposalHeader from '@/components/ProposalHeader'
 import { ProposalCounter, ProposalTextArea, ProposalTextField } from '@/components/ProposalFields'
 import ProposalItemsEditor from '@/components/ProposalItemsEditor'
 import ProposalPreviewModal from '@/components/ProposalPreviewModal'
+import ProposalRewritePanel from '@/components/ProposalRewritePanel'
 import ProposalSentPage from '@/components/ProposalSentPage'
 import ProposalSaveIndicator from '@/components/ProposalSaveIndicator'
 import ProposalScopeEditor from '@/components/ProposalScopeEditor'
@@ -226,6 +228,20 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
     detail, onNotDraft, beforeDuplicate: duplicateGate, pauseSaving: autosave.pause, resumeSaving: autosave.resume,
   })
 
+  // The "Improve this text" suggestion. It asks about the text in the box and stores nothing; choosing "Use this text"
+  // is an ordinary edit that the autosave above saves.
+  const rewrite = useRewriteSuggestion({ proposalId: detail.id, onNotDraft })
+  const applyRewrite = (text) => {
+    rewrite.markApplied({ previous: form.body, text })
+    patchForm({ body: text })
+    setFocusTarget(FIELD_IDS.body)
+  }
+  const undoRewrite = (previous) => {
+    rewrite.clearApplied()
+    patchForm({ body: previous })
+    setFocusTarget(FIELD_IDS.body)
+  }
+
   // ── Regeneration ──
   useEffect(() => {
     if (!regen.busy) return undefined
@@ -259,6 +275,9 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
         quality: data.quality, word_count: data.word_count, updated_at: data.updated_at,
       }))
       autosave.commitSnapshot(replaced)
+      // The text a suggestion or an Undo was about is gone.
+      rewrite.dismiss()
+      rewrite.clearApplied()
       setDialog(null)
       setRegen({ busy: false, elapsed: 0, error: null, ambiguous: false })
       actions.show('success', 'Proposal text regenerated. Read it through before you send it.')
@@ -361,11 +380,13 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
   const totals = useMemo(() => computeProposalTotals(form.items, form.tax_rate, form.discount_amount), [form.items, form.tax_rate, form.discount_amount])
   const shownTotals = serverPricing && serverPricing.signature === pricingSignature(payload) ? serverPricing : totals
 
-  const busy = regen.busy || actions.busy !== null || dialog === 'send'
+  const busy = regen.busy || actions.busy !== null || dialog === 'send' || rewrite.phase === 'busy'
   const errors = autosave.validation
   const serverErrors = autosave.serverErrors
   const fieldError = (key) => errors[key] || serverErrors[key]
   const scorePending = autosave.dirtyKeys.includes('body') || autosave.dirtyKeys.includes('job_description')
+  // The "Check this text" list is computed from the body, the job post AND the experience notes the server holds.
+  const warningsPending = scorePending || autosave.dirtyKeys.includes('my_experience')
   const jobLength = charCount(form.job_description.trim())
   const jobTooShort = jobLength < LIMITS.jobDescriptionMinForAi
   const currencyOptions = CURRENCY_OPTIONS.some((o) => o.value === form.currency)
@@ -438,7 +459,11 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
           counter={<ProposalCounter count={charCount(form.body)} max={LIMITS.body} />}
           hint={`${wordCount(form.body)} words`}
         />
-        <ProposalAiWarnings warnings={server.ai_warnings} pending={scorePending} />
+        <ProposalRewritePanel
+          enabled={detail.ai_actions?.refine === true} body={form.body} disabled={busy && rewrite.phase !== 'busy'}
+          rewrite={rewrite} onApply={applyRewrite} onUndo={undoRewrite}
+        />
+        <ProposalAiWarnings warnings={server.ai_warnings} pending={warningsPending} />
         {server.ai_generated && (
           <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--status-amber-text)', lineHeight: 1.5 }}>
             AI drafts can say things you never told it. Read the whole text and correct anything that isn&apos;t true.

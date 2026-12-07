@@ -1,0 +1,5 @@
+{
+  "refine_actions": ["shorter", "clearer", "professional", "friendly", "technical"],
+  "refine_min_chars": 120,
+  "refine_max_chars": 8000
+}
