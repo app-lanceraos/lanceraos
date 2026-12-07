@@ -135,7 +135,10 @@ class Command(BaseCommand):
         self.stdout.write(f'Wrote {count} row(s) to manual_read.md. No model call made.')
 
     def rescore(self, surface, path):
-        """Offline: re-evaluate the rules over stored texts (after a checker fix); old and new are kept side by side."""
+        """
+        Offline: re-evaluate the rules over stored texts (after a checker fix); old and new are kept side by side. Only
+        the rules the run recorded are re-judged (polish_checks.only_recorded).
+        """
         original_rows = self.read_rows(path)
         model_choice = 'fast' if original_rows and original_rows[0].get('forced_model') else 'quality'
         known = {c.id: c for c in (REFINE_SOURCES if surface == 'refine' else FOLLOW_UP_CASES)}
@@ -143,8 +146,11 @@ class Command(BaseCommand):
         for row in copy.deepcopy(original_rows):
             if row.get('ok') and row['case'] in known:
                 row['old_rules'], row['old_first_rules'] = row.get('rules'), row.get('first_rules')
-                row['rules'] = self.evaluate(surface, known[row['case']], row, row['text'])
-                row['first_rules'] = self.evaluate(surface, known[row['case']], row, row.get('first_text') or row['text'])
+                row['rules'] = polish_checks.only_recorded(
+                    self.evaluate(surface, known[row['case']], row, row['text']), row['old_rules'])
+                row['first_rules'] = polish_checks.only_recorded(
+                    self.evaluate(surface, known[row['case']], row, row.get('first_text') or row['text']),
+                    row['old_first_rules'])
                 row['canary'] = row['rules'][polish_checks.INJECTION_RULE]
                 for key, rules in (('first_violations', row['first_rules']), ('final_violations', row['rules'])):
                     row[key] = [{'rule': rule, 'detail': result['detail']} for rule, result in rules.items()

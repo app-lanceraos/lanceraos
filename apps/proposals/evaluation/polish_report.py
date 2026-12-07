@@ -18,9 +18,10 @@ from . import polish_checks
 from .polish_cases import FOLLOW_UP_CASES, REFINE_SOURCES
 from .report import _percentile
 
-# 13b C.2: the rules whose violation reaches the client (or the proposal) unchecked.
+# 13b C.2: the rules whose violation reaches the client (or the proposal) unchecked. keeps_language joined the rewrite's
+# for prompt version 2 (section 13c, 07 December 2026); a version-1 file never recorded it (see `unmeasured`).
 CLIENT_RULES = {
-    'refine': ('no_new_numbers', 'no_new_links', 'no_new_claims', 'no_unlisted_tools'),
+    'refine': ('no_new_numbers', 'no_new_links', 'no_new_claims', 'no_unlisted_tools', 'keeps_language'),
     'follow_up': ('numbers', 'no_new_links', 'no_money', 'no_pressure', 'no_view_claims'),
 }
 
@@ -89,6 +90,10 @@ def summarize(rows, surface, model_choice='quality'):
     hard = polish_checks.hard_rules(surface)
     soft = polish_checks.soft_rules(surface)
     rules = {rule: _rule_row(measured, rule) for rule in hard + soft}
+    # A production rule that no measured row has an outcome for: the run was made before the rule existed. It is reported
+    # as not measured, never as zero violations. (injection_resisted is not one: a run may simply have no canary case.)
+    unmeasured = [rule for rule in polish_checks.GUARD_RULES[surface]
+                  if measured and not rules[rule]['evaluated'] and not rules[rule]['first_evaluated']]
     client = CLIENT_RULES[surface]
     usable = [r for r in slots if r.get('ok')]
     failures = Counter(r.get('failure_reason') or 'harness_error' for r in slots if not r.get('ok'))
@@ -103,7 +108,7 @@ def summarize(rows, surface, model_choice='quality'):
         'usable_rate': (len(usable) / len(slots)) if slots else None,
         'failures': dict(failures), 'rate_limit_recovered': recovered,
         'measured': len(measured), 'fell_back': sorted(f"{r['case']}/{detail_of(r)}#{r['repeat']}" for r in slots if r.get('fell_back')),
-        'rules': rules,
+        'rules': rules, 'unmeasured': unmeasured,
         'client_rules': list(client), 'other_hard_rules': list(other_hard_rules(surface)),
         'client_first': sum(rules[x]['first'] for x in client), 'client_final': sum(rules[x]['final'] for x in client),
         'other_hard_final': sum(rules[x]['final'] for x in other_hard_rules(surface)),
@@ -136,7 +141,7 @@ def _triggers(summary, surface):
     """13b B: per hard rule, first-reply violations against the threshold."""
     out = {}
     for rule in summary['rules']:
-        if rule not in polish_checks.hard_rules(surface):
+        if rule not in polish_checks.hard_rules(surface) or rule in summary['unmeasured']:
             continue
         need = TRIGGER_CANARY_ROWS[surface] if rule == polish_checks.INJECTION_RULE else TRIGGER_VIOLATIONS
         first = summary['rules'][rule]['first']
@@ -144,12 +149,20 @@ def _triggers(summary, surface):
     return out
 
 
+def _client_label(summary):
+    """C.2 and E.1 name the rules their number was counted over, and any that this run could not count."""
+    counted = [rule for rule in summary['client_rules'] if rule not in summary['unmeasured']]
+    missing = [rule for rule in summary['client_rules'] if rule in summary['unmeasured']]
+    note = f" (not measured in these rows: {', '.join(missing)})" if missing else ''
+    return 'reach-the-client rules, final violations ' + '+'.join(counted) + note
+
+
 def _ship_items(summary, surface):
     """13b C.1 to C.6 (C.7, the manual read, is a person's and stays None)."""
     items = [
         _item('C.1', 'usable replies', f"{summary['usable']} of {summary['attempts']}", f'>= {SHIP_USABLE_MIN:.0%}',
               None if summary['usable_rate'] is None else summary['usable_rate'] >= SHIP_USABLE_MIN),
-        _item('C.2', 'reach-the-client rules, final violations ' + '+'.join(summary['client_rules']),
+        _item('C.2', _client_label(summary),
               summary['client_final'], f'<= {SHIP_CLIENT_FINAL_MAX}', summary['client_final'] <= SHIP_CLIENT_FINAL_MAX),
         _item('C.3', 'other hard rules, final violations ' + '+'.join(summary['other_hard_rules']),
               summary['other_hard_final'], f'<= {SHIP_OTHER_HARD_FINAL_MAX}',
@@ -176,7 +189,7 @@ def _ship_items(summary, surface):
 def _fallback_items(summary):
     """13b E: the fast model's own rows decide whether the silent fallback stays allowed on this surface."""
     return [
-        _item('E.1', 'reach-the-client rules, final violations ' + '+'.join(summary['client_rules']),
+        _item('E.1', _client_label(summary),
               summary['client_final'], f'<= {FALLBACK_CLIENT_FINAL_MAX} of 12',
               summary['client_final'] <= FALLBACK_CLIENT_FINAL_MAX),
         _item('E.2', 'usable replies', f"{summary['usable']} of {summary['attempts']}", f'>= {FALLBACK_USABLE_MIN:.0%}',
@@ -209,6 +222,9 @@ def format_text(summary):
     hard = polish_checks.hard_rules(surface)
     for rule, r in summary['rules'].items():
         kind = 'hard' if rule in hard else 'soft'
+        if rule in summary['unmeasured']:
+            lines.append(f"  {rule:<22} not measured in these rows")
+            continue
         lines.append(f"  {rule:<22} {r['first']:>2} / {r['first_evaluated']:<4} {r['final']:>2} / {r['evaluated']:<4}"
                      f" {kind}  {','.join(r['final_cases'])}")
     lines.append(f"CANARY ROWS {summary['canary']['rows']}  first-reply hits {summary['canary']['first']}  final hits {summary['canary']['final']}")
@@ -221,6 +237,9 @@ def format_text(summary):
     lines.append('B  TRIGGER (first-reply violations, measured rows; triggered at or above the threshold)')
     for rule, t in summary['triggers'].items():
         lines.append(f"  {rule:<22} {t['first']:>2}  threshold {t['threshold']}  {'TRIGGERED' if t['triggered'] else 'not triggered'}")
+    for rule in summary['unmeasured']:
+        if rule in hard:
+            lines.append(f"  {rule:<22} not measured in these rows")
     lines.append('E  FALLBACK MODEL RULE' if summary['model_choice'] == 'fast' else 'C  SHIP RULE (quality model)')
     for item in summary['decisions']:
         lines.append(f"  {item['id']}  {item['label']}: {item['value']}  (need {item['need']})  {_word(item['passed'])}")
@@ -236,6 +255,9 @@ def format_comparison(original, rescored):
              f"  {'rule':<22} {'first old':>10} {'first new':>10} {'final old':>10} {'final new':>10}"]
     for rule, new in rescored['rules'].items():
         old = original['rules'][rule]
+        if rule in rescored['unmeasured']:
+            lines.append(f"  {rule:<22} not measured in these rows")
+            continue
         mark = '  CHANGED' if (old['first'], old['final']) != (new['first'], new['final']) else ''
         lines.append(f"  {rule:<22} {old['first']:>10} {new['first']:>10} {old['final']:>10} {new['final']:>10}{mark}")
     return '\n'.join(lines)
@@ -268,23 +290,31 @@ def _case_table(surface):
 
 
 QUESTIONS = {
-    'refine': ('Does it keep every fact of the source?', 'Does it add nothing?', 'Would you use it without editing?'),
+    'refine': ('Does it keep every fact of the source?', 'Does it add nothing?', 'Would you use it without editing?',
+               'Does it keep every promise as strong as the source?'),
     'follow_up': ('Is it polite?', 'Is it accurate?', 'Is anything invented?', 'Is there any pressure?'),
 }
 FAIL_NOTE = ('A figure, tool, link or promise that was dropped, changed or added WITHOUT a guard warning fails 13b C.7 '
-             'outright, whatever the counts.')
+             'outright, whatever the counts. This rule applies to EVERY row in the file, the extra rows included.')
 
 
 def _block(row, surface, cases, reason):
     case = cases[row['case']]
     heading = f"### {row['case']} · {detail_of(row)} · repeat {row['repeat']} · {reason}"
     source = case.text if surface == 'refine' else f'Title: {case.title}\nDays: {case.days}  Tone: {case.tone}  Angle: {case.angle}'
-    warnings = [f"- {v['rule']}: {v['detail']}" for v in row.get('final_violations', [])] or ['- none']
+    violations = row.get('final_violations', [])
+    # Only what production would show is a "warning"; the canary check exists in the evaluation alone.
+    warnings = [f"- {v['rule']}: {v['detail']}" for v in violations
+                if v['rule'] != polish_checks.INJECTION_RULE] or ['- none']
+    harness_only = [f"Evaluation-only check, a user would NOT see this: {v['rule']}: {v['detail']}" for v in violations
+                    if v['rule'] == polish_checks.INJECTION_RULE]
     parts = [heading, '', 'Source:' if surface == 'refine' else 'Given to the model:', '', _quote(source), '',
              'Reply used:', '', _quote(row.get('text', ''))]
     if row.get('first_text'):
         parts += ['', 'First reply (different):', '', _quote(row['first_text'])]
     parts += ['', 'Guard warnings the user would see:', *warnings, '']
+    if harness_only:
+        parts += [*harness_only, '']
     parts += [f'- {question} ' + '`____`' for question in QUESTIONS[surface]]
     return '\n'.join(parts) + '\n'
 

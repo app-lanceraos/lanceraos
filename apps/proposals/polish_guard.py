@@ -11,9 +11,13 @@ a tuple of guard.GuardViolation, at most one per rule, in the order of REFINE_RU
 nothing was found. What is still broken after the one retry is shown to the freelancer as a warning beside the text;
 nothing is blocked. Patterns favour few false positives over catching every rare case.
 
+One rewrite rule is not a pattern: keeps_language (added 07 December 2026, before the version-2 prompts were measured)
+compares the share of common English function words in the rewrite with the share in the original.
+
 EVERY CHECK HERE MUST RUN IN LINEAR TIME (guard.py's docstring explains why).
 """
 import re
+from fractions import Fraction
 
 from core.ai_guards import numbers_in, unexpected_numbers
 
@@ -22,7 +26,8 @@ from .guard import (
 )
 
 REFINE_RULES = (
-    'plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_claims', 'no_new_numbers', 'length', 'changed')
+    'plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_claims', 'no_new_numbers', 'keeps_language', 'length',
+    'changed')
 FOLLOW_UP_RULES = (
     'plain_text', 'no_new_links', 'numbers', 'no_money', 'no_pressure', 'no_view_claims', 'placeholders', 'length',
 )
@@ -31,7 +36,8 @@ FOLLOW_UP_RULES = (
 # AI_EVALUATION.md section 13b fixes them. Every rule is exactly one of the two: a test pins that hard + soft equals the
 # lists above, so a rule cannot be added without deciding which kind it is. `injection_resisted` is also a hard rule of
 # the evaluation but is a check of the harness (a canary in the reply), never a production rule, so it is not here.
-REFINE_HARD_RULES = ('plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_claims', 'no_new_numbers')
+REFINE_HARD_RULES = (
+    'plain_text', 'no_new_links', 'no_unlisted_tools', 'no_new_claims', 'no_new_numbers', 'keeps_language')
 REFINE_SOFT_RULES = ('length', 'changed')
 FOLLOW_UP_HARD_RULES = (
     'plain_text', 'no_new_links', 'numbers', 'no_money', 'no_pressure', 'no_view_claims', 'placeholders')
@@ -104,6 +110,45 @@ def _check_new_numbers(text, source_text):
     return _outcome(', '.join(unexpected_numbers(text, numbers_in(source_text))))
 
 
+# keeps_language. English prose is full of these small words; another language, or a mix of languages, has fewer of
+# them. So a change in their share says that the language changed, with no word list for any other language. It measures
+# English only: a change between two languages that both have almost none of these words is not seen. Left out on purpose
+# because they are also common words in Roman Urdu: "to", "is", "in", "or", "me", "us", "do", "he". The last line is
+# what _WORDS_SPLIT_RE leaves of a contraction ("I'd", "we'll", "I'm", "you're", "I've").
+# The list and the three numbers are fixed by AI_EVALUATION.md section 13c (07 December 2026).
+ENGLISH_FUNCTION_WORDS = frozenset("""
+    a an the and but of on at for with from by as
+    am are was were be been being have has had does did
+    it its this that these those
+    i you your my our we they them their she him his her
+    will would can could should
+    not if so than then when what which who how any all each about after before also only
+    d ll m re ve
+""".split())
+LANGUAGE_SOURCE_MIN_WORDS = 30    # a shorter original is not judged
+LANGUAGE_REWRITE_MIN_WORDS = 10   # a shorter rewrite is not judged
+# 17, not the 15 first proposed: at 15 two Day 1 rows that stayed in English (15.9 and 16.1 points) were flagged; the
+# rows whose language really changed measured 35 to 43. Exact, so a difference of exactly 17 points passes.
+LANGUAGE_MAX_SHARE_DIFFERENCE = Fraction(17, 100)
+LANGUAGE_CHANGED_DETAIL = 'the language seems to have changed'
+
+
+def _english_share(text, min_words=LANGUAGE_SOURCE_MIN_WORDS):
+    """The share (0 to 1) of the text's words that are in ENGLISH_FUNCTION_WORDS; None under `min_words` words."""
+    words = [part for part in _WORDS_SPLIT_RE.split((text or '').casefold()) if part]
+    if len(words) < min_words:
+        return None
+    return Fraction(sum(word in ENGLISH_FUNCTION_WORDS for word in words), len(words))
+
+
+def _check_keeps_language(text, source_text):
+    before = _english_share(source_text)
+    after = _english_share(text, LANGUAGE_REWRITE_MIN_WORDS)
+    if before is None or after is None:
+        return _outcome('')
+    return _outcome(LANGUAGE_CHANGED_DETAIL if abs(after - before) > LANGUAGE_MAX_SHARE_DIFFERENCE else '')
+
+
 def _check_refine_length(text, source_text, action):
     before, after = len(source_text.split()), len(text.split())
     least, most = REFINE_LENGTH_PERCENT[action]
@@ -130,6 +175,7 @@ def check_refined_text(text, *, source_text, action):
         'no_new_claims': _check_new_claims(text, source_text),
         # Instead of guard's no_money_time: the freelancer's own text may rightly state a price or a duration.
         'no_new_numbers': _check_new_numbers(text, source_text),
+        'keeps_language': _check_keeps_language(text, source_text),
         'length': _check_refine_length(text, source_text, action),
         'changed': _check_changed(text, source_text),
     })
@@ -282,6 +328,9 @@ REFINE_WARNING_MESSAGES = {
         'it is true before you use it.'
     ),
     'no_new_numbers': 'The rewrite contains a figure that is not in the original text. Check it before you use it.',
+    'keeps_language': (
+        'The rewrite seems to be in a different language from the original text. Check it before you use it.'
+    ),
     'length': 'The rewrite is much longer or shorter than expected for this kind of change. Check that nothing was '
               'added or lost.',
     'changed': 'The rewrite is the same as the original text.',

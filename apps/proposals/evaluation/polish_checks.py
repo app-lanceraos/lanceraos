@@ -50,6 +50,15 @@ def rules_from_violations(surface, violations, text, canaries):
     return results
 
 
+def only_recorded(rules, stored):
+    """
+    A re-evaluation (`rules`) limited to the rules the run itself recorded (`stored`). A rule added after a run
+    (keeps_language, for Day 1's version-1 files) was not part of that run, so no retry answered it: it stays not
+    measured (ok None) rather than becoming a pass or a violation.
+    """
+    return {rule: result if rule in (stored or {}) else {'ok': None, 'detail': ''} for rule, result in rules.items()}
+
+
 def evaluate_refined(source, action, text):
     """All rewrite rules over `text`, judged against `source` (a polish_cases.RefineSource), recomputed from the text."""
     violations = polish_guard.check_refined_text(text, source_text=source.text, action=action)

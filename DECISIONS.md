@@ -16906,3 +16906,26 @@ literal rule and tell the operator to ignore it: rejected, the code is what stop
 failures after a dead key's first would be needed to stop it; both are small against the day's allowance. Generation `--rescore` does not
 recompute `stopped` (it is not a rule result). Tests that pinned the old behaviour (the first failure stops the run; 2 of 5 stops) were
 changed to the new rule.
+
+
+## Date: 07 December 2026 (Prompt AI-1H) — version 2 of the rewrite and follow-up prompts, and a language rule for the rewrite
+
+**Decision.** Day 1's manual read failed the rewrite and could not pass the follow-up (AI_EVALUATION.md section 13c, which also holds the
+Day 3 rules, written before any version-2 call). Both surfaces move to prompt version 2: their own voice-only tone texts
+(`REFINE_TONE_VOICE`, `FOLLOWUP_TONE_VOICE`) in place of `TONE_GUIDANCE`, three added rewrite rules and two added follow-up rules. The
+generation prompt and `TONE_GUIDANCE` do not change. The rewrite gains a hard rule, `keeps_language`: the share of 72 common English
+function words in the rewrite may differ from the original's by at most 17 points; judged only for an original of 30 words and a rewrite
+of 10. It counts in C.2. A `--rescore` re-judges only the rules a run recorded, so Day 1's files keep their numbers and show the new rule
+as not measured. The manual-read file lists only production rules as warnings.
+
+**Reason.** The generation tone text ordered the model to add content that these two surfaces forbid. The threshold was first proposed as
+15: on Day 1's 30 rewrite rows that also flagged two English-to-English rows (15.9 and 16.1 points), while the four translated rows
+measured 35 to 43, so the owner chose 17, the smallest whole number with no false positive on those rows. The word list was chosen before
+the rows were scored and was not tuned. Words that are also common in Roman Urdu are left out of it.
+
+**Alternatives.** 20 points (more margin, weaker on a half-mixed text turned into English); keeping 15 with two known false positives;
+a word list or a language-detection library per language (a new dependency, and Roman Urdu is poorly covered).
+
+**Residual, accepted.** Only English words are measured, so a change between two languages that have almost none of them (Roman Urdu into
+Urdu script) is not seen, and text written without spaces between words is mostly not judged. The margin over the highest same-language
+Day 1 row is under one point. The rule cannot see added work or a weakened promise: that stays with the manual read.
