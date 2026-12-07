@@ -63,6 +63,17 @@ export const REFINE_ACTIONS = [
   { value: 'technical', label: 'More technical' },
 ]
 
+// The kinds of follow-up message the sent-proposal page offers. The values are the keys of FOLLOWUP_ANGLE_TEXT
+// (apps/proposals/prompts.py), in its order; ai_polish_contract.json pins both sides to each other. The empty value
+// means "send no angle": the server then chooses one from the days since the proposal was sent, so that rule is not
+// repeated here.
+export const FOLLOW_UP_ANGLES = [
+  { value: '', label: 'Suggested for now' },
+  { value: 'check_in', label: 'Check in' },
+  { value: 'questions', label: 'Ask if they have questions' },
+  { value: 'close_loop', label: 'Close the loop' },
+]
+
 // The AI endpoints can legitimately take up to 60 s (server hard ceiling); the
 // shared Axios instance's 15 s default would abandon a healthy call and invite
 // a duplicate-creating retry (DECISIONS.md, D5).
@@ -83,6 +94,7 @@ export const LIMITS = {
   myExperience: 1500,         // MY_EXPERIENCE_MAX
   body: 8000,                 // BODY_MAX
   bodyMinForRewrite: 120,     // REFINE_MIN_CHARS (apps/proposals/polish.py)
+  followUpMinDays: 2,         // FOLLOW_UP_MIN_DAYS (apps/proposals/polish.py); the server decides, this only mirrors it
   paymentTerms: 1000,         // PAYMENT_TERMS_MAX
   scopeSections: 10,          // MAX_SCOPE_SECTIONS
   scopeTitle: 120,            // SCOPE_TITLE_MAX

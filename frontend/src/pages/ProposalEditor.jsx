@@ -284,7 +284,9 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
     } catch (error) {
       const { message, status, reason } = errorMessage(error, "We couldn't regenerate your proposal. Please try again.")
       setDialog(null)
-      if (status === 403) {
+      // 403 is "not a draft any more" — except the one that says this person may
+      // not use AI (its own reason), which is shown like any other failure.
+      if (status === 403 && reason !== 'not_allowed') {
         // No longer a draft: the page reloads into its real state, so there is
         // nothing left here to resume.
         resume = false
@@ -461,7 +463,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
         />
         <ProposalRewritePanel
           enabled={detail.ai_actions?.refine === true} body={form.body} disabled={busy && rewrite.phase !== 'busy'}
-          rewrite={rewrite} onApply={applyRewrite} onUndo={undoRewrite}
+          rewrite={rewrite} onApply={applyRewrite} onUndo={undoRewrite} onKeep={() => setFocusTarget(FIELD_IDS.body)}
         />
         <ProposalAiWarnings warnings={server.ai_warnings} pending={warningsPending} />
         {server.ai_generated && (

@@ -4,7 +4,9 @@
 // The same cards as the draft editor, but plain text and a plain money table:
 // no inputs, no autosave, nothing to save. The actions live in the page header;
 // this view adds what only a sent proposal has — the client's answer, the
-// expired warning, the activity timeline and the client link.
+// expired warning, the activity timeline and the client link. `topSlot` is a
+// node the page wants at the top of the main column, under those two notices
+// (the follow-up card).
 //
 // Everything shown is the server's own value — money is the server's strings,
 // not recomputed.
@@ -40,7 +42,7 @@ function TotalRow({ label, value, bold }) {
   )
 }
 
-export default function ProposalReadOnlyView({ detail }) {
+export default function ProposalReadOnlyView({ detail, topSlot = null }) {
   const { currency } = detail
   const hasClient = detail.client_name || detail.client_email || detail.client_company
   const taxRate = Number(detail.tax_rate)
@@ -60,6 +62,8 @@ export default function ProposalReadOnlyView({ detail }) {
           This proposal expired on {formatDate(detail.valid_until)}. Your client can still read it but can no longer accept or decline. Withdraw it, or duplicate it to send a fresh one.
         </FosAlert>
       )}
+
+      {topSlot}
 
       {(detail.status === 'accepted' || detail.status === 'declined') && <ProposalAnswerCard detail={detail} />}
 

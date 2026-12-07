@@ -10,10 +10,12 @@
 //           which is what lets the panel notice that the person has typed since
 //   applied { previous, text } after "Use this text", so the panel can offer Undo
 //
-// A reply that arrives after the page was left, or after dismiss(), is dropped (a request id plus an AbortController).
+// A reply that arrives after the page was left, or after dismiss(), is dropped (aiSuggestionRequest.js: a request id
+// plus an AbortController).
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import api from '@/lib/api'
+import { isConnectionLost, useElapsedSeconds, useSingleFlight } from '@/hooks/aiSuggestionRequest'
 import { AI_REQUEST_TIMEOUT_MS, errorMessage, wordCount } from '@/pages/proposalHelpers'
 
 export const REWRITE_OFF_FALLBACK = 'AI features are switched off right now.'
@@ -34,42 +36,25 @@ export default function useRewriteSuggestion({ proposalId, onNotDraft }) {
   const [state, setState] = useState(INITIAL)
   const [applied, setApplied] = useState(null)
   const onNotDraftRef = useRef(onNotDraft)
-  const requestIdRef = useRef(0)
-  const controllerRef = useRef(null)
-  const busyRef = useRef(false)
+  const { begin, cancel } = useSingleFlight()
 
   useEffect(() => { onNotDraftRef.current = onNotDraft })
 
-  // Leaving the page: nothing may be set afterwards and the request is cancelled.
-  useEffect(() => () => {
-    requestIdRef.current += 1
-    controllerRef.current?.abort()
-  }, [])
-
   // The seconds counter shown on the clicked button.
-  const busy = state.phase === 'busy'
-  useEffect(() => {
-    if (!busy) return undefined
-    const startedAt = Date.now()
-    const timer = setInterval(() => setState((s) => ({ ...s, elapsed: Math.floor((Date.now() - startedAt) / 1000) })), 1000)
-    return () => clearInterval(timer)
-  }, [busy])
+  const setElapsed = useCallback((elapsed) => setState((s) => ({ ...s, elapsed })), [])
+  useElapsedSeconds(state.phase === 'busy', setElapsed)
 
   const request = useCallback(async (action, text) => {
-    if (busyRef.current) return
-    busyRef.current = true
-    requestIdRef.current += 1
-    const myId = requestIdRef.current
-    const controller = new AbortController()
-    controllerRef.current = controller
+    const flight = begin()
+    if (!flight) return
+    const { signal, isCurrent } = flight
     setApplied(null)
     setState({ ...INITIAL, phase: 'busy', action })
-    const isCurrent = () => requestIdRef.current === myId
     try {
       const { data } = await api.post(
         `/proposals/${proposalId}/refine-ai/`,
         { action, text },
-        { timeout: AI_REQUEST_TIMEOUT_MS, signal: controller.signal },
+        { timeout: AI_REQUEST_TIMEOUT_MS, signal },
       )
       if (!isCurrent()) return
       if (data?.reason === 'ai_off' || (data && data.text === null)) {
@@ -100,24 +85,17 @@ export default function useRewriteSuggestion({ proposalId, onNotDraft }) {
         onNotDraftRef.current?.()
         return
       }
-      const lost = !error.response || [408, 502, 504].includes(status)
-      setState({ ...INITIAL, error: lost ? REWRITE_LOST_CONNECTION : message })
+      setState({ ...INITIAL, error: isConnectionLost(error) ? REWRITE_LOST_CONNECTION : message })
     } finally {
-      if (isCurrent()) {
-        busyRef.current = false
-        controllerRef.current = null
-      }
+      flight.end()
     }
-  }, [proposalId])
+  }, [proposalId, begin])
 
   // Closes whatever is showing (a suggestion, an error, a request still running whose answer is no longer wanted).
   const dismiss = useCallback(() => {
-    requestIdRef.current += 1
-    controllerRef.current?.abort()
-    controllerRef.current = null
-    busyRef.current = false
+    cancel()
     setState(INITIAL)
-  }, [])
+  }, [cancel])
 
   // After "Use this text": the suggestion closes and the panel may offer Undo.
   const markApplied = useCallback((info) => {

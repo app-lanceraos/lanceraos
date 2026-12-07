@@ -3,13 +3,16 @@
 // A proposal that is no longer a draft: header actions for its status (copy
 // link, preview, withdraw, create invoice, duplicate), the read-only document,
 // and the dialogs those actions open. WHICH actions appear is availableActions()
-// in proposalLifecycle.js; everything shown is the server's own detail.
+// in proposalLifecycle.js; everything shown is the server's own detail. The
+// follow-up card appears only when the detail says `ai_actions.follow_up`.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import useFollowUpMessage from '@/hooks/useFollowUpMessage'
 import useProposalActions from '@/hooks/useProposalActions'
 import ConvertProposalDialog from '@/components/ConvertProposalDialog'
 import ProposalBanners from '@/components/ProposalBanners'
+import ProposalFollowUpCard from '@/components/ProposalFollowUpCard'
 import ProposalHeader from '@/components/ProposalHeader'
 import ProposalPreviewModal from '@/components/ProposalPreviewModal'
 import ProposalReadOnlyView from '@/components/ProposalReadOnlyView'
@@ -25,6 +28,7 @@ import WithdrawProposalDialog from '@/components/WithdrawProposalDialog'
  */
 export default function ProposalSentPage({ detail, banners, onNotDraft, onApplyDetail, onReload }) {
   const actions = useProposalActions({ detail, onNotDraft })
+  const followUp = useFollowUpMessage({ proposalId: detail.id, onStale: onNotDraft })
   const navigate = useNavigate()
   const [dialog, setDialog] = useState(null) // null | 'withdraw' | 'convert' | 'preview'
 
@@ -43,7 +47,10 @@ export default function ProposalSentPage({ detail, banners, onNotDraft, onApplyD
         detail={detail} disabled={actions.busy !== null} linkCopied={actions.linkCopied} onAction={handleAction}
         titleField={<h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{detail.title}</h1>}
       />
-      <ProposalReadOnlyView detail={detail} />
+      <ProposalReadOnlyView
+        detail={detail}
+        topSlot={<ProposalFollowUpCard enabled={detail.ai_actions?.follow_up === true} defaultTone={detail.tone} followUp={followUp} />}
+      />
 
       {dialog === 'preview' && <ProposalPreviewModal kind="detail" source={detail} onClose={() => setDialog(null)} />}
       {dialog === 'withdraw' && (

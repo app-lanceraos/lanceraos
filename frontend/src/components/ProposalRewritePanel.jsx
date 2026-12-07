@@ -8,6 +8,9 @@
 //
 // Nothing here is shown unless the server said the feature is on (`enabled`, from the detail's `ai_actions.refine`).
 // Every piece of suggestion text is rendered as React text, never as markup.
+//
+// Focus never falls back to the page: it goes to a new suggestion's heading, to the error when a request fails (the
+// button that asked was disabled while it ran), and "Keep my text" hands it to the editor through `onKeep`.
 import { useEffect, useId, useRef } from 'react'
 import { Sparkles } from 'lucide-react'
 
@@ -42,12 +45,14 @@ const smallText = { margin: 0, fontSize: '0.78rem', color: 'var(--text-secondary
  * @param {object} props.rewrite - the value of useRewriteSuggestion
  * @param {(text: string) => void} props.onApply - put the suggestion in the text box
  * @param {(previous: string) => void} props.onUndo - put the replaced text back
+ * @param {() => void} [props.onKeep] - the suggestion was turned down; its button is gone, so focus needs a new home
  */
-export default function ProposalRewritePanel({ enabled, body, disabled = false, rewrite, onApply, onUndo }) {
+export default function ProposalRewritePanel({ enabled, body, disabled = false, rewrite, onApply, onUndo, onKeep }) {
   const labelId = useId()
   const hintId = useId()
   const suggestionHeadingId = useId()
   const headingRef = useRef(null)
+  const errorRef = useRef(null)
   const { phase, action, elapsed, result, error, notice, applied } = rewrite
 
   // The person just asked for it and every field was disabled while it ran: land on the suggestion.
@@ -55,7 +60,16 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
     if (phase === 'ready') headingRef.current?.focus()
   }, [phase, result])
 
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
+
   if (!enabled) return null
+
+  const keep = () => {
+    rewrite.dismiss()
+    onKeep?.()
+  }
 
   if (phase === 'off') {
     return (
@@ -98,7 +112,7 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
       </div>
 
       {error && (
-        <div role="alert">
+        <div role="alert" ref={errorRef} tabIndex={-1}>
           <FosAlert type="error" onDismiss={rewrite.dismiss}>{error}</FosAlert>
         </div>
       )}
@@ -135,7 +149,7 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
             <button type="button" className="fos-btn fos-btn-ghost" disabled={buttonsOff} onClick={() => rewrite.request(result.action, body)}>
               Try again
             </button>
-            <button type="button" className="fos-btn fos-btn-ghost" onClick={rewrite.dismiss}>
+            <button type="button" className="fos-btn fos-btn-ghost" onClick={keep}>
               Keep my text
             </button>
           </div>
