@@ -10,7 +10,8 @@
 // Every piece of suggestion text is rendered as React text, never as markup.
 //
 // Focus never falls back to the page: it goes to a new suggestion's heading, to the error when a request fails (the
-// button that asked was disabled while it ran), and "Keep my text" hands it to the editor through `onKeep`.
+// button that asked was disabled while it ran), back to that rewrite's button when the error is dismissed, to the
+// notice when the feature turns out to be switched off, and "Keep my text" hands it to the editor through `onKeep`.
 import { useEffect, useId, useRef } from 'react'
 import { Sparkles } from 'lucide-react'
 
@@ -29,8 +30,9 @@ const actionLabel = (value) => REFINE_ACTIONS.find((a) => a.value === value)?.la
 const formatCount = (n) => n.toLocaleString('en')
 const wordsText = (n) => `${formatCount(n)} ${n === 1 ? 'word' : 'words'}`
 
-// "length" repeats its own numbers in the message and "changed" repeats itself: only the other rules have a snippet worth
-// quoting. (Every rule's snippet is something the guard found in the SUGGESTION, so quoting it points at where to look.)
+// Only "changed" loses its snippet: its detail ("the same text as the original") repeats its message. "length" keeps its
+// detail ("N words against M in the original") on purpose, because it compares the suggestion with the person's own text.
+// Every other rule's snippet is something the guard found in the SUGGESTION, so quoting it points at where to look.
 const withoutRepeatedDetail = (warnings) => (
   warnings.map((w) => (w && w.rule === 'changed' ? { ...w, detail: '' } : w))
 )
@@ -53,6 +55,11 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
   const suggestionHeadingId = useId()
   const headingRef = useRef(null)
   const errorRef = useRef(null)
+  const labelRef = useRef(null)
+  const offRef = useRef(null)
+  const buttonRefs = useRef({})
+  // The rewrite last asked for: after a failure the hook no longer says which one it was.
+  const askedRef = useRef(null)
   const { phase, action, elapsed, result, error, notice, applied } = rewrite
 
   // The person just asked for it and every field was disabled while it ran: land on the suggestion.
@@ -64,7 +71,24 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
     if (error) errorRef.current?.focus()
   }, [error])
 
+  // Switched off: the button that was pressed is gone with the rest of the panel.
+  useEffect(() => {
+    if (phase === 'off') offRef.current?.focus()
+  }, [phase])
+
   if (!enabled) return null
+
+  const ask = (value) => {
+    askedRef.current = value
+    rewrite.request(value, body)
+  }
+  // The alert's close button goes away with the alert: go to the rewrite that failed, or the nearest thing to it.
+  const dismissError = () => {
+    const candidates = [askedRef.current, ...REFINE_ACTIONS.map((a) => a.value)].map((value) => buttonRefs.current[value])
+    const target = candidates.find((element) => element && !element.disabled) || labelRef.current
+    target?.focus()
+    rewrite.dismiss()
+  }
 
   const keep = () => {
     rewrite.dismiss()
@@ -73,7 +97,7 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
 
   if (phase === 'off') {
     return (
-      <div role="status" style={{ marginTop: 12 }}>
+      <div role="status" ref={offRef} tabIndex={-1} style={{ marginTop: 12 }}>
         <FosAlert type="info">{notice}</FosAlert>
       </div>
     )
@@ -90,7 +114,7 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
   return (
     <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div role="group" aria-labelledby={labelId} aria-describedby={hintId} aria-busy={running}>
-        <div id={labelId} style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>Improve this text</div>
+        <div id={labelId} ref={labelRef} tabIndex={-1} style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)', outline: 'none' }}>Improve this text</div>
         <p id={hintId} style={{ ...smallText, margin: '2px 0 8px' }}>{HINT}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {REFINE_ACTIONS.map(({ value, label }) => {
@@ -98,7 +122,8 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
             return (
               <button
                 key={value} type="button" className="fos-btn fos-btn-ghost" disabled={buttonsOff}
-                onClick={() => rewrite.request(value, body)}
+                ref={(element) => { buttonRefs.current[value] = element }}
+                onClick={() => ask(value)}
               >
                 {mine ? <span className="fos-spinner" aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />}
                 {mine ? `Working… ${elapsed}s` : label}
@@ -113,7 +138,7 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
 
       {error && (
         <div role="alert" ref={errorRef} tabIndex={-1}>
-          <FosAlert type="error" onDismiss={rewrite.dismiss}>{error}</FosAlert>
+          <FosAlert type="error" onDismiss={dismissError}>{error}</FosAlert>
         </div>
       )}
 
@@ -146,7 +171,7 @@ export default function ProposalRewritePanel({ enabled, body, disabled = false, 
             <button type="button" className="fos-btn fos-btn-accent" disabled={disabled || stale} onClick={() => onApply(result.text)}>
               Use this text
             </button>
-            <button type="button" className="fos-btn fos-btn-ghost" disabled={buttonsOff} onClick={() => rewrite.request(result.action, body)}>
+            <button type="button" className="fos-btn fos-btn-ghost" disabled={buttonsOff} onClick={() => ask(result.action)}>
               Try again
             </button>
             <button type="button" className="fos-btn fos-btn-ghost" onClick={keep}>

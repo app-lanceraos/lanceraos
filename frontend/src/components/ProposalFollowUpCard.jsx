@@ -18,12 +18,18 @@ import { FOLLOW_UP_ANGLES, TONE_OPTIONS, wordCount } from '@/pages/proposalHelpe
 
 const COPIED_RESET_MS = 2000
 const INTRO = 'A short message about this proposal for you to read, change and send yourself.'
-const PRIVACY = "The AI sees only the proposal's title, how many days ago you sent it, and the tone you choose. It does not see the client's name, the proposal text or any amounts."
+const PRIVACY = "The AI is given only the proposal's title, how many days ago you sent it, and the tone and kind of message you choose. If the title contains a name or an amount, the AI sees that too. It is not given the client's name, the proposal text or the amounts inside the proposal."
 const BUSY_LINE = 'This usually takes a few seconds. Please keep this page open.'
 const WRITTEN_BY_AI = "Written by AI. Read it and change anything that isn't right."
 const WARNINGS_HEADING = 'Check before you send it'
 const WARNINGS_INTRO = 'These checks were made on the message as the AI wrote it. They point at places to read again; they do not prove that anything is wrong.'
 const REPLACE_LINE = 'This replaces the changes you made to the message.'
+const CLOSE_LINE = 'You changed this message and have not copied the changed version. Closing it throws your changes away.'
+// What each pending question says, and the button that goes ahead with it.
+const QUESTIONS = {
+  replace: { line: REPLACE_LINE, confirm: 'Replace it' },
+  close: { line: CLOSE_LINE, confirm: 'Close anyway' },
+}
 const COPY_FAILED = 'Your browser would not let us copy. The text is selected: copy it yourself.'
 
 // Two snippets are not worth quoting. "placeholders" names tokens ({CLIENT_NAME}) the person never sees, because the
@@ -39,7 +45,8 @@ const wordsText = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'word' : 'words'
 const daysText = (n) => `Written for a proposal sent ${n} ${n === 1 ? 'day' : 'days'} ago.`
 
 // Clipboard first; where there is none (an insecure context, a refused permission) the text is selected so it can be
-// copied by hand. The outcome belongs to `source`, so a new message starts with a clean line.
+// copied by hand. The outcome belongs to `source`, so a new message starts with a clean line. `copy` resolves true only
+// when the text really reached the clipboard.
 function useCopy(source) {
   const [state, setState] = useState({ source: null, outcome: null })
   const timer = useRef(null)
@@ -51,9 +58,11 @@ function useCopy(source) {
       await navigator.clipboard.writeText(text)
       setState({ source, outcome: 'copied' })
       timer.current = setTimeout(() => setState({ source: null, outcome: null }), COPIED_RESET_MS)
+      return true
     } catch {
       select()
       setState({ source, outcome: 'failed' })
+      return false
     }
   }
 
@@ -82,7 +91,9 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
   const [angle, setAngle] = useState('')
   // The person's edit, remembered together with the message it is an edit of: a new message starts from its own text.
   const [draft, setDraft] = useState({ source: null, text: '' })
-  const [confirmingFor, setConfirmingFor] = useState(null)
+  // What "Copy message" last put on the clipboard, with the message it was copied from.
+  const [copied, setCopied] = useState({ source: null, text: '' })
+  const [question, setQuestion] = useState(null) // null | { result, kind: 'replace' | 'close' }
   const [subjectCopy, copySubject] = useCopy(result)
   const [messageCopy, copyMessage] = useCopy(result)
   const headingId = useId()
@@ -92,13 +103,19 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
   const writeRef = useRef(null)
   const subjectRef = useRef(null)
   const messageRef = useRef(null)
-  const replaceRef = useRef(null)
+  const confirmRef = useRef(null)
+  const offRef = useRef(null)
   const focusWriteRef = useRef(false)
 
   const text = draft.source === result && result ? draft.text : (result?.message ?? '')
   const edited = result !== null && text !== result.message
-  const confirming = edited && confirmingFor === result
+  // A change would be lost only if it is not also the text the person last copied from this message.
+  const unsaved = edited && !(copied.source === result && copied.text === text)
+  const confirming = unsaved && question?.result === result
   const running = phase === 'busy'
+  // A question whose reason has gone (copied, changed back, a new message) is over: it must not come back by itself, and
+  // take the focus, when the person types again.
+  if (question && !confirming) setQuestion(null)
 
   // The button that asked was disabled while it ran: land on what came back.
   useEffect(() => {
@@ -108,8 +125,12 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
     if (error) errorRef.current?.focus()
   }, [error])
   useEffect(() => {
-    if (confirming) replaceRef.current?.focus()
+    if (confirming) confirmRef.current?.focus()
   }, [confirming])
+  // Switched off: the button that was pressed is gone with the rest of the card.
+  useEffect(() => {
+    if (phase === 'off') offRef.current?.focus()
+  }, [phase])
   // After Close (or dismissing a first error) the "Write a follow-up" button is where the person was.
   useEffect(() => {
     if (!focusWriteRef.current || result || error) return
@@ -121,34 +142,43 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
 
   if (phase === 'off') {
     return (
-      <div role="status" style={{ marginBottom: 16 }}>
+      <div role="status" ref={offRef} tabIndex={-1} style={{ marginBottom: 16 }}>
         <FosAlert type="info">{notice}</FosAlert>
       </div>
     )
   }
 
   const ask = () => {
-    setConfirmingFor(null)
+    setQuestion(null)
     followUp.request({ tone, angle })
   }
   const askAnother = () => {
-    if (edited) setConfirmingFor(result)
+    if (unsaved) setQuestion({ result, kind: 'replace' })
     else ask()
   }
   const keepEditing = () => {
-    setConfirmingFor(null)
+    setQuestion(null)
     messageRef.current?.focus()
   }
   const close = () => {
     focusWriteRef.current = true
-    setConfirmingFor(null)
+    setQuestion(null)
     followUp.dismiss()
+  }
+  const askToClose = () => {
+    if (unsaved) setQuestion({ result, kind: 'close' })
+    else close()
   }
   const selectSubject = () => window.getSelection()?.selectAllChildren(subjectRef.current)
   const selectMessage = () => {
     messageRef.current?.focus()
     messageRef.current?.select()
   }
+  const copyWholeMessage = async () => {
+    const sent = text
+    if (await copyMessage(sent, selectMessage)) setCopied({ source: result, text: sent })
+  }
+  const pending = confirming ? QUESTIONS[question.kind] : null
   const working = (
     <>
       <span className="fos-spinner" aria-hidden="true" />
@@ -223,24 +253,26 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
             <p style={{ ...smallText, margin: '8px 0 0', color: 'var(--status-amber-text)' }}>{WRITTEN_BY_AI}</p>
             <ProposalAiWarnings warnings={quotable(result.warnings)} heading={WARNINGS_HEADING} intro={WARNINGS_INTRO} />
 
-            {confirming && (
-              <div role="group" aria-label={REPLACE_LINE} style={{ marginTop: 12 }}>
-                <p style={{ ...smallText, color: 'var(--status-amber-text)' }}>{REPLACE_LINE}</p>
+            {pending && (
+              <div role="group" aria-label={pending.line} style={{ marginTop: 12 }}>
+                <p style={{ ...smallText, color: 'var(--status-amber-text)' }}>{pending.line}</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  <button ref={replaceRef} type="button" className="fos-btn fos-btn-accent" onClick={ask}>Replace it</button>
+                  <button ref={confirmRef} type="button" className="fos-btn fos-btn-accent" onClick={question.kind === 'close' ? close : ask}>
+                    {pending.confirm}
+                  </button>
                   <button type="button" className="fos-btn fos-btn-ghost" onClick={keepEditing}>Keep editing</button>
                 </div>
               </div>
             )}
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              <button type="button" className="fos-btn fos-btn-accent" onClick={() => copyMessage(text, selectMessage)}>
+              <button type="button" className="fos-btn fos-btn-accent" onClick={copyWholeMessage}>
                 {messageCopy === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} Copy message
               </button>
               <button type="button" className="fos-btn fos-btn-ghost" disabled={running || confirming} onClick={askAnother}>
                 {running ? working : 'Write another'}
               </button>
-              <button type="button" className="fos-btn fos-btn-ghost" onClick={close}>Close</button>
+              <button type="button" className="fos-btn fos-btn-ghost" disabled={confirming} onClick={askToClose}>Close</button>
             </div>
             <CopyStatus outcome={messageCopy} />
           </section>

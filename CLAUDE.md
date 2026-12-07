@@ -126,7 +126,7 @@ Every module must follow them exactly.
    time budget, one AiCallLog row per model call. There is deliberately NO second API key
    (Groq limits are per organization; see DECISIONS.md, 02 November 2026).
    AI features so far: Proposals (the first; its rewrite suggestion and follow-up message, 05 December 2026, are
-   backend only and OFF by default, see Module 6; since 05 December 2026 its proposal text is checked by the pure guard
+   OFF by default, see Module 6; since 05 December 2026 its proposal text is checked by the pure guard
    apps/proposals/guard.py, asked for once more when it breaks a rule, and what is still broken is shown as a warning
    computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
    function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
@@ -3362,14 +3362,14 @@ keeps the first, and a failing retry or guard never fails the generation. The re
 counts again toward AI_RATE_LIMIT_PER_HOUR and writes its own AiCallLog row. generate_with_facts takes
 allow_retry=True; only the evaluation passes False, when its --session-cap has no room for a retry. The proposal detail has `ai_warnings`
 ([{rule, message, detail}]), computed on every read and never stored, non-empty only for an AI-written draft; it can also
-fire on words the user typed. The frontend does not show `ai_warnings` yet.
+fire on words the user typed. The draft editor and the send dialog show `ai_warnings` (see "The AI pieces on the pages" below).
 The AI writes TEXT ONLY: never prices, rates, line items, dates or durations, never invented
 experience, and never tools the freelancer did not mention. Only display_name, business_name,
 profession and the user's own my_experience reach the model (allowlist in prompts.py).
 Quality score (1-10) is computed by CODE, not the model (apps/proposals/scoring.py): 7 deterministic,
 explainable checks. This REVERSES this section's earlier "the AI returns a quality score".
 
-Rewrite suggestion and follow-up message (BUILT, backend only, 05 December 2026, Prompt AI-1B; no page calls them yet):
+Rewrite suggestion and follow-up message (BUILT: backend 05 December 2026, Prompt AI-1B; pages Prompts AI-1D to AI-1F):
 Both live in apps/proposals/polish.py (builders `refine_with_source` / `follow_up_with_facts`, the ones the evaluation
 will call), are checked by the pure apps/proposals/polish_guard.py (finalised 06 December 2026, BEFORE the live evaluation is
 pre-registered: the rewrite has a `no_new_claims` rule for experience, results and guarantee claims absent from the source text,
@@ -3395,6 +3395,19 @@ The proposal detail has `ai_actions` ({refine, follow_up}), computed on read by 
   -> {subject, message, days_since_sent, angle, tone, warnings, model}. The model is told ONLY the title, the days, the
   tone and the angle; it writes {CLIENT_NAME} and {MY_NAME} and code puts the names in after the checks. The subject is
   built by code. The default angle follows the days (2-4 check_in, 5-9 questions, 10+ close_loop). 15 calls/hour/user.
+
+The AI pieces on the pages (frontend only):
+- `ai_warnings`: `ProposalAiWarnings.jsx` in the draft editor (the rewrite panel and the follow-up card reuse it for their own
+  warnings). The send dialog does not use that component: `preflightSend` (proposalLifecycle.js) lists each warning's message
+  under "Worth a look", and none blocks sending.
+- Rewrite: `ProposalRewritePanel.jsx` + `useRewriteSuggestion.js` (draft editor). Follow-up: `ProposalFollowUpCard.jsx` +
+  `useFollowUpMessage.js` (sent page). Both hooks share `aiSuggestionRequest.js`.
+- Each renders nothing unless the detail's `ai_actions.refine` / `ai_actions.follow_up` is true, so both are dark while
+  `PROPOSAL_REFINE_AI_ENABLED` / `PROPOSAL_FOLLOWUP_AI_ENABLED` are off.
+- Neither feature stores any text or sends anything to a client. Accepting a rewrite is an ordinary body edit: it does not set `ai_generated`, and
+  no diff is shown (owner decisions, recorded in `claude/AI_ROADMAP.md`, which is not in this repository).
+- `frontend/src/test-fixtures/proposals/ai_polish_contract.json` is pinned on both sides: `apps/proposals/tests/test_refine_contract.py`,
+  and `ProposalRewritePanel.test.jsx` with `ProposalFollowUpCard.test.jsx`.
 
 Key API endpoints — built (part 1):
 - GET/POST /api/proposals/ (paginated like invoice_list; ?status= ?search=; POST = manual create)
