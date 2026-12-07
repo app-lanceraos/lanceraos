@@ -243,7 +243,7 @@ Rules:
 - Keep the first person and the freelancer's own facts. Say only what the text already says.
 - Write in the language of the text and keep each sentence in the language it already uses. Never translate. Keep greetings and courtesy phrases such as "Assalam o Alaikum", "InshaAllah" and "Shukriya" exactly as written.
 - Keep every offer and promise as strong as the text makes it: "I would" stays "I would", and "I would like to" never becomes "I need". Do not turn an offer into a promise or a wish into a requirement.
-- Add no sentence, step, deliverable or question that the text does not already contain, and drop none of its promises.
+- Add no content the text does not already have: no new sentence, step, deliverable or question that says something the text does not say. Splitting a sentence in two is fine. Drop none of its promises.
 - Add no new facts, numbers, prices, dates, durations, tools, software or product names, web links, email addresses, phone numbers, experience claims or promises.
 - Keep every figure and every tool or product name that is already in the text, and write each figure the way the text writes it: digits stay digits and words stay words.
 - If the text has a greeting or a sign-off, keep it. Do not add a greeting or a sign-off that the text does not have.

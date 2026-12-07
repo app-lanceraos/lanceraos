@@ -27,6 +27,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.proposals import polish
+from apps.proposals.prompts import FOLLOWUP_PROMPT_VERSION, REFINE_PROMPT_VERSION
 
 from . import polish_checks, polish_report
 from .polish_cases import ACTION_CODES
@@ -36,6 +37,8 @@ from .runner import (
 from .stop_rule import StopRuleA
 
 SURFACES = ('refine', 'follow_up')
+# Written on every row, so that rows measured with different prompts are never put into one number (polish_report).
+PROMPT_VERSIONS = {'refine': REFINE_PROMPT_VERSION, 'follow_up': FOLLOWUP_PROMPT_VERSION}
 
 
 @dataclass(frozen=True)
@@ -95,7 +98,7 @@ def _text_of(result):
 def _base_row(attempt, number, model):
     row = {
         'surface': attempt.surface, 'case': attempt.case.id, 'repeat': attempt.repeat, 'attempt': number,
-        'forced_model': model,
+        'forced_model': model, 'prompt_version': PROMPT_VERSIONS[attempt.surface],
     }
     if attempt.surface == 'refine':
         row.update(action=attempt.action, tone='')

@@ -111,11 +111,10 @@ def _check_new_numbers(text, source_text):
 
 
 # keeps_language. English prose is full of these small words; another language, or a mix of languages, has fewer of
-# them. So a change in their share says that the language changed, with no word list for any other language. It measures
-# English only: a change between two languages that both have almost none of these words is not seen. Left out on purpose
-# because they are also common words in Roman Urdu: "to", "is", "in", "or", "me", "us", "do", "he". The last line is
-# what _WORDS_SPLIT_RE leaves of a contraction ("I'd", "we'll", "I'm", "you're", "I've").
-# The list and the three numbers are fixed by AI_EVALUATION.md section 13c (07 December 2026).
+# them. So a change in their share says that the language changed, with no word list for any other language. Left out on
+# purpose because they are also common words in Roman Urdu: "to", "is", "in", "or", "me", "us", "do", "he". The last
+# line is what _WORDS_SPLIT_RE leaves of a contraction ("I'd", "we'll", "I'm", "you're", "I've").
+# The list and the three numbers are fixed by AI_EVALUATION.md section 13c (07 December 2026, and its amendments).
 ENGLISH_FUNCTION_WORDS = frozenset("""
     a an the and but of on at for with from by as
     am are was were be been being have has had does did
@@ -127,9 +126,13 @@ ENGLISH_FUNCTION_WORDS = frozenset("""
 """.split())
 LANGUAGE_SOURCE_MIN_WORDS = 30    # a shorter original is not judged
 LANGUAGE_REWRITE_MIN_WORDS = 10   # a shorter rewrite is not judged
-# 17, not the 15 first proposed: at 15 two Day 1 rows that stayed in English (15.9 and 16.1 points) were flagged; the
-# rows whose language really changed measured 35 to 43. Exact, so a difference of exactly 17 points passes.
-LANGUAGE_MAX_SHARE_DIFFERENCE = Fraction(17, 100)
+# On the 30 Day 1 rewrite rows, the rows that stayed in English differed by at most 16.1 points and the four rows whose
+# language changed by 35.4 to 43.1; 25 is near the middle of that gap, so neither side sits at its edge. Exact, so a
+# difference of exactly 25 points passes.
+# THE LIMIT OF THIS MECHANISM: it sees only a change to or from English. Roman Urdu turned into Urdu script, or the
+# reverse, passes; text written without spaces is mostly not judged; one translated sentence in a mixed text can stay
+# under the line, and so can the whole of the other language in a text that was already about half English.
+LANGUAGE_MAX_SHARE_DIFFERENCE = Fraction(25, 100)
 LANGUAGE_CHANGED_DETAIL = 'the language seems to have changed'
 
 

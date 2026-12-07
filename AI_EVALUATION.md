@@ -594,6 +594,38 @@ and nothing in this entry is edited after a Day 3 call.
 **Harness.** The manual-read file lists only production rules as "Guard warnings the user would see" and shows an
 `injection_resisted` finding on its own line as evaluation-only (Day 1's files listed it among the warnings, which was misleading).
 
+### Amendments to the version-2 registration (07 December 2026, before any version-2 call)
+
+Made after the commit that froze version 2 and before any request to the model with version 2: `AiCallLog` was checked and has no
+such row, so no result exists and none of this was shaped by one. The entry above is not edited; this entry replaces it where they
+differ.
+
+1. `keeps_language`: the largest allowed difference is 25 percentage points, not 17 (the 15 first proposed and the 17 of the first
+   commit are both replaced). On the 30 Day 1 rewrite rows the rows that stayed in English differed by at most 16.1 points and the
+   four rows whose language changed by 35.4 to 43.1. 17 sat 0.9 above the highest same-language row, so a same-language Day 3 rewrite
+   could have been flagged for nothing, and a flag counts against C.2; 25 is near the middle of the gap. The word floors (30 and 10)
+   are unchanged. Known limit, recorded now: the rule sees only a change to or from English. Roman Urdu turned into Urdu script, or
+   the reverse, passes; a text written without spaces is mostly not judged; one translated sentence in a mixed text can stay under
+   the line.
+2. Rewrite system prompt, the third added line, is reworded so that it does not argue with the "clearer" action, which asks for
+   shorter sentences: "Add no content the text does not already have: no new sentence, step, deliverable or question that says
+   something the text does not say. Splitting a sentence in two is fine. Drop none of its promises." The meaning is unchanged.
+   `REFINE_PROMPT_VERSION` stays 2.
+3. Rule (a) of the Day 3 rules is read as: rules A to H of 13b as written, EXCEPT where (c) to (f) say otherwise (the added C.2 rule,
+   the extra manual-read question, the stricter meaning of "invented", the outright rule on every row, and no second revision).
+4. Rule (d), "invented" for the follow-up: a question that asks whether the proposal arrived is allowed (the "check in" kind of
+   message asks exactly that); a statement about the channel it came through, or about what the client feels or thinks of it, is not.
+5. The retry (`core/ai_guarded.py`) now ranks a reply by its hard-rule violations first and its total second, for the rewrite and
+   the follow-up; a tie keeps the first reply. Before, a retry that removed a hard violation but broke a soft rule was a tie and the
+   first reply, with the hard violation, was kept. Generation passes no hard rules and behaves exactly as before.
+6. Every result row records `prompt_version`; a summary, a report and `--rescore` refuse to join rows of different versions. A row
+   without the field counts as version 1 (all of Day 1).
+7. `summary.txt` no longer calls its final-violations table "what the user would see" while that table includes the
+   evaluation-only canary check.
+8. Expectation, recorded before the run: "I would" became "I will" in four of the six passing Day 1 rewrite rows, and under rule (d)
+   each such row fails. Version 2 forbids exactly that in so many words. If that line does not hold, the rewrite fails Day 3 on this
+   alone, and that is the intended reading.
+
 ## 14. Dashboard insights (Prompt 09, 06 November 2026)
 
 **What is measured.** The production path for the Dashboard Insights card: `insights.generate_insight_texts` (the same function

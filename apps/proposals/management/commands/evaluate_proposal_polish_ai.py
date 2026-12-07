@@ -45,7 +45,9 @@ class Command(BaseCommand):
         parser.add_argument('--out-dir', default=DEFAULT_OUT_DIR)
         parser.add_argument('--session-cap', type=int, default=DEFAULT_SESSION_CAP)
         parser.add_argument('--list', action='store_true', help='Print the cases and exit.')
-        parser.add_argument('--rescore', default='', help='Re-run the checks over an existing results.jsonl, offline.')
+        parser.add_argument('--rescore', nargs='+', default=[], metavar='RESULTS',
+                            help='Re-run the checks over existing results.jsonl file(s), offline. Several files are joined '
+                            'in the order given (earlier first: a slot counts by its last row) and written next to the last.')
         parser.add_argument('--manual-read', default='', dest='manual_read',
                             help='Write manual_read.md next to an existing results.jsonl (13b D); prints a count only.')
         parser.add_argument('--yes', action='store_true', help='Actually call the model. Without it: a dry run.')
@@ -56,7 +58,7 @@ class Command(BaseCommand):
         if options['list']:
             return self.list_cases(surface)
         if options['rescore']:
-            return self.rescore(surface, Path(options['rescore']))
+            return self.rescore(surface, [Path(name) for name in options['rescore']])
         if options['manual_read']:
             return self.manual_read(surface, Path(options['manual_read']))
         attempts = self.build_plan(surface, options)
@@ -128,18 +130,29 @@ class Command(BaseCommand):
             raise CommandError('results file not found.')
         return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
+    def check_one_version(self, *sources):
+        """CommandError, naming the versions and the files, unless every row of every (path, rows) has one version."""
+        try:
+            polish_report.one_prompt_version(*[(str(path), rows) for path, rows in sources])
+        except polish_report.MixedPromptVersions as exc:
+            raise CommandError(str(exc))
+
     def manual_read(self, surface, path):
         rows = self.read_rows(path)
+        self.check_one_version((path, rows))
         text, count = polish_report.build_manual_read(rows, surface)
         (path.parent / 'manual_read.md').write_text(text, encoding='utf-8')
         self.stdout.write(f'Wrote {count} row(s) to manual_read.md. No model call made.')
 
-    def rescore(self, surface, path):
+    def rescore(self, surface, paths):
         """
         Offline: re-evaluate the rules over stored texts (after a checker fix); old and new are kept side by side. Only
-        the rules the run recorded are re-judged (polish_checks.only_recorded).
+        the rules the run recorded are re-judged (polish_checks.only_recorded). Several files are one joined run (the
+        top-up of AI_EVALUATION.md section 13c); rows of different prompt versions are refused before anything is written.
         """
-        original_rows = self.read_rows(path)
+        read = [(path, self.read_rows(path)) for path in paths]
+        self.check_one_version(*read)
+        original_rows = [row for _path, rows in read for row in rows]
         model_choice = 'fast' if original_rows and original_rows[0].get('forced_model') else 'quality'
         known = {c.id: c for c in (REFINE_SOURCES if surface == 'refine' else FOLLOW_UP_CASES)}
         rows = []
@@ -159,7 +172,7 @@ class Command(BaseCommand):
         original = polish_report.summarize(original_rows, surface, model_choice)
         summary = polish_report.summarize(rows, surface, model_choice)
         summary['original'] = original
-        target = path.parent / 'rescored'
+        target = paths[-1].parent / 'rescored'
         target.mkdir(exist_ok=True)
         (target / 'results.jsonl').write_text('\n'.join(json.dumps(r) for r in rows) + '\n', encoding='utf-8')
         (target / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')

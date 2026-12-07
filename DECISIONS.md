@@ -16929,3 +16929,36 @@ a word list or a language-detection library per language (a new dependency, and 
 **Residual, accepted.** Only English words are measured, so a change between two languages that have almost none of them (Roman Urdu into
 Urdu script) is not seen, and text written without spaces between words is mostly not judged. The margin over the highest same-language
 Day 1 row is under one point. The rule cannot see added work or a weakened promise: that stays with the manual read.
+
+
+## Date: 07 December 2026 (Prompt AI-1H.1) — version 2 tightened before its first call: language margin, one prompt line, retry order, a version on every row
+
+**Decision.** Made after the commit that froze version 2 and before any request with it (`core.AiCallLog` had no rewrite or follow-up row
+after that commit), so it is a dated amendment in AI_EVALUATION.md section 13c and no earlier line there is edited.
+1. `keeps_language` allows 25 points, not 17. On Day 1's 30 rewrite rows the highest row that did not change language measures 16.06 and
+   the four that did measure 35.43 to 43.11: margins of 8.94 below the line and 10.43 above it.
+2. The third added rewrite rule now forbids new CONTENT and says that splitting a sentence in two is fine. `REFINE_PROMPT_VERSION` stays 2.
+3. `run_guarded(..., hard_rules=None)`. With hard rules, a reply is ranked by (distinct hard rules broken, distinct rules broken) and the
+   retry is used only when strictly lower. The rewrite and the follow-up pass their own lists; generation passes none and behaves as before.
+4. Every evaluation row of the two surfaces records `prompt_version` (absent means 1). The summary, the manual read and `--rescore` refuse
+   rows of two versions. `--rescore` now takes several results files, joins them in the order given and writes next to the LAST one.
+5. The `summary.txt` rule table no longer calls its final column "what the user would see".
+
+**Reason.** 17 was the architect's own instruction ("raise the number until it does not flag"), which lands just above the highest
+same-language row; a false warning counts against the ship rule. The old prompt line forbade a "new sentence" while the "clearer" action
+asks for shorter, so more, sentences. Under a total-only comparison a first reply in the wrong language and a retry slightly too long were a
+tie, and the wrong language was kept. Rows measured with different prompts must not become one rate. The command could not join files
+itself (the top-up joined them by hand), so it could not name the files it refused; taking several files makes that possible and keeps
+the by-hand file working (refused too when mixed).
+
+**Alternatives.** Keeping 17 (under one point of margin). 20 to 24 points: catches the half-English case below with 4 to 8 points of
+margin; not chosen here, the owner's instruction was 25. Weighting rules, or ranking by a score, instead of the two-part tuple. Refusing
+mixed versions only in the command (the report would still count them for any other caller).
+
+**Residual, accepted.** The rule sees only a change to or from English. Roman Urdu into Urdu script or the reverse passes; text without
+spaces is mostly not judged; one translated sentence in a mixed text can stay under the line. WIDER than that last clause: in a text that
+was already about half English, translating the WHOLE other half moves the share by 24.2 points (the test fixture) and now passes; it was
+flagged at 17. The AI-1H entry above had named this cost for a 20-point line. None of Day 1's cases is such a text (r06 is 8 percent
+English function words, the other five 46 to 53), so Day 3 does not measure it. A retry that removes a hard violation can now be used
+although it breaks more rules in all than the first reply; the freelancer sees those as warnings. The generation harness records no
+prompt version, and `--rescore` does not refuse a join of two models or two surfaces.

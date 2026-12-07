@@ -18,7 +18,10 @@ The flow:
      the deadline. The retry is a second run_ai_task call: it counts again toward the user's hourly allowance and
      writes its own AiCallLog row.
   4. A retry that fails, raises or cannot be checked keeps the first reply and records why. A checked retry is used
-     only if it breaks FEWER distinct rules; a tie keeps the first.
+     only if it ranks strictly BETTER than the first; a tie keeps the first. Without `hard_rules`, better means it
+     breaks FEWER distinct rules. With `hard_rules`, a reply is ranked by the pair (distinct broken rules that are
+     hard, distinct broken rules in all), lower first: a retry that removes a hard violation wins even if it breaks a
+     soft rule instead, and one that adds a hard violation loses even if it breaks fewer rules in all.
 
 Never call run_guarded() inside transaction.atomic() or while holding select_for_update() locks (core/ai.py).
 """
@@ -65,8 +68,12 @@ def rule_ids(violations):
     return ','.join(v.rule for v in violations) or 'none'
 
 
-def _broken_rules(violations):
-    return len({v.rule for v in violations})
+def _rank(violations, hard_rules):
+    """How badly a reply breaks the rules, as a tuple: lower is better (module docstring, step 4)."""
+    broken = {v.rule for v in violations}
+    if hard_rules is None:
+        return (len(broken),)
+    return (len(broken & set(hard_rules)), len(broken))
 
 
 def _checked(check, result, *, log, label, request_id):
@@ -79,7 +86,7 @@ def _checked(check, result, *, log, label, request_id):
 
 
 def run_guarded(call, *, check, build_retry_args, allow_retry=True, latest_retry_start=RETRY_LATEST_START_SECONDS,
-                deadline=DEADLINE_SECONDS, run=None, clock=None, log=None, log_label=None):
+                deadline=DEADLINE_SECONDS, run=None, clock=None, log=None, log_label=None, hard_rules=None):
     """
     Runs `call` (the keyword arguments of core.ai.run_ai_task, including `feature`, `model` and `messages`) with the
     flow in the module docstring and returns a GuardedRun.
@@ -90,6 +97,8 @@ def run_guarded(call, *, check, build_retry_args, allow_retry=True, latest_retry
     allow_retry=False (an evaluation whose request cap has no room; production never passes it) withholds the retry.
     `run`, `clock`, `log` and `log_label` default to run_ai_task, time.monotonic, this module's logger and
     'ai_guard feature=<feature>'; a caller may pass its own so its log lines stay under its own name.
+    `hard_rules` (rule ids) makes violations of those rules count before the total when the two replies are compared;
+    None compares the totals only.
     """
     run = run or run_ai_task
     clock = clock or time.monotonic
@@ -125,7 +134,7 @@ def run_guarded(call, *, check, build_retry_args, allow_retry=True, latest_retry
                     violations = _checked(check, retry, log=log, label=label, request_id=request_id)
                     if violations is None:
                         retry_failure_reason = 'guard_error'  # unjudged text never replaces judged text
-                    elif _broken_rules(violations) < _broken_rules(first_violations):
+                    elif _rank(violations, hard_rules) < _rank(first_violations, hard_rules):
                         used, final_violations = retry, violations
             except Exception:
                 log.exception('%s retry failed request_id=%s', label, request_id)

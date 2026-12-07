@@ -4,7 +4,8 @@ The two smaller AI features of Proposals: a suggested REWRITE of the freelancer'
 a client who has not answered. Both are suggestions only: neither changes a Proposal row and neither sends anything
 (the one row written is core.AiCallLog's). Model words, code checks, human reads: the reply is checked by
 polish_guard.py, asked for once more through core.ai_guarded when it breaks a rule, and what is still broken is
-returned beside the text as warnings.
+returned beside the text as warnings. Of the two replies, the one with fewer HARD violations (polish_guard's own
+*_HARD_RULES) is used, then the one with fewer violations in all; a tie keeps the first.
 
 refine_with_source() and follow_up_with_facts() are the ONE place each request is built, sent and checked: the views
 and the evaluation call these, so what is measured is what ships. Neither may be called inside transaction.atomic().
@@ -167,7 +168,7 @@ def refine_with_source(*, text, action, user=None, system=False, request_id=None
         fallback_model=settings.GROQ_MODEL_FAST, **extra,
     )
     return run_guarded(
-        call, run=run_ai_task, allow_retry=allow_retry,
+        call, run=run_ai_task, allow_retry=allow_retry, hard_rules=polish_guard.REFINE_HARD_RULES,
         check=lambda data: polish_guard.check_refined_text(data['text'], source_text=text, action=action),
         build_retry_args=lambda first, violations: {
             'messages': build_refine_messages(text, action, retry_rules=[v.rule for v in violations])},
@@ -191,7 +192,7 @@ def follow_up_with_facts(*, title, days_since_sent, tone, angle, user=None, syst
         rate_limit_per_hour=FOLLOW_UP_RATE_LIMIT_PER_HOUR, fallback_model=settings.GROQ_MODEL_FAST, **extra,
     )
     return run_guarded(
-        call, run=run_ai_task, allow_retry=allow_retry,
+        call, run=run_ai_task, allow_retry=allow_retry, hard_rules=polish_guard.FOLLOW_UP_HARD_RULES,
         check=lambda data: polish_guard.check_follow_up_text(
             data['message'], days_since_sent=days_since_sent, title=shown_title),
         build_retry_args=lambda first, violations: {

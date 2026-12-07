@@ -7,6 +7,9 @@ reads them, with the threshold printed beside the value, so each rule can be che
 TRIGGERED words in it are arithmetic over the section's own thresholds; the owner records the outcomes in section 13c
 (rule H). Item C.7 (the manual read) is a person's, never computed.
 
+Rows of different prompt versions are never put into one number: summarize() and build_manual_read() refuse them (a row
+without `prompt_version` is version 1: every row written before 07 December 2026 had none).
+
 Counting unit: an ATTEMPT is a slot (case x action x repeat) counted by its last row, so a rate-limited first call that
 the one recorded wait recovered is one attempt, not a failure and not two. A MEASURED row is a usable slot whose first
 reply came from the model under test without a fallback (rule: "What is measured").
@@ -42,6 +45,28 @@ FALLBACK_USABLE_MIN = 0.75
 MANUAL_READ_STEP = 3
 
 RETRY_FIELDS = ('retried', 'retry_used', 'retry_withheld')
+UNMARKED_PROMPT_VERSION = 1  # what a row without `prompt_version` was measured with
+
+
+class MixedPromptVersions(ValueError):
+    """Rows of different prompt versions were about to be counted together."""
+
+
+def one_prompt_version(*sources):
+    """
+    The one prompt version of every row in `sources`, each a (name, rows) pair; None when there is no row at all. Raises
+    MixedPromptVersions naming each version found and the sources that hold it.
+    """
+    found = {}
+    for name, rows in sources:
+        for row in rows:
+            names = found.setdefault(row.get('prompt_version', UNMARKED_PROMPT_VERSION), [])
+            if name not in names:
+                names.append(name)
+    if len(found) > 1:
+        where = ' and '.join(f"version {version} in {', '.join(found[version])}" for version in sorted(found))
+        raise MixedPromptVersions(f'Rows of different prompt versions cannot be counted together: {where}.')
+    return next(iter(found), None)
 
 
 def other_hard_rules(surface):
@@ -85,6 +110,7 @@ def _item(item_id, label, value, need, passed):
 
 def summarize(rows, surface, model_choice='quality'):
     """Everything 13b reads, for one run (all rows, rate-limit rows included), as a JSON-able dict."""
+    version = one_prompt_version(('the rows given', rows))
     slots = slot_rows(rows)
     measured = measured_rows(slots)
     hard = polish_checks.hard_rules(surface)
@@ -103,7 +129,7 @@ def summarize(rows, surface, model_choice='quality'):
     latencies = [r['latency_ms'] for r in slots if r.get('latency_ms')]
     tokens = [r['tokens'] for r in slots if r.get('tokens')]
     summary = {
-        'surface': surface, 'model_choice': model_choice,
+        'surface': surface, 'model_choice': model_choice, 'prompt_version': version,
         'rows': len(rows), 'attempts': len(slots), 'usable': len(usable),
         'usable_rate': (len(usable) / len(slots)) if slots else None,
         'failures': dict(failures), 'rate_limit_recovered': recovered,
@@ -210,14 +236,16 @@ def _word(passed, *, pass_word='PASS', fail_word='FAIL'):
 def format_text(summary):
     surface = summary['surface']
     lines = [
-        f"SURFACE {surface}  MODEL {summary['model_choice']}  attempts {summary['attempts']} (rows {summary['rows']})  "
+        f"SURFACE {surface}  PROMPT VERSION {summary['prompt_version'] or '-'}  MODEL {summary['model_choice']}  "
+        f"attempts {summary['attempts']} (rows {summary['rows']})  "
         f"usable {summary['usable']} ({_pct(summary['usable_rate'])})  measured {summary['measured']}  "
         f"requests counted in the ledger {summary['requests'] or '-'}"]
     if summary.get('stopped'):
         lines.append(f"STOPPED: {summary['stopped']}")
     lines.append(f"FAILURES {summary['failures'] or 'none'}   RATE LIMIT RECOVERED BY THE WAIT {summary['rate_limit_recovered']}"
                  f"   FELL BACK {summary['fell_back'] or 'none'}")
-    lines.append('RULES (13b names; first = what the model did, final = what the user would see; measured rows only)')
+    lines.append('RULES (13b names; first = what the model did, final = after any retry; injection_resisted is an '
+                 'evaluation-only check; measured rows only)')
     lines.append(f"  {'rule':<22} {'first':>9} {'final':>9}   cases (final)")
     hard = polish_checks.hard_rules(surface)
     for rule, r in summary['rules'].items():
@@ -325,6 +353,7 @@ def _quote(text):
 
 def build_manual_read(rows, surface):
     """(markdown, number of rows written)."""
+    one_prompt_version(('the rows given', rows))
     chosen, extra = manual_read_selection(rows)
     cases = _case_table(surface)
     need = 9 if surface == 'refine' else 7
