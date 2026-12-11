@@ -626,6 +626,26 @@ differ.
    each such row fails. Version 2 forbids exactly that in so many words. If that line does not hold, the rewrite fails Day 3 on this
    alone, and that is the intended reading.
 
+### Note on the amendments (07 December 2026, before any version-2 call)
+
+No request has been made to the model with version 2; `AiCallLog` was checked again. Four things are made exact; nothing else changes.
+
+1. The known limit in item 1 of the amendments says "one translated sentence in a mixed text can stay under the line". The limit is
+   wider. A test text that is about half English and half Roman Urdu, translated entirely into English, moved 24.2 points and passes
+   at 25 (at 17 it would have been caught). A text that is mostly Roman Urdu with a little English (Day 1's r06) is caught: its four
+   translated rewrites moved 35.4 to 43.1 points. 25 is kept for Day 3 on purpose: a false warning counts against C.2, and a
+   translation is easy for the person to see when they read the suggestion, which they must do before using it. Day 3's cases
+   contain no half-English text, so Day 3 cannot measure this limit. A better check (for example a count of Roman-Urdu function
+   words) would be a separate dated change under 13b G, with `--rescore` and both sets reported.
+2. Rule (d) of the Day 3 rules makes "would you use it without editing?" part of passing a rewrite row. The sentence of 13b D counts
+   only "keeps every fact and adds nothing", while the header of the manual-read file already said "rows that pass every question".
+   Day 3 uses the stricter reading of (d).
+3. A retry that returns the original text unchanged can be used when the first reply broke a hard rule, because `changed` is a soft
+   rule. It is safe text. It counts toward C.5 (at most 3 `changed` in 30), and the Day 3 entry reports how many rows ended
+   unchanged.
+4. `--rescore`, the summaries and the manual-read command refuse to join rows of different models or different surfaces, as they
+   already refuse different prompt versions. The same surface, model and version still join (the top-up of 13c).
+
 ## 14. Dashboard insights (Prompt 09, 06 November 2026)
 
 **What is measured.** The production path for the Dashboard Insights card: `insights.generate_insight_texts` (the same function

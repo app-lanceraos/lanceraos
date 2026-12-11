@@ -16956,9 +16956,26 @@ margin; not chosen here, the owner's instruction was 25. Weighting rules, or ran
 mixed versions only in the command (the report would still count them for any other caller).
 
 **Residual, accepted.** The rule sees only a change to or from English. Roman Urdu into Urdu script or the reverse passes; text without
-spaces is mostly not judged; one translated sentence in a mixed text can stay under the line. WIDER than that last clause: in a text that
-was already about half English, translating the WHOLE other half moves the share by 24.2 points (the test fixture) and now passes; it was
-flagged at 17. The AI-1H entry above had named this cost for a 20-point line. None of Day 1's cases is such a text (r06 is 8 percent
-English function words, the other five 46 to 53), so Day 3 does not measure it. A retry that removes a hard violation can now be used
+spaces is mostly not judged. In a mixed text the limit is wider than one translated sentence: a test text that is about half English
+and half Roman Urdu, translated ENTIRELY into English, moves the share by 24.2 points and PASSES at 25; at 17 it was caught. A text that
+is mostly Roman Urdu with a little English (Day 1's r06) is caught: its four translated rewrites moved 35.4 to 43.1 points. The AI-1H
+entry above had named this cost for a 20-point line. None of Day 1's cases is a half-English text (r06 is 8 percent English function
+words, the other five 46 to 53), so Day 3 does not measure it. A retry that removes a hard violation can now be used
 although it breaks more rules in all than the first reply; the freelancer sees those as warnings. The generation harness records no
-prompt version, and `--rescore` does not refuse a join of two models or two surfaces.
+prompt version, and `--rescore` does not refuse a join of two models or two surfaces (closed by Prompt AI-1H.2, below).
+
+
+## Date: 11 December 2026 (Prompt AI-1H.2) — rows of different models or surfaces are refused; two gaps stay
+
+**Decision.** Made before any request with prompt version 2 (checked in `core.AiCallLog`). `polish_report.check_one_run` replaces
+`one_prompt_version`: the summary, the manual read and `--rescore` refuse rows of two surfaces, two models or two prompt versions, and
+rows of a surface other than `--surface`. A row's model is `forced_model` for a fast-model row; otherwise the quality model, whose id
+is read only from a usable row without a fallback, so the top-up of section 13c still joins. A missing `surface` means a generation
+row (the only harness that never wrote it), a missing `forced_model` the quality model, a missing `prompt_version` version 1. The exact
+limit of `keeps_language` is written into the entry above, the code comment, CLAUDE.md and the test comments.
+
+**Reason.** `--rescore` took the model label from the first row, so two models, or two surfaces, could become one rate.
+
+**Deferred.**
+- The generation harness rows carry no prompt version: generation is not being re-run.
+- The generation harness's "what the user got" table includes the evaluation-only canary check: that harness is not changed here.

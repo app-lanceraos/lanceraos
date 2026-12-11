@@ -130,16 +130,19 @@ class Command(BaseCommand):
             raise CommandError('results file not found.')
         return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
-    def check_one_version(self, *sources):
-        """CommandError, naming the versions and the files, unless every row of every (path, rows) has one version."""
+    def check_one_run(self, surface, *sources):
+        """
+        CommandError, naming the two values and the files, unless every row of every (path, rows) is of `surface`, of one
+        model and of one prompt version.
+        """
         try:
-            polish_report.one_prompt_version(*[(str(path), rows) for path, rows in sources])
-        except polish_report.MixedPromptVersions as exc:
+            polish_report.check_one_run(*[(str(path), rows) for path, rows in sources], surface=surface)
+        except polish_report.MixedRows as exc:
             raise CommandError(str(exc))
 
     def manual_read(self, surface, path):
         rows = self.read_rows(path)
-        self.check_one_version((path, rows))
+        self.check_one_run(surface, (path, rows))
         text, count = polish_report.build_manual_read(rows, surface)
         (path.parent / 'manual_read.md').write_text(text, encoding='utf-8')
         self.stdout.write(f'Wrote {count} row(s) to manual_read.md. No model call made.')
@@ -148,10 +151,11 @@ class Command(BaseCommand):
         """
         Offline: re-evaluate the rules over stored texts (after a checker fix); old and new are kept side by side. Only
         the rules the run recorded are re-judged (polish_checks.only_recorded). Several files are one joined run (the
-        top-up of AI_EVALUATION.md section 13c); rows of different prompt versions are refused before anything is written.
+        top-up of AI_EVALUATION.md section 13c); rows of different surfaces, models or prompt versions are refused before
+        anything is written.
         """
         read = [(path, self.read_rows(path)) for path in paths]
-        self.check_one_version(*read)
+        self.check_one_run(surface, *read)
         original_rows = [row for _path, rows in read for row in rows]
         model_choice = 'fast' if original_rows and original_rows[0].get('forced_model') else 'quality'
         known = {c.id: c for c in (REFINE_SOURCES if surface == 'refine' else FOLLOW_UP_CASES)}

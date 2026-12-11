@@ -3385,11 +3385,13 @@ manual read, so the prompts are at VERSION 2 (07 December 2026, Prompt AI-1H; no
 tone texts that describe the voice only (never `TONE_GUIDANCE`, which is generation's), and the rewrite has one more hard
 rule, `keeps_language` (the share of common English function words may move by at most 25 points; 17 until a dated
 amendment made before any version-2 call). It sees only a change to or from English: Roman Urdu into Urdu script or the
-reverse passes, text without spaces is mostly not judged, and a translated sentence, or even the whole other-language half
-of a half-English text, can stay under the line. Of the first reply and the retry, these two features keep the one with
-fewer HARD violations (polish_guard's `*_HARD_RULES`), then fewer in all; generation passes no hard rules. Every
-evaluation row records `prompt_version`, and rows of different versions are never counted together (`--rescore` takes
-several results files of one version). The Day 3 rules and their amendments are in AI_EVALUATION.md section 13c.
+reverse passes, and text without spaces is mostly not judged. A test text that is about half English and half Roman Urdu,
+translated ENTIRELY into English, moves 24.2 points and passes at 25 (17 would have caught it); a text mostly Roman Urdu with
+a little English (Day 1's r06) is caught, its four translated rewrites moving 35.4 to 43.1 points. Of the first reply and the
+retry, these two features keep the one with fewer HARD violations (polish_guard's `*_HARD_RULES`), then fewer in all; generation passes no hard rules. Every
+evaluation row records `prompt_version`, and rows of different surfaces, models or versions are never counted together
+(`--rescore` takes several results files of one surface, model and version). The Day 3 rules and their amendments are in
+AI_EVALUATION.md section 13c.
 The decision rules of that evaluation are AI_EVALUATION.md section 13b, committed BEFORE its first live request (06 December 2026,
 Prompt AI-1C.1), with the harness (`python manage.py evaluate_proposal_polish_ai --surface refine|follow_up`, dry run unless `--yes`,
 `apps/proposals/evaluation/polish_*.py`). STANDARD: a live evaluation's decision rules are committed before its first live request,

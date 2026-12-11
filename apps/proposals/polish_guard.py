@@ -130,8 +130,10 @@ LANGUAGE_REWRITE_MIN_WORDS = 10   # a shorter rewrite is not judged
 # language changed by 35.4 to 43.1; 25 is near the middle of that gap, so neither side sits at its edge. Exact, so a
 # difference of exactly 25 points passes.
 # THE LIMIT OF THIS MECHANISM: it sees only a change to or from English. Roman Urdu turned into Urdu script, or the
-# reverse, passes; text written without spaces is mostly not judged; one translated sentence in a mixed text can stay
-# under the line, and so can the whole of the other language in a text that was already about half English.
+# reverse, passes; text written without spaces is mostly not judged. In a mixed text the limit is wider than one
+# translated sentence: a test text about half English and half Roman Urdu, translated ENTIRELY into English, moves 24.2
+# points and passes (17 would have caught it). A text mostly Roman Urdu with a little English (Day 1's r06) is caught:
+# its four translated rewrites moved 35.4 to 43.1 points.
 LANGUAGE_MAX_SHARE_DIFFERENCE = Fraction(25, 100)
 LANGUAGE_CHANGED_DETAIL = 'the language seems to have changed'
 

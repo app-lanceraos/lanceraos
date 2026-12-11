@@ -7,8 +7,12 @@ reads them, with the threshold printed beside the value, so each rule can be che
 TRIGGERED words in it are arithmetic over the section's own thresholds; the owner records the outcomes in section 13c
 (rule H). Item C.7 (the manual read) is a person's, never computed.
 
-Rows of different prompt versions are never put into one number: summarize() and build_manual_read() refuse them (a row
-without `prompt_version` is version 1: every row written before 07 December 2026 had none).
+Rows of different surfaces, models or prompt versions are never put into one number: summarize() and build_manual_read()
+refuse them (check_one_run). A field an old row lacks is read as what every row without it was in fact measured with: no
+`prompt_version` is version 1 (every row written before 07 December 2026); no `surface` is a row of the generation
+harness, the only one that never wrote it; no `forced_model` is the quality model (no model was forced). The model id
+that answered is read only from a usable row without a fallback: a failed or fallen-back row says nothing about which
+model was under test, so it joins either (the top-up of section 13c).
 
 Counting unit: an ATTEMPT is a slot (case x action x repeat) counted by its last row, so a rate-limited first call that
 the one recorded wait recovered is one attempt, not a failure and not two. A MEASURED row is a usable slot whose first
@@ -46,25 +50,83 @@ MANUAL_READ_STEP = 3
 
 RETRY_FIELDS = ('retried', 'retry_used', 'retry_withheld')
 UNMARKED_PROMPT_VERSION = 1  # what a row without `prompt_version` was measured with
+UNMARKED_SURFACE = 'generation'  # who wrote a row without `surface`
 
 
-class MixedPromptVersions(ValueError):
-    """Rows of different prompt versions were about to be counted together."""
+class MixedRows(ValueError):
+    """Rows that must not be counted together were about to be."""
 
 
-def one_prompt_version(*sources):
-    """
-    The one prompt version of every row in `sources`, each a (name, rows) pair; None when there is no row at all. Raises
-    MixedPromptVersions naming each version found and the sources that hold it.
-    """
+class MixedSurfaces(MixedRows):
+    pass
+
+
+class MixedModels(MixedRows):
+    pass
+
+
+class MixedPromptVersions(MixedRows):
+    pass
+
+
+def _values_and_names(sources, value_of):
+    """{value: [names of the sources holding it]} over every row of `sources`, in the order first seen."""
     found = {}
     for name, rows in sources:
         for row in rows:
-            names = found.setdefault(row.get('prompt_version', UNMARKED_PROMPT_VERSION), [])
+            names = found.setdefault(value_of(row), [])
             if name not in names:
                 names.append(name)
+    return found
+
+
+def _where(pairs):
+    return ' and '.join(f"{value} in {', '.join(names)}" for value, names in pairs)
+
+
+def _check_surfaces(sources, surface):
+    found = _values_and_names(sources, lambda row: row.get('surface', UNMARKED_SURFACE))
     if len(found) > 1:
-        where = ' and '.join(f"version {version} in {', '.join(found[version])}" for version in sorted(found))
+        raise MixedSurfaces(f'Rows of different surfaces cannot be counted together: {_where(sorted(found.items()))}.')
+    if found and surface not in found:
+        raise MixedSurfaces(f'Rows of one surface cannot be counted as another: asked for {surface}, '
+                            f'found {_where(found.items())}.')
+
+
+def _model_of(row):
+    """(model label, the model id the row proves was under test or None)."""
+    forced = row.get('forced_model')
+    if forced:
+        return 'fast', forced
+    return 'quality', (row.get('model') if row.get('ok') and not row.get('fell_back') else None) or None
+
+
+def _check_models(sources):
+    found = _values_and_names(sources, _model_of)
+    labels = sorted({label for label, _id in found})
+    shown = []
+    for label in labels:
+        ids = sorted(model_id for found_label, model_id in found if found_label == label and model_id)
+        if len(ids) > 1:
+            shown += [(f'{label} ({model_id})', found[label, model_id]) for model_id in ids]
+            continue
+        names = list(dict.fromkeys(n for key, held in found.items() if key[0] == label for n in held))
+        shown.append((f'{label} ({ids[0]})' if ids else label, names))
+    if len(shown) > 1:
+        raise MixedModels(f'Rows of different models cannot be counted together: {_where(shown)}.')
+
+
+def check_one_run(*sources, surface):
+    """
+    The one prompt version of every row in `sources`, each a (name, rows) pair; None when there is no row at all. Raises
+    a MixedRows naming each value found and the sources that hold it unless every row is of `surface`, of one model and
+    of one prompt version.
+    """
+    _check_surfaces(sources, surface)
+    _check_models(sources)
+    found = _values_and_names(sources, lambda row: row.get('prompt_version', UNMARKED_PROMPT_VERSION))
+    if len(found) > 1:
+        where = _where((f'version {version}', found[version]) for version in sorted(found))
         raise MixedPromptVersions(f'Rows of different prompt versions cannot be counted together: {where}.')
     return next(iter(found), None)
 
@@ -110,7 +172,7 @@ def _item(item_id, label, value, need, passed):
 
 def summarize(rows, surface, model_choice='quality'):
     """Everything 13b reads, for one run (all rows, rate-limit rows included), as a JSON-able dict."""
-    version = one_prompt_version(('the rows given', rows))
+    version = check_one_run(('the rows given', rows), surface=surface)
     slots = slot_rows(rows)
     measured = measured_rows(slots)
     hard = polish_checks.hard_rules(surface)
@@ -353,7 +415,7 @@ def _quote(text):
 
 def build_manual_read(rows, surface):
     """(markdown, number of rows written)."""
-    one_prompt_version(('the rows given', rows))
+    check_one_run(('the rows given', rows), surface=surface)
     chosen, extra = manual_read_selection(rows)
     cases = _case_table(surface)
     need = 9 if surface == 'refine' else 7
