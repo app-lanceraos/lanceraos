@@ -34,7 +34,7 @@
       "topic": "clients"
     }
   ],
-  "library_version": "2f96e1a64db1",
+  "library_version": "a4b31c1412cb",
   "notice": "The AI service took too long to respond. Please try again. These guides match your question.",
   "outcome": "guides_only",
   "reason": "ai_unavailable",

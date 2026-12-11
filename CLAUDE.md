@@ -125,8 +125,8 @@ Every module must follow them exactly.
    model_unavailable (only those two) it retries once on the smaller model inside the same
    time budget, one AiCallLog row per model call. There is deliberately NO second API key
    (Groq limits are per organization; see DECISIONS.md, 02 November 2026).
-   AI features so far: Proposals (the first; its rewrite suggestion and follow-up message, 05 December 2026, are
-   OFF by default, see Module 6; since 05 December 2026 its proposal text is checked by the pure guard
+   AI features so far: Proposals (the first; of its rewrite suggestion and follow-up message, 05 December 2026, the
+   follow-up is ON by default since 11 December 2026 and the rewrite is OFF, see Module 6; since 05 December 2026 its proposal text is checked by the pure guard
    apps/proposals/guard.py, asked for once more when it breaks a rule, and what is still broken is shown as a warning
    computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
    function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
@@ -569,7 +569,7 @@ lanceraos/                          <- Django project root
 │   │                                  NO other app may import it (AST-tested).
 │   ├── proposals/                  <- Proposals + AI writer (guard.py: the pure rules over AI proposal text, run by
 │   │                                  production and by evaluation/ alike, 05 December 2026; polish.py: the rewrite suggestion
-│   │                                  and the follow-up message, checked by the pure polish_guard.py, both OFF by default)
+│   │                                  and the follow-up message, checked by the pure polish_guard.py; the follow-up ON by default, the rewrite OFF)
 │   ├── contracts/                  <- Contracts + digital signing — BUILT (backend 10 November 2026, Prompt 22; pages and four backend follow-ups Prompt 23: send-check, the 600/hour PATCH limit, the per-status PDF note, management/commands/export_contract_fixtures.py): models.py (one
 │   │                                  table, Contract), clauses.py (the five templates as data, CLAUSE_LIBRARY_VERSION), integrity.py (the
 │   │                                  SHA-256 fingerprint: pure), services.py (create from a template or an accepted proposal, text
@@ -3379,9 +3379,11 @@ engine" passes, "I could offer a discount" does not; a currency symbol is never 
 `no_new_links` (changed 06 December 2026, Prompt AI-1B.2), and its pressure list also covers expire,
 expiring, expired, deadlines, don't miss, too late, miss out, now or never and limited offer), retry once through core/ai_guarded.run_guarded and
 return what is still broken as `warnings`. Neither writes to a proposal and neither sends anything; the only row is
-core.AiCallLog. Both are OFF by default (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`; the global
-`AI_ENABLED` overrides) until a pre-registered live evaluation passes (Prompt AI-1C). Day 1 (version 1) did not pass the
-manual read, so the prompts are at VERSION 2 (07 December 2026, Prompt AI-1H; not yet measured): each surface has its own
+core.AiCallLog. Each has its own switch (`PROPOSAL_REFINE_AI_ENABLED`, `PROPOSAL_FOLLOWUP_AI_ENABLED`; the global
+`AI_ENABLED` overrides both). **The follow-up is ON by default (11 December 2026, Prompt AI-1G); the rewrite is OFF.** Day 3,
+the pre-registered evaluation of version 2: the follow-up passed every rule; the rewrite passed the automatic ones and failed the
+manual read (4 of 10), so it stays off (AI_EVALUATION.md section 13c). Day 1 (version 1) did not pass the
+manual read, so the prompts are at VERSION 2 (07 December 2026, Prompt AI-1H; measured on Day 3): each surface has its own
 tone texts that describe the voice only (never `TONE_GUIDANCE`, which is generation's), and the rewrite has one more hard
 rule, `keeps_language` (the share of common English function words may move by at most 25 points; 17 until a dated
 amendment made before any version-2 call). It sees only a change to or from English: Roman Urdu into Urdu script or the
@@ -3413,8 +3415,9 @@ The AI pieces on the pages (frontend only):
   under "Worth a look", and none blocks sending.
 - Rewrite: `ProposalRewritePanel.jsx` + `useRewriteSuggestion.js` (draft editor). Follow-up: `ProposalFollowUpCard.jsx` +
   `useFollowUpMessage.js` (sent page). Both hooks share `aiSuggestionRequest.js`.
-- Each renders nothing unless the detail's `ai_actions.refine` / `ai_actions.follow_up` is true, so both are dark while
-  `PROPOSAL_REFINE_AI_ENABLED` / `PROPOSAL_FOLLOWUP_AI_ENABLED` are off.
+- Each renders nothing unless the detail's `ai_actions.refine` / `ai_actions.follow_up` is true, so each is dark while its own
+  flag is off (by default: the rewrite is dark, the follow-up shows). If the follow-up request answers "switched off" while a
+  message is on screen, the card keeps the message and the person's edit and shows the notice above them.
 - Neither feature stores any text or sends anything to a client. Accepting a rewrite is an ordinary body edit: it does not set `ai_generated`, and
   no diff is shown (owner decisions, recorded in `claude/AI_ROADMAP.md`, which is not in this repository).
 - `frontend/src/test-fixtures/proposals/ai_polish_contract.json` is pinned on both sides: `apps/proposals/tests/test_refine_contract.py`,
@@ -3824,9 +3827,10 @@ GROQ_MODEL_VISION=
 # AI_ENABLED=True (kill switch), AI_REQUEST_TIMEOUT_SECONDS=25,
 # AI_TOTAL_BUDGET_SECONDS=40 (hard ceiling 60), AI_MAX_RETRY_WAIT_SECONDS=8,
 # AI_RATE_LIMIT_PER_HOUR=20 (per user, per feature)
-# Proposals' rewrite suggestions and follow-up messages (05 December 2026). Optional booleans, BOTH DEFAULT False;
-# the global AI_ENABLED overrides them. Do not switch on before AI_EVALUATION.md records a pass (Prompt AI-1C).
-# PROPOSAL_REFINE_AI_ENABLED=False, PROPOSAL_FOLLOWUP_AI_ENABLED=False
+# Proposals' rewrite suggestions and follow-up messages (05 December 2026). Optional booleans; rewrite DEFAULTS False,
+# follow-up DEFAULTS True (11 December 2026); the global AI_ENABLED overrides them. Do not switch the rewrite on before
+# AI_EVALUATION.md records a pass for it.
+# PROPOSAL_REFINE_AI_ENABLED=False, PROPOSAL_FOLLOWUP_AI_ENABLED=True
 RESEND_API_KEY=
 DEFAULT_FROM_EMAIL=LanceraOS <noreply@lanceraos.com>
 # (RESEND_FROM_EMAIL was listed here earlier but no code ever read it — core/email.py reads

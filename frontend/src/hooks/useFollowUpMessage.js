@@ -4,11 +4,12 @@
 // leaves behind. The endpoint stores nothing and sends nothing, so asking again is always safe, even after a lost
 // answer.
 //
-//   phase   idle | busy | ready | off     (`off`: the server answered 200 with reason "ai_off")
+//   phase   idle | busy | ready | off     (`off`: the server answered 200 with reason "ai_off"; a message that was
+//                                          showing stays in `result`, and only dismiss() takes it away)
 //   result  { subject, message, daysSinceSent, angle, tone, warnings }
 //
 // Unlike the rewrite, the message is edited IN the card, so a request for another one keeps the current message until a
-// new one has actually arrived: a failure never takes away what the person was working on.
+// new one has actually arrived: a failure, or a "switched off" answer, never takes away what the person was working on.
 //
 // A 409 that says the proposal was answered, withdrawn or has expired is not an error of this card: the page is out of
 // date, and `onStale(serverMessage)` reloads it with that sentence. A reply that arrives after the page was left, or
@@ -60,7 +61,8 @@ export default function useFollowUpMessage({ proposalId, onStale }) {
       )
       if (!isCurrent()) return
       if (data?.reason === 'ai_off' || (data && data.message === null)) {
-        setState({ ...INITIAL, phase: 'off', notice: typeof data.notice === 'string' && data.notice ? data.notice : FOLLOW_UP_OFF_FALLBACK })
+        const notice = typeof data.notice === 'string' && data.notice ? data.notice : FOLLOW_UP_OFF_FALLBACK
+        setState((s) => ({ ...INITIAL, phase: 'off', notice, result: s.result }))
       } else if (typeof data?.message === 'string' && data.message.trim() && typeof data.subject === 'string') {
         setState({
           ...INITIAL,

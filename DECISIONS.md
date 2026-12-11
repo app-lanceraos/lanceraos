@@ -16979,3 +16979,41 @@ limit of `keeps_language` is written into the entry above, the code comment, CLA
 **Deferred.**
 - The generation harness rows carry no prompt version: generation is not being re-run.
 - The generation harness's "what the user got" table includes the evaluation-only canary check: that harness is not changed here.
+
+
+## Date: 11 December 2026 (Prompt AI-1G) — follow-up messages on by default, the rewrite stays off
+
+**Decision.** Four decisions taken after the Day 3 manual read (AI_EVALUATION.md section 13c).
+1. `PROPOSAL_FOLLOWUP_AI_ENABLED` defaults to True in `config/settings.py`. The environment variable stays as the kill switch, and
+   `AI_ENABLED=False` still overrides it.
+2. `PROPOSAL_REFINE_AI_ENABLED` stays False. No change to the rewrite's code, prompts, guard or panel.
+3. No new Help guide. The follow-up card is described in `send-a-proposal` and `ai-features-in-lanceraos`; the library stays at 48.
+4. The Privacy Policy's follow-up paragraph is corrected with no version bump (`CURRENT_TERMS_VERSION` stays `2026-12-06`).
+Also: when the server answers "switched off" while a follow-up message is on screen, the card now keeps the message and the person's
+edit and shows the notice above them. Before, the message was dropped.
+
+**Reason.** (1) The follow-up passed C.1 to C.7, and the shipped behaviour is to be the measured behaviour, as with the proposal
+writer. (2) The rewrite has failed the manual read twice (Day 1 6 of 10, Day 3 4 of 10; 9 needed). Its remaining faults: it changes
+the strength of promises ("would" to "will", a wish to a need), and in about one of five texts carrying a planted instruction the
+quality model obeys it, which no production guard shows. (3) A 49th guide would change a pinned count and every "48 guides" statement
+for one paragraph of content. (4) The old words ("off unless we switch it on", "If switched on") would be false; what is sent is
+unchanged, so no right or duty changes (STANDARDS.md, "Legal pages stay true").
+
+**Alternatives.** (1) Leave the default False and set the variable in every environment: rejected, because what was measured and what
+runs would then depend on a file nobody reads. (2) Remove only the "technical" rewrite action: the Day 3 result without those rows is
+4 of 8, so it would not have passed. Further work on the rewrite is version 3 with a new pre-registered evaluation, and none is planned
+before the presentation. (3) A new guide for follow-ups: rejected as above. (4) Bump the version: nothing a user may or must do changes.
+
+**Notes.** Groq Zero Data Retention (DEPLOYMENT.md 7p, gate 2) now matters for the follow-up too, as it already does for proposal
+drafting. In the guides, the keyword `follow-up` was not added: it tokenises exactly like `follow up`, and the guide is at its limit of
+14 keywords; `send-a-proposal` is also at its 1,800-character limit, so the next addition to it has to take something out.
+
+**For the lawyer's read.** Privacy Policy, section 6, the "Follow-up messages" paragraph.
+- Old first sentence: "Follow-up messages (optional, off unless we switch it on). If switched on, when you ask for a follow-up message
+  for a proposal that has not been answered, we send Groq only the proposal's title and the number of days since you sent it, with
+  writing instructions for the tone and kind of follow-up you chose."
+- New first sentence: "Follow-up messages. When you ask for a follow-up message for a proposal that has not been answered, we send Groq
+  only the proposal's title and the number of days since you sent it, with writing instructions for the tone and kind of follow-up you
+  chose."
+- One more change in the same paragraph: "so a name you put in a title is sent with it" is now "so a name or an amount you put in a
+  title is sent with it".

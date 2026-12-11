@@ -523,6 +523,7 @@ Two new OPTIONAL environment variables, both booleans, **both default False**: `
 suggestions) and `PROPOSAL_FOLLOWUP_AI_ENABLED` (follow-up messages). The global `AI_ENABLED` overrides both.
 **Gate: do not set either to True before `AI_EVALUATION.md` records a pass for that feature (Prompt AI-1C).** Groq Zero
 Data Retention (7p, gate 2) applies to them too. No page calls these endpoints yet.
+**Since 11 December 2026 (7s) the follow-up defaults to True and pages call both endpoints; the rewrite still defaults to False.**
 
 Smoke tests with both flags unset: **(1)** the detail of a proposal carries `"ai_actions": {"refine": false,
 "follow_up": false}`; **(2)** `POST /api/proposals/<id>/refine-ai/` on your own draft with
@@ -558,6 +559,33 @@ failing one (an empty title, 400) leaves a body of at most 4,000 characters; **(
 Emptied the bodies of N request log rows past retention.`. Rollback: redeploy the previous web, worker and beat images and
 Vercel deployment; nothing is migrated, the emptied bodies are gone for good (that is the point), and `User.terms_version` rows
 written with the new string are harmless.
+
+## 7s. Follow-up messages switched on (11 December 2026, Prompt AI-1G) **[U]**
+
+What ships: the default of an existing optional variable (`PROPOSAL_FOLLOWUP_AI_ENABLED`, now **True**; its Day 3 evaluation
+passed, `AI_EVALUATION.md` 13c), a card change (a "switched off" answer no longer removes the message on screen), the Privacy
+Policy's follow-up paragraph, and two Help guides. **No migration, no new dependency, no new variable, no worker or Beat change.**
+`PROPOSAL_REFINE_AI_ENABLED` is unchanged: False, and it stays unset.
+
+Deploy order: the web service, then Vercel. Do Vercel straight after: until it is live, `/privacy` still says follow-up messages are
+off unless we switch them on. The legal version stays `2026-12-06`.
+
+The variable: **unset now means ON.** `False` plus a restart of the web service switches it off (Railway redeploys when a variable
+changes; on the Appendix D stack edit `deploy/.env` and run `docker compose up -d web` from `deploy/`, because
+`docker compose restart` does not re-read the file). An environment that already sets it to `False` stays off, and an EMPTY value
+reads as False. `AI_ENABLED=False` overrides it. Groq Zero Data Retention (7p, gate 2) applies.
+
+Smoke tests, once both are live:
+1. A proposal sent at least two days ago and not expired: its detail carries `"ai_actions": {"refine": false, "follow_up": true}`.
+   A draft carries both false.
+2. Its page shows "Follow up with your client". "Write a follow-up" returns a subject and a message and writes one `core.AiCallLog`
+   row per model call, feature `proposal_follow_up` (two rows if the first reply broke a check and was asked for again, or if the
+   quality model was rate-limited and the fast model answered).
+3. `/privacy`, section 6: the follow-up paragraph has no "off unless we switch it on".
+4. Help search for "follow up with a client who has not replied" lists "Send a proposal" first or second.
+5. With the variable set to `False` and the web service restarted as above: `follow_up` is false and the card is gone.
+
+Rollback: set the variable to `False` and restart; or redeploy the previous images. Nothing is migrated.
 
 ## 8. Smoke tests (run in order; stop at the first failure)
 

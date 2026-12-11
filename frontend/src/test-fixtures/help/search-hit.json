@@ -32,16 +32,16 @@
       "topic": "invoices"
     },
     {
-      "slug": "invoice-analytics",
-      "summary": "See how much you invoiced and collected, which clients bring the most, and totals by currency.",
-      "title": "Invoice analytics",
-      "topic": "invoices"
-    },
-    {
       "slug": "send-emails-from-your-own-address",
       "summary": "Connect your own mailbox so emails to your clients come from your address.",
       "title": "Send emails from your own address",
       "topic": "settings"
+    },
+    {
+      "slug": "invoice-analytics",
+      "summary": "See how much you invoiced and collected, which clients bring the most, and totals by currency.",
+      "title": "Invoice analytics",
+      "topic": "invoices"
     }
   ]
 }

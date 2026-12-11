@@ -495,10 +495,10 @@ HELP_AI_ENABLED = env.bool('HELP_AI_ENABLED', default=False)
 # The two smaller AI suggestions of Proposals (Prompt AI-1B): the rewrite of the freelancer's own text and the follow-up
 # message for an unanswered proposal. Per-feature switches; the global AI_ENABLED overrides both. Off means no model call
 # and no AiCallLog row, and the proposal's `ai_actions` does not offer the feature.
-# BOTH DEFAULT TO False: neither has had its live evaluation yet. Switch one on only after Prompt AI-1C's pre-registered
-# evaluation of it is recorded as a pass in AI_EVALUATION.md.
+# The FOLLOW-UP is ON by default: its Day 3 evaluation passed (AI_EVALUATION.md section 13c, 11 December 2026). Set
+# PROPOSAL_FOLLOWUP_AI_ENABLED=False to switch it off. The REWRITE is still OFF by default: its Day 3 manual read failed.
 PROPOSAL_REFINE_AI_ENABLED = env.bool('PROPOSAL_REFINE_AI_ENABLED', default=False)
-PROPOSAL_FOLLOWUP_AI_ENABLED = env.bool('PROPOSAL_FOLLOWUP_AI_ENABLED', default=False)
+PROPOSAL_FOLLOWUP_AI_ENABLED = env.bool('PROPOSAL_FOLLOWUP_AI_ENABLED', default=True)
 # Where Help's "I couldn't find that" points. EMPTY means "show no contact line". Never put a placeholder address here.
 SUPPORT_EMAIL = env('SUPPORT_EMAIL', default='').strip()
 

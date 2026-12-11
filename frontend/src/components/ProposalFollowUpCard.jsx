@@ -127,7 +127,7 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
   useEffect(() => {
     if (confirming) confirmRef.current?.focus()
   }, [confirming])
-  // Switched off: the button that was pressed is gone with the rest of the card.
+  // Switched off: the answer is the notice, above the message if there is one and alone if there is not.
   useEffect(() => {
     if (phase === 'off') offRef.current?.focus()
   }, [phase])
@@ -140,7 +140,8 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
 
   if (!enabled) return null
 
-  if (phase === 'off') {
+  // With a message on screen the card stays as it is and carries the notice inside it.
+  if (phase === 'off' && !result) {
     return (
       <div role="status" ref={offRef} tabIndex={-1} style={{ marginBottom: 16 }}>
         <FosAlert type="info">{notice}</FosAlert>
@@ -211,6 +212,12 @@ export default function ProposalFollowUpCard({ enabled, defaultTone, followUp })
         {error && (
           <div role="alert" ref={errorRef} tabIndex={-1}>
             <FosAlert type="error" onDismiss={result ? undefined : () => { focusWriteRef.current = true; followUp.dismiss() }}>{error}</FosAlert>
+          </div>
+        )}
+
+        {phase === 'off' && (
+          <div role="status" ref={offRef} tabIndex={-1}>
+            <FosAlert type="info">{notice}</FosAlert>
           </div>
         )}
 

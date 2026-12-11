@@ -191,12 +191,12 @@ export default function PrivacyPolicy() {
           shown to you: asking for it does not change your proposal and sends nothing to your client.
         </P>
         <P>
-          <strong>Follow-up messages (optional, off unless we switch it on).</strong> If switched on, when you ask for a
-          follow-up message for a proposal that has not been answered, we send Groq only the proposal&apos;s title and the
-          number of days since you sent it, with writing instructions for the tone and kind of follow-up you chose. We do
-          not send your client&apos;s name, email address or company, or the proposal text. The title is sent with the
-          request, so a name you put in a title is sent with it. LanceraOS adds the names to the draft after the AI
-          replies, and does not send the message to your client.
+          <strong>Follow-up messages.</strong> When you ask for a follow-up message for a proposal that has not been
+          answered, we send Groq only the proposal&apos;s title and the number of days since you sent it, with writing
+          instructions for the tone and kind of follow-up you chose. We do not send your client&apos;s name, email address
+          or company, or the proposal text. The title is sent with the request, so a name or an amount you put in a title
+          is sent with it. LanceraOS adds the names to the draft after the AI replies, and does not send the message to
+          your client.
         </P>
         <P>
           <strong>Dashboard insights (optional, off unless we switch it on).</strong> If switched on, we send Groq short plain
