@@ -153,7 +153,7 @@ export default function ContractNew() {
         </FosAlert>
       )}
 
-      <Card title={OWNER_COPY.newTitle} subtitle={OWNER_COPY.newIntro}>
+      <Card allowOverflow title={OWNER_COPY.newTitle} subtitle={OWNER_COPY.newIntro}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {templates === null && (
             <div aria-busy="true" role="status" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>

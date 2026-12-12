@@ -316,7 +316,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onApplyDetail })
   const main = (
     <>
       <div id="contract-client-card">
-        <Card title={OWNER_COPY.detailsTitle}>
+        <Card allowOverflow title={OWNER_COPY.detailsTitle}>
           <ProposalClientFields
             value={form} onChange={patchForm} disabled={busy}
             errors={{

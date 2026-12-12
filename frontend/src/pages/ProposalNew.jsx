@@ -156,7 +156,7 @@ export default function ProposalNew() {
         </FosAlert>
       )}
 
-      <Card title="Write a proposal" subtitle="Paste the job post and get a first draft you can edit, or start from a blank page.">
+      <Card allowOverflow title="Write a proposal" subtitle="Paste the job post and get a first draft you can edit, or start from a blank page.">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <ProposalTextArea
             label="Job post" rows={9} value={jobDescription} onChange={setJobDescription} disabled={disabled}

@@ -398,7 +398,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onReload, onAppl
 
   const main = (
     <>
-      <Card title="Client">
+      <Card title="Client" allowOverflow>
         <ProposalClientFields
           value={form} onChange={patchForm} disabled={busy}
           errors={{

@@ -17017,3 +17017,39 @@ drafting. In the guides, the keyword `follow-up` was not added: it tokenises exa
   chose."
 - One more change in the same paragraph: "so a name you put in a title is sent with it" is now "so a name or an amount you put in a
   title is sent with it".
+
+
+## Date: 12 December 2026 (Prompt UI-1) — the saved-clients list is no longer cut off by its card
+
+**The bug.** On New Proposal, typing two or three letters in "Client (optional)" opened the "Matching clients" list, but only a thin
+sliver of it showed at the bottom edge of the form card; the rest was cut off.
+
+**Cause.** `Card.jsx` set `overflow: 'hidden'` on its outer element. `ProposalClientFields.jsx` draws the list with `position: absolute;
+top: 100%; z-index: 5` inside the field's wrapper. On New Proposal the client field is the last thing in the card, so the list hangs below
+the card and is clipped by it. The same component sits inside a `Card` on four pages, so the same fault existed on all four:
+`ProposalNew.jsx` (the card is "Write a proposal", the field is last), `ContractNew.jsx` (same, last), `ProposalEditor.jsx` (the "Client"
+card, first on the page: the list was cut at the bottom of that card and could not reach "Job post & AI" below it) and
+`ContractEditor.jsx` (the details card, same).
+
+**Decision.** `Card` takes an optional boolean prop `allowOverflow`, default `false`. When true the outer element uses `overflow: 'visible'`.
+Nothing else about `Card` changes, and every other card in the app clips as before. The four cards that contain `ProposalClientFields`
+pass it (only the card that contains the field, where a page has several). The list keeps its look, anchor and behaviour. No z-index
+change was needed: nothing that follows the field on these pages is positioned, and the list's z-index (5) stays far below the page
+header (350), the dialogs (200), the menus and previews (500) and the shell popups (100000); the app has no toasts.
+
+**Rejected.**
+1. A portal with fixed positioning. It escapes every container, but it needs position tracking while the main area scrolls inside
+   `AppShell`'s inner frame and while the window resizes, a "flip above" rule near the bottom of the screen, and the component's
+   outside-click handler would treat a click inside the portal as an outside click and close the list before the click lands. More
+   code and more risk, and it cannot be checked without a real browser.
+2. A list in the normal flow (not absolute). It cannot be clipped, but it pushes the next fields down on every keystroke, so the page
+   jumps while the person types.
+3. Removing `overflow: 'hidden'` from every `Card`. Other cards rely on it (rounded corners around tables and full-width headers).
+
+**Verification.** By structure, not by a browser: each of the four pages has a test that opens the list and walks up from its parent to
+the top of the rendered tree, asserting that no ancestor has a computed `overflow`, `overflow-x` or `overflow-y` of hidden, auto, scroll
+or clip, and that a click on a result fills the fields. `Card` has its own test, and a source scan
+(`components/clientFieldsCardOverflow.test.js`) fails when any `.jsx` that imports `ProposalClientFields` does not pass `allowOverflow`
+to the Card around it. Mutation checks: removing the prop from one page, or making `Card` ignore it, fails the matching tests. Whether
+the list now looks right on screen (scrolling, a narrow window, dark theme) has not been seen in a browser. Frontend only: no backend,
+data, setting or deployment step, so no DEPLOYMENT.md entry.
