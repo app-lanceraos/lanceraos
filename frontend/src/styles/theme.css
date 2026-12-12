@@ -650,16 +650,18 @@ html.app-shell-active {
    SCROLLBAR (global)
    ══════════════════════════════════════════════════════════════ */
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+/* Not on the landing page (lp-body): it keeps the browser's own scrollbar and selection. :where() adds no weight, so
+   on every other page these rules are exactly what `::-webkit-scrollbar` and `::selection` were. */
+:where(html:not(.lp-body), html:not(.lp-body) *)::-webkit-scrollbar { width: 6px; height: 6px; }
+:where(html:not(.lp-body), html:not(.lp-body) *)::-webkit-scrollbar-track { background: transparent; }
+:where(html:not(.lp-body), html:not(.lp-body) *)::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+:where(html:not(.lp-body), html:not(.lp-body) *)::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
 
 /* ══════════════════════════════════════════════════════════════
    SELECTION
    ══════════════════════════════════════════════════════════════ */
 
-::selection { background: var(--accent-glow-md); color: var(--text-primary); }
+:where(html:not(.lp-body), html:not(.lp-body) *)::selection { background: var(--accent-glow-md); color: var(--text-primary); }
 
 /* ══════════════════════════════════════════════════════════════
    TAILWIND COMPATIBILITY LAYER

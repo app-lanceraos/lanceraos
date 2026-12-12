@@ -20,7 +20,7 @@ const screenStyle = {
   padding: 16,
 }
 
-function LoadingScreen() {
+export function LoadingScreen() {
   const [slow, setSlow] = useState(false)
 
   useEffect(() => {

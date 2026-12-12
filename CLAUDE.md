@@ -271,7 +271,7 @@ This is how you investigate "why didn't this happened?"
 ### Frontend rules
 1. All styling uses inline style={{}} objects with CSS custom
    properties (variables). Never Tailwind utility classes in JSX.
-   Never separate CSS files per component.
+   Never separate CSS files per component. ONE documented exception: the landing page's `pages/landing/landing.css`.
 2. All CSS tokens (colors, spacing, fonts, transitions) live in
    src/styles/theme.css as CSS custom properties on :root.
 3. API calls go through a shared Axios instance in src/lib/api.js
@@ -582,7 +582,14 @@ lanceraos/                          <- Django project root
 │   └── subscriptions/              <- Free/Pro plans and enforcement
 ├── frontend/                       <- React application (the main, freelancer-facing app)
 │   ├── src/
-│   │   ├── App.jsx                 <- Routing root (BrowserRouter + all routes)
+│   │   ├── App.jsx                 <- Routing root (BrowserRouter + all routes). `/` is components/RootRoute.jsx: the public
+│   │   │                              LANDING PAGE for a signed-out visitor, a redirect to /dashboard for a signed-in person
+│   │   │                              (12 December 2026). The unknown-address route goes to `/`.
+│   │   ├── pages/landing/          <- The landing page (lazy chunk, outside AppShell): LandingPage.jsx, sections/ (static markup),
+│   │   │                              hooks/ (the original page's scripts), landing.css (the ONE page with its own stylesheet),
+│   │   │                              heroDashboard.js (the dashboard picture: the one place to change it), assets/, fonts/.
+│   │   │                              RULE: the landing's copy is final. Never edit its text; never add university, demo or
+│   │   │                              "made by" wording, the maker's name, or pricing. DESIGN.md Section 15.
 │   │   ├── components/
 │   │   │   ├── AppShell.jsx        <- Layout: header, nav, frame — full, v1-faithful
 │   │   │   │                          implementation, see rule 5
@@ -3663,7 +3670,8 @@ month, Active clients); 6-month income bar chart; Needs attention (overdue invoi
 awaiting an answer — top 5 each with "and N more"); Upcoming recurring invoices (next 7 days, both ends inclusive);
 Recent activity (last 14 days, built from the domain tables, not core.AuditLog); Exchange rates (USD/EUR/GBP to PKR, a
 DAILY snapshot labelled "Daily rate · updated <date>", never "live"). Times are naive Pakistan time shown as written with a
-PKT label; there are no relative times. Landing page: `/` and `PublicRoute` now go to `/dashboard`.
+PKT label; there are no relative times. Signed-in home: `/` and `PublicRoute` send a signed-in person to `/dashboard` (since 12 December 2026 `/` shows a signed-out
+visitor the public landing page instead, DESIGN.md Section 15).
 
 Currency convention (the app's existing one): the user's `default_currency`; frozen rate into USD, TODAY's rate out. So for
 a user who invoices in USD and displays PKR, past months' bars move with today's rate — the "historical rate" decision

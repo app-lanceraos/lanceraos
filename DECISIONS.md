@@ -17138,3 +17138,55 @@ every figure that already uses the outstanding amount; the reminder schedule; th
 **Alternatives considered.** Clearing `escalation_required` when an invoice is paid (rejected: it is the record that the invoice did
 escalate, and an undone payment would lose it); changing `days_overdue` to count for `bad_debt` (rejected: it drives lists, filters
 and the reminder task).
+
+## Date: 12 December 2026 (Prompt LANDING-1) — the static landing page moved into the React app; `/` shows it to visitors
+
+**Decision** (the owner's nine, from the task brief, recorded as given).
+1. Port the markup 1:1 into JSX and keep one scoped stylesheet. Rejected: restyling into inline styles or Tailwind (too risky
+   for an exact copy); serving the static HTML from `public/` (not part of the React app). A disclosed exception to the inline
+   style rule, like the editor stylesheet of 8 September 2026.
+2. Port `landing.js` into hooks that work on refs, not into React state. The element that holds the page never re-renders after
+   mount.
+3. Everything added to `document`, `window`, `body` or `html` is removed on unmount, and survives StrictMode's double mount.
+4. SVGs stay verbatim; the brand icons are an exception to the lucide-only rule.
+5. Self-hosted DM Sans (both axes); no Google Fonts request made by the landing itself.
+6. Images stay PNG with the same names (WebP is a possible later step; it changes pixels).
+7. `/` is the landing page for signed-out visitors; signed-in people go to the dashboard.
+8. Outside `AppShell`, window scrolling, lazy-loaded, no WebSocket or API call for a visitor.
+9. Tags that link scrapers read are static in `index.html`; tags only right for `/` are added by the page.
+
+**Choices made while building it.**
+- **Waiting for the session.** The `lanceraos_has_session` hint cookie decides: without it the landing draws at once; with it the
+  app's loading screen holds until `/auth/me/` answers, so a signed-in person never sees the landing flash.
+- **Dashboard picture.** The file is 3014 x 1652 while the original markup declares 2632 x 962. Both are copied as they are.
+  `heroDashboard.js` records the attributes, the real file size and `croppedFromTopLeft`; a test reads the PNG header. Rejected:
+  cropping the file (changes what phones show) and writing the real size into the attributes (differs from the original).
+- **Scrolling.** The browser does these for a static page and cannot for React: jump to `#section` on a fresh visit, restore the
+  position on reload, start a linked page at the top. `useScrollPosition` does them. The reload position is kept in the history
+  entry, written when scrolling pauses (Chrome ignores a write during `pagehide`), so no new browser-storage key.
+- **The preview picture.** The landing folder had no `og-image.png`; `frontend/public/og-image.png` (1200 x 630) was rendered
+  from the landing's own logo, headline, font and background to match the original's alt text.
+- **Tab title.** `index.html` carries the landing's title for link previews; `main.jsx` and `RootRoute` set "LanceraOS" for every
+  other address, so app pages keep the title they had.
+- **The unknown-address route** still goes to `/`, which now shows the landing to a signed-out person instead of the sign-in page.
+  The logo link on the legal pages does the same. Sign out still goes to `/login`.
+
+**Deviations from the original page.**
+| What | Why |
+|---|---|
+| `body { }` block replaced by `body.lp-body` and `html.lp-body` rules | must not reach the app |
+| `box-sizing`, `margin`, `padding` reverted inside `.lp-page` | `theme.css`'s `*` reset |
+| `theme.css` scrollbar and `::selection` selectors skip `lp-body` (same specificity) | they leaked in |
+| Font face named `LP DM Sans`, self-hosted | the app already has a `DM Sans` |
+| Asset paths; Vite hashes the names and minifies the CSS and custom properties | build |
+| 12 internal links are router `<Link>`s with `discover="none"` | in-app navigation |
+| Whitespace runs are one space; whitespace inside SVGs and HTML comments dropped | JSX |
+| Copyright year computed | brief |
+| Canonical, `og:url`, `theme-color` added by React; `lp-boot` script in `index.html` | head tags; no light flash |
+| `how-bg.png` not copied | nothing refers to it |
+
+**Evidence.** Against the original, both on the same local fonts: identical DOM (2,079 lines) at 390 and 1440; 0 differing
+pixels at 320, 375, 390, 768, 1024, 1080, 1081, 1280, 1440 and 1920, in the menu-open and tab states, with motion frozen, and
+against live Google Fonts; 39 of 39 behaviour checks identical; 46 keyboard stops on desktop and 40 at phone width on both;
+axe-core 0 violations.
+

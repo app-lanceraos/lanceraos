@@ -5,10 +5,11 @@ Every AI chat building any page or component must read this first.
 
 v1 had four inconsistent design systems running in parallel (app shell,
 auth "orbit", landing, public documents). v2 has one. Every surface —
-authenticated pages, auth pages, public invoice/contract pages, landing
-page — draws from the same token set and the same component patterns.
-The only intentional visual difference is that the sidebar is always
-dark regardless of the user's theme setting.
+authenticated pages, auth pages, public invoice/contract pages — draws
+from the same token set and the same component patterns. The one
+exception is the landing page at `/`, which has its own tokens and its
+own stylesheet (Section 15). The only other intentional visual difference
+is that the sidebar is always dark regardless of the user's theme setting.
 
 ---
 
@@ -1233,7 +1234,7 @@ DO keep the main content layout as `position: fixed` with the inner
 scroll div pattern. Do not change to margin-left or any other layout model.
 
 DO NOT use Tailwind utility classes anywhere in authenticated app JSX.
-Tailwind is for the landing page only.
+Tailwind is not used anywhere, the landing page included (Section 15).
 
 DO NOT use `backdropFilter` in page content. Glass blur effects exist
 only in the sidebar nav pill and nav item hover.
@@ -1446,3 +1447,50 @@ was verified directly, not assumed: dismissing a notification removes it from
 `GET /api/notifications/` while a direct database query confirms the `AuditLog` row is still
 present, unchanged.
 | Public invoice/contract pages | ✓ img tag | ✗ |
+
+---
+
+## 15. Landing page (`/`, 12 December 2026)
+
+The public page a signed-out visitor sees at `/`. It is a 1:1 port of the original static HTML, CSS and JavaScript, and was
+checked against it pixel by pixel. **Its copy is final: never edit any text on it.** It never says who made it, never mentions
+a university, demo or student project, and shows no pricing.
+
+**Where it lives:** `frontend/src/pages/landing/` — `LandingPage.jsx`, `sections/` (static markup), `hooks/` (the original
+scripts), `landing.css`, `heroDashboard.js`, `assets/`, `fonts/`. `components/RootRoute.jsx` decides who sees it and loads it
+lazily, outside `AppShell`.
+
+**Its own design system.** Classes are prefixed `lp-`, the tokens are custom properties on `.lp-page`, and the palette is
+dark only: it does not follow the app's light/dark theme. Its breakpoints are its own (the menu changes at 1080px).
+
+**Documented exceptions to this document's rules:**
+- **One scoped stylesheet** instead of inline styles (Section 0). Why: a pixel-exact port with 39 media queries, pseudo-elements
+  and animations; precedent in `DECISIONS.md` (8 September 2026, the editor stylesheet).
+- **The five social icons** (Instagram, Facebook, Threads, X, TikTok) are inline SVGs, not `lucide-react`, which has no brand
+  icons. All of the page's SVGs, logo included, are copied verbatim rather than taken from `Brand.jsx`.
+- **Self-hosted DM Sans** (variable, with the optical-size axis; SIL OFL, licence in `fonts/OFL.txt`). The face is named
+  `LP DM Sans` because the app loads a different `DM Sans` from Google Fonts.
+
+**Sharing the app's document.** While the page is on screen `<html>` and `<body>` carry `lp-body`, which gives the landing
+colour and the browser's own defaults back (`theme.css` zeroes margins and padding, sets a colour scheme and a font size).
+`theme.css`'s scrollbar and `::selection` rules skip `lp-body`. `index.html` paints the dark colour before the app loads
+(`lp-boot`), so a visitor sees no light flash.
+
+**Changing markup:** React never re-renders the page after it mounts (the hooks own its classes and attributes). Do not add
+state or context to it. The `{' '}` between elements is the space the original HTML had there; keep it.
+
+### Replacing the dashboard picture
+
+1. Save the new picture over `frontend/src/pages/landing/assets/dashboard.png`.
+2. In `frontend/src/pages/landing/heroDashboard.js` set `fileWidth` and `fileHeight` to its real size and rewrite `alt`; if it
+   is 2.736 to 1, delete `croppedFromTopLeft`.
+3. In `frontend/`, run `npx vitest run src/pages/landing`. A wrong size or shape fails with a message saying what to change.
+
+The picture sits in `.lp-device__screen` with `object-fit: cover; object-position: left top`, inside a frame whose shape is
+fixed by CSS: `aspect-ratio: 1368 / 506` on desktop, `5 / 4` at 720px and below (deliberately a taller top-left crop). The
+screen inside the frame is exactly 2632:962, so **a picture of that shape shows in full on desktop; any other shape is cropped
+from the top left.** Use 2632 x 962, or exactly half, 1316 x 481. If a new dashboard cannot fit that shape, the one thing to
+change is `.lp-device__frame`'s `aspect-ratio` in `landing.css` (and `SCREEN` in `__tests__/heroDashboard.test.js`).
+
+The current picture is 3014 x 1652, so desktop shows its top part only and phones show its left part.
+

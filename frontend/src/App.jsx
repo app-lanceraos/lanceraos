@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import useAuthStore from '@/store/authStore'
 import PrivateRoute from '@/components/PrivateRoute'
 import PublicRoute from '@/components/PublicRoute'
+import RootRoute from '@/components/RootRoute'
 import AppShell from '@/components/AppShell'
 import useAuthInitRetry from '@/hooks/useAuthInitRetry'
 
@@ -197,7 +198,7 @@ export default function App() {
           path="/settings"
           element={<PrivateRoute><AppShell><Settings /></AppShell></PrivateRoute>}
         />
-        {/* Module 9 — the landing page. `/` and PublicRoute both send a signed-in person here. */}
+        {/* Module 9 — the signed-in home. `/` and PublicRoute both send a signed-in person here. */}
         <Route
           path="/dashboard"
           element={<PrivateRoute><AppShell><Dashboard /></AppShell></PrivateRoute>}
@@ -286,9 +287,8 @@ export default function App() {
           element={<PrivateRoute><AppShell><ContractEditor /></AppShell></PrivateRoute>}
         />
 
-        {/* The root is the Dashboard; PrivateRoute bounces to /login if
-            there's no active session. */}
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        {/* The root is the public landing page; a signed-in person is sent on to the Dashboard (RootRoute.jsx). */}
+        <Route path="/" element={<RootRoute />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

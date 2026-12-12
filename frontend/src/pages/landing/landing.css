@@ -1,0 +1,3397 @@
+/* LanceraOS landing page */
+
+/* ── Inside the React app ──────────────────────────────────────
+   The standalone page had only the browser's own defaults under
+   this file. In the app, theme.css is loaded on every route, so
+   these rules give the browser's defaults back while the landing
+   is on screen. LandingPage adds lp-body to <html> and <body> and
+   removes it on the way out. See DESIGN.md, "Landing page".
+   ─────────────────────────────────────────────────────────────── */
+html.lp-body {
+  box-sizing: content-box;
+  color-scheme: normal;
+  font-size: medium;
+  -webkit-font-smoothing: auto;
+}
+
+body.lp-body {
+  box-sizing: content-box;
+  margin: 0;
+  color-scheme: normal;
+  color: revert;
+  font-family: revert;
+  line-height: normal;
+  background: #060314;
+  transition: revert;
+}
+
+:where(.lp-page) {
+  box-sizing: revert;
+}
+
+/* theme.css zeroes every margin and padding with "*". Same weight
+   as that rule and later in the cascade, and weaker than every
+   rule below. */
+:where(.lp-page),
+:where(.lp-page) *,
+:where(.lp-page) *::before,
+:where(.lp-page) *::after {
+  margin: revert;
+  padding: revert;
+}
+
+/* ── Landing tokens and scope ──────────────────────────────── */
+.lp-page {
+  --lp-bg: #060314;
+  --lp-menu-bg: #0b0720;
+  --lp-text: #ffffff;
+  --lp-text-soft: #d4d4d4;
+  --lp-line: #241065;
+  --lp-hover-fill: rgba(168, 156, 242, 0.1);
+  --lp-button-bg: #ffffff;
+  --lp-button-text: #04020d;
+  --lp-button-ring: rgba(255, 255, 255, 0.2);
+  --lp-focus: #a89cf2;
+  --lp-accent: #673aed;
+  --lp-text-muted: #a3a3a3;
+  --lp-icon: #9a8bfa;
+  /* The "Day to day" badge. The design's #9a8bfa leaves the white label at 2.8 to 1. */
+  --lp-step-pill: #6746e6;
+  --lp-icon-ring: rgba(154, 139, 250, 0.72);
+  --lp-chevron: #4a21b6;
+  --lp-divider: rgba(212, 212, 212, 0.18);
+  --lp-button-solid-border: #ebe9fe;
+  --lp-button-outline-border: rgba(219, 219, 219, 0.8);
+  --lp-screen-glow: rgba(103, 58, 237, 0.2);
+  --lp-eyebrow-mark: #5928d9;
+  --lp-text-bright: #e5e5e5;
+  --lp-glass: rgba(27, 12, 77, 0.32);
+  --lp-glass-line: rgba(255, 255, 255, 0.1);
+  --lp-card-selected: #7152f5;
+  --lp-card-button-line: #3e1d95;
+  --lp-icon-line: #f4f3ff;
+  --lp-hub-core: #f4f3ff;
+  --lp-hub-node: #ebe9fe;
+  --lp-hub-node-ring: #bcb5fd;
+  --lp-hub-bracket: #3e1d95;
+  --lp-hub-rule: rgba(168, 156, 242, 0.28);
+  --lp-why-base: #0b0523;
+  --lp-why-glass: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.1)),
+    linear-gradient(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.1));
+  --lp-why-badge: rgba(11, 5, 35, 0.62);
+  --lp-why-badge-icon: #ebe9fe;
+
+  --lp-font: 'LP DM Sans', sans-serif;
+  --lp-tracking: -0.04em;
+
+  --lp-max-width: 1440px;
+  --lp-content-width: 1122px;
+  --lp-gutter: 36px;
+  --lp-control-height: 50px;
+  --lp-ease: 0.18s ease;
+
+  min-height: 100vh;
+  background: var(--lp-bg);
+  color: var(--lp-text);
+  font-family: var(--lp-font);
+  font-optical-sizing: auto;
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.lp-page *,
+.lp-page *::before,
+.lp-page *::after {
+  box-sizing: border-box;
+}
+
+/* :where() keeps these resets weaker than any .lp- class rule. */
+:where(.lp-page) ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.lp-page) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.lp-page a:focus-visible,
+.lp-page button:focus-visible {
+  outline: 2px solid var(--lp-focus);
+  outline-offset: 4px;
+}
+
+/* In How it works the cards are bright lavender, and the lavender ring above
+   fades into them (2.1:1). Here the ring is a white band, a dark band and a
+   white band, which stays visible on any colour. */
+.lp-page .lp-how a:focus-visible {
+  outline: 2px solid #0b0523;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 6px #fff;
+}
+
+/* ── Navigation (desktop) ──────────────────────────────────── */
+.lp-header {
+  position: relative;
+  z-index: 10;
+}
+
+/* Equal outer columns keep the link pill on the true centre of the page. */
+.lp-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 24px;
+  max-width: var(--lp-max-width);
+  margin: 0 auto;
+  padding: 36px var(--lp-gutter);
+}
+
+.lp-brand {
+  display: flex;
+  align-items: flex-start;
+  justify-self: start;
+  gap: 8px;
+  height: var(--lp-control-height);
+  border-radius: 8px;
+}
+
+.lp-brand__mark,
+.lp-brand__wordmark {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Offset taken from the design: the wordmark is not exactly box-centred. */
+.lp-brand__wordmark {
+  margin-top: 14px;
+}
+
+/*
+  The wordmark set inside a line of text, wherever "LanceraOS" stands on its own
+  (headings and labels, never paragraphs). Sized from the surrounding font:
+  its capitals are exactly as tall as DM Sans capitals (0.7em) and share the
+  baseline, and it takes the text colour.
+*/
+.lp-wordmark {
+  display: inline-block;
+  width: 4.895em;
+  height: 0.718em;
+  vertical-align: -0.009em;
+}
+
+.lp-wordmark path {
+  fill: currentColor;
+}
+
+.lp-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The wrapper only exists for the mobile dropdown. */
+.lp-nav__menu {
+  display: contents;
+}
+
+.lp-nav__links {
+  grid-column: 2;
+}
+
+.lp-nav__list {
+  display: flex;
+  align-items: center;
+  gap: 37px;
+  height: var(--lp-control-height);
+  padding: 0 35.5px;
+  border: 1px solid var(--lp-line);
+  border-radius: 999px;
+}
+
+.lp-nav__link {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  border-radius: 6px;
+  color: var(--lp-text-soft);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+  transition: color var(--lp-ease);
+}
+
+.lp-nav__actions {
+  display: flex;
+  grid-column: 3;
+  justify-self: end;
+  align-items: center;
+  gap: 25px;
+}
+
+.lp-nav__login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  /* Matches the design's Login baseline. */
+  padding-bottom: 2px;
+  border-radius: 6px;
+  color: var(--lp-text);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+  transition: opacity var(--lp-ease);
+}
+
+/* ── Buttons ───────────────────────────────────────────────── */
+.lp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--lp-control-height);
+  padding: 0 24.5px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+  transition:
+    box-shadow var(--lp-ease),
+    background-color var(--lp-ease);
+}
+
+.lp-button--light {
+  background: var(--lp-button-bg);
+  color: var(--lp-button-text);
+  box-shadow: 0 0 0 2px var(--lp-button-ring);
+}
+
+.lp-button--solid {
+  padding: 0 23.5px;
+  border: 1px solid var(--lp-button-solid-border);
+  background: var(--lp-button-bg);
+  color: var(--lp-button-text);
+}
+
+.lp-button--outline {
+  /* The extra bottom pixel matches the design's text baseline. */
+  padding: 0 23.55px 2px;
+  border: 1px solid var(--lp-button-outline-border);
+  color: var(--lp-text);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* On a glass card. The darker fill keeps the white label readable. */
+/* Hover only where a real pointer exists, so taps never stick. */
+@media (hover: hover) {
+  .lp-nav__link:hover {
+    color: var(--lp-text);
+  }
+
+  .lp-nav__login:hover {
+    opacity: 0.75;
+  }
+
+  .lp-button--light:hover,
+  .lp-button--solid:hover {
+    box-shadow: 0 0 0 4px var(--lp-button-ring);
+  }
+
+  .lp-button--outline:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* ── Mobile menu button (hidden on desktop) ────────────────── */
+.lp-nav__toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--lp-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lp-text);
+  cursor: pointer;
+}
+
+.lp-nav__icon--close,
+.lp-nav__toggle[aria-expanded="true"] .lp-nav__icon--open {
+  display: none;
+}
+
+.lp-nav__toggle[aria-expanded="true"] .lp-nav__icon--close {
+  display: block;
+}
+
+/* ── Navigation (tablet and mobile) ────────────────────────── */
+/* The page margin narrows on phones and small tablets. */
+@media (max-width: 900px) {
+  .lp-page {
+    --lp-gutter: 20px;
+  }
+}
+
+/* The four links, the logo and both buttons stop fitting on one row below
+   about 1080px, so the menu button takes over from there. This breakpoint is
+   repeated in landing.js. Change both together. */
+@media (max-width: 1080px) {
+  .lp-nav {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+
+  .lp-nav__toggle {
+    display: inline-flex;
+  }
+
+  .lp-nav__menu {
+    position: absolute;
+    top: calc(100% - 8px);
+    right: var(--lp-gutter);
+    left: var(--lp-gutter);
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    border: 1px solid var(--lp-line);
+    border-radius: 24px;
+    background: var(--lp-menu-bg);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+    /* visibility removes the closed menu from the tab order. */
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-8px);
+    transition:
+      opacity var(--lp-ease),
+      transform var(--lp-ease),
+      visibility 0s linear 0.18s;
+  }
+
+  .lp-nav__menu.is-open {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .lp-nav__list {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .lp-nav__link {
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+  }
+
+  .lp-nav__actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--lp-line);
+  }
+
+  .lp-nav__login {
+    justify-content: center;
+  }
+
+  /* Focus rings sit inside the panel instead of touching its edge. */
+  .lp-nav__menu a:focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 1080px) and (hover: hover) {
+  .lp-nav__link:hover {
+    background: var(--lp-hover-fill);
+  }
+}
+
+/* Without JavaScript the button cannot work, so show the menu in the page. */
+@media (max-width: 1080px) and (scripting: none) {
+  .lp-nav {
+    flex-wrap: wrap;
+    row-gap: 16px;
+  }
+
+  .lp-nav__toggle {
+    display: none;
+  }
+
+  .lp-nav__menu {
+    position: static;
+    width: 100%;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A section (or the top of the page) that a link has just scrolled to receives
+   focus so that Tab carries on from there, but it is not a control, so it gets
+   no ring. */
+.lp-page[tabindex='-1']:focus,
+.lp-page section[tabindex='-1']:focus {
+  outline: 0;
+}
+
+/* ── Hero ──────────────────────────────────────────────────── */
+/* hero-bg.png holds the design's glow layers and fluted-glass
+   stripes. It is baked because the same effect in CSS needs 16
+   live backdrop blurs. It stretches with the hero. */
+.lp-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 0 0 36px 36px;
+  background: var(--lp-bg) url('./assets/hero-bg.png') center top / 100% 100% no-repeat;
+}
+
+/* Lavender haze along the bottom edge. It sits above the dashboard. */
+.lp-hero::after {
+  --lp-haze-edge:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.5) 0,
+      rgba(0, 0, 0, 0.75) min(50px, 3.5vw),
+      rgba(0, 0, 0, 0.91) min(100px, 7vw),
+      #000 min(190px, 13.2vw),
+      #000 calc(100% - min(190px, 13.2vw)),
+      rgba(0, 0, 0, 0.91) calc(100% - min(100px, 7vw)),
+      rgba(0, 0, 0, 0.75) calc(100% - min(50px, 3.5vw)),
+      rgba(0, 0, 0, 0.5) 100%
+    );
+
+  content: '';
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: min(275px, 19.1vw);
+  background: linear-gradient(
+    to bottom,
+    rgba(188, 181, 253, 0) 0,
+    rgba(188, 181, 253, 0.022) 9%,
+    rgba(188, 181, 253, 0.087) 27%,
+    rgba(188, 181, 253, 0.23) 45.5%,
+    rgba(188, 181, 253, 0.41) 64%,
+    rgba(188, 181, 253, 0.495) 82%,
+    rgba(188, 181, 253, 0.41) 100%
+  );
+  -webkit-mask-image: var(--lp-haze-edge);
+  mask-image: var(--lp-haze-edge);
+  pointer-events: none;
+}
+
+.lp-hero__inner {
+  max-width: var(--lp-max-width);
+  margin: 0 auto;
+  padding: 36px var(--lp-gutter) 0;
+}
+
+.lp-hero__intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 516px);
+  justify-content: space-between;
+  align-items: start;
+  column-gap: 48px;
+}
+
+/* 4.444vw is 64px at the design's 1440px width. */
+.lp-hero__title {
+  /* 1px nudge onto the design's baseline; nothing below moves. */
+  margin: 1px 0 -1px;
+  font-size: min(64px, 4.444vw);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-hero__line {
+  display: block;
+  white-space: nowrap;
+}
+
+.lp-hero__accent {
+  color: var(--lp-accent);
+}
+
+.lp-hero__lead {
+  margin: 32px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--lp-tracking);
+  text-align: right;
+}
+
+.lp-hero__cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 48px;
+}
+
+.lp-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.lp-hero__chevrons {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+  stroke: var(--lp-chevron);
+}
+
+/* ── Hero: feature row ─────────────────────────────────────── */
+/* The right padding reproduces the design's spacing at 1440px. */
+.lp-features {
+  display: flex;
+  justify-content: space-between;
+  column-gap: 20px;
+  margin-top: 63px;
+  padding: 64px min(74px, 5.14vw) 0 0;
+  border-top: 1px solid var(--lp-divider);
+}
+
+.lp-features__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #fff;                      /* on the glow; #a3a3a3 was 2.6:1 at worst */
+  font-size: 16px;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+}
+
+/* Matches the design's label baseline. */
+.lp-features__label {
+  position: relative;
+  top: -1px;
+}
+
+.lp-features__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--lp-icon-ring);
+  border-radius: 50%;
+  color: var(--lp-icon);
+}
+
+/* ── Hero: dashboard device ────────────────────────────────── */
+/* Sizes are in cqw (1% of the device width), so the frame,
+   bezel, corners and notch scale together. */
+.lp-device {
+  container-type: inline-size;
+  margin-top: 64px;
+}
+
+.lp-device__frame {
+  position: relative;
+  aspect-ratio: 1368 / 506;
+  padding: 1.83cqw 1.9cqw 0;
+  border-radius: 3.62cqw 3.62cqw 0 0;
+  background: var(--lp-bg);
+}
+
+.lp-device__screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.72cqw 1.72cqw 0 0;
+}
+
+/* The negative bottom keeps the inner glow off the cut-off edge. */
+.lp-device__screen::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -8cqw;
+  border-radius: inherit;
+  box-shadow: inset 0 0.08cqw 3.86cqw var(--lp-screen-glow);
+  pointer-events: none;
+}
+
+.lp-device__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+
+.lp-device__notch {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 42.727%;
+  width: 14.667%;
+  height: auto;
+  overflow: visible;
+  fill: var(--lp-bg);
+  filter: drop-shadow(0 0.08cqw 1.9cqw var(--lp-screen-glow));
+}
+
+.lp-device__camera {
+  position: absolute;
+  z-index: 1;
+  top: 1.243cqw;
+  left: 48.83cqw;
+  width: 2.339cqw;
+  height: auto;
+}
+
+/* ── Hero (tablet and mobile) ──────────────────────────────── */
+/* Below this width the headline and paragraph no longer fit side by side. */
+@media (max-width: 1100px) {
+  /* Never squeeze the background narrower than this. Crop its sides
+     instead, so the bright edge glow stays out from behind the text. */
+  .lp-hero {
+    background-size: 1100px 100%;
+  }
+
+  .lp-hero__intro {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 20px;
+  }
+
+  .lp-hero__title {
+    font-size: clamp(36px, 4vw + 24px, 64px);
+    line-height: 1.15;
+  }
+
+  .lp-hero__line {
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .lp-hero__lead {
+    max-width: 560px;
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  .lp-hero__cta-row {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-hero {
+    border-radius: 0 0 24px 24px;
+  }
+
+  .lp-hero__inner {
+    padding-top: 24px;
+  }
+
+  .lp-hero__actions {
+    gap: 12px;
+  }
+
+  /* Slightly tighter, so both buttons fit side by side on a 360px phone. */
+  .lp-hero__actions .lp-button {
+    padding: 0 21px;
+  }
+
+  .lp-hero__chevrons {
+    display: none;
+  }
+
+  .lp-features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+    margin-top: 40px;
+    padding: 28px 0 0;
+  }
+
+  .lp-device {
+    margin-top: 40px;
+  }
+
+  /* A taller crop, anchored top left, keeps the dashboard readable. */
+  .lp-device__frame {
+    aspect-ratio: 5 / 4;
+  }
+}
+
+/* ── Services strip ────────────────────────────────────────── */
+.lp-services {
+  --lp-services-text: #8466f2;     /* 5.0:1 on --lp-bg; the design's #5928d9 was 2.65:1 */
+  --lp-services-rule: #3e1d95;
+
+  --lp-services-pad-y: 108px;       /* gives the 256px height in the design */
+  --lp-services-inset: clamp(20px, 5vw, 72px);
+  --lp-services-rule-y: 70px;       /* horizontal rules, from top and bottom */
+  --lp-services-rail-x: clamp(9px, 2.361vw, 34px);
+  --lp-services-rail-y: 36px;       /* vertical rules, from top and bottom */
+
+  --lp-services-row: 40px;
+  --lp-services-icon: 38px;
+  --lp-services-icon-gap: 8px;
+  --lp-services-font-size: 24px;
+  --lp-services-spacing: 101px;
+  --lp-services-duration: 52s;      /* one full loop; a higher value is slower */
+}
+
+.lp-services__frame {
+  position: relative;
+  max-width: var(--lp-max-width);
+  margin: 0 auto;
+  padding: var(--lp-services-pad-y) var(--lp-services-inset);
+}
+
+/* The four tapered rules are 2px-thick ellipses. */
+.lp-services__frame::before,
+.lp-services__frame::after,
+.lp-services__rails::before,
+.lp-services__rails::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: var(--lp-services-rule);
+  pointer-events: none;
+}
+
+.lp-services__frame::before,
+.lp-services__frame::after {
+  right: 0;
+  left: 0;
+  height: 2px;
+}
+
+.lp-services__frame::before {
+  top: var(--lp-services-rule-y);
+}
+
+.lp-services__frame::after {
+  bottom: var(--lp-services-rule-y);
+}
+
+.lp-services__rails::before,
+.lp-services__rails::after {
+  top: var(--lp-services-rail-y);
+  bottom: var(--lp-services-rail-y);
+  width: 2px;
+}
+
+.lp-services__rails::before {
+  left: var(--lp-services-rail-x);
+}
+
+.lp-services__rails::after {
+  right: var(--lp-services-rail-x);
+}
+
+/* Items fade in and out at both ends of the window. */
+.lp-services__window {
+  overflow: hidden;
+  container-type: inline-size;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+
+/* The track holds two equal lists. Moving it from -50% to 0 slides one
+   list width to the right, then restarts on an identical frame. */
+.lp-services__track {
+  display: flex;
+  width: max-content;
+  animation: lp-services-travel var(--lp-services-duration) linear infinite;
+  will-change: transform;
+}
+
+@keyframes lp-services-travel {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lp-services.is-paused .lp-services__track {
+  animation-play-state: paused;
+}
+
+/* min-width and space-around keep the loop gap-free and evenly spaced even
+   if services are removed and a list gets narrower than the window. The end
+   padding equals the gap, so the join looks like any other space. */
+.lp-services__list {
+  display: flex;
+  flex: none;
+  justify-content: space-around;
+  gap: var(--lp-services-spacing);
+  min-width: 100cqw;
+  padding-right: var(--lp-services-spacing);
+}
+
+.lp-services__item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lp-services-icon-gap);
+  height: var(--lp-services-row);
+  color: var(--lp-services-text);
+  font-size: var(--lp-services-font-size);
+  font-weight: 600;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+}
+
+/* DM Sans sits 1px low next to the icons. */
+.lp-services__item span {
+  position: relative;
+  top: -1px;
+}
+
+.lp-services__icon {
+  flex: none;
+  width: var(--lp-services-icon);
+  height: var(--lp-services-icon);
+}
+
+/* Pause button for anything that moves on its own, here and in How it
+   connects. With a mouse it shows on hover, keyboard focus or while paused.
+   On touch screens it is always visible. */
+.lp-motion-toggle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--lp-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lp-icon);
+  cursor: pointer;
+  transition: opacity var(--lp-ease), border-color var(--lp-ease);
+}
+
+.lp-motion-toggle[hidden],
+.lp-motion-toggle__play,
+.lp-motion-toggle[aria-pressed="true"] .lp-motion-toggle__pause {
+  display: none;
+}
+
+.lp-motion-toggle[aria-pressed="true"] .lp-motion-toggle__play {
+  display: block;
+}
+
+@media (hover: hover) {
+  .lp-motion-toggle {
+    opacity: 0;
+  }
+
+  .lp-services:hover .lp-motion-toggle,
+  .lp-hub:hover .lp-motion-toggle,
+  .lp-motion-toggle:focus-visible,
+  .lp-motion-toggle[aria-pressed="true"] {
+    opacity: 1;
+  }
+
+  .lp-motion-toggle:hover {
+    border-color: var(--lp-icon);
+  }
+}
+
+.lp-services__toggle {
+  right: var(--lp-services-inset);
+  bottom: calc(var(--lp-services-rule-y) - 40px);
+}
+
+@media (max-width: 720px) {
+  .lp-services {
+    --lp-services-pad-y: 64px;
+    --lp-services-rule-y: 36px;
+    --lp-services-rail-y: 16px;
+    --lp-services-row: 32px;
+    --lp-services-icon: 28px;
+    --lp-services-icon-gap: 7px;
+    --lp-services-font-size: 19px;
+    --lp-services-spacing: 56px;
+    --lp-services-duration: 45s;
+  }
+
+  .lp-services__window {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+
+  /* There is no room below the lower rule, so the button sits on the edge. */
+  .lp-services__toggle {
+    bottom: 2px;
+  }
+}
+
+/* No motion for people who ask for less of it, and none without scripts,
+   because the pause button needs them. The services wrap into a static,
+   centred list. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .lp-services__window {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .lp-services__track {
+    width: auto;
+    animation: none;
+    will-change: auto;
+  }
+
+  .lp-services__list {
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 24px 48px;
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .lp-services__list[aria-hidden="true"],
+  .lp-services__toggle {
+    display: none;
+  }
+}
+
+/* ── Section heading, shared by the sections after the strip ── */
+/* The small square label at the top left. */
+.lp-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: var(--lp-tracking);
+  text-transform: uppercase;
+}
+
+.lp-eyebrow::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--lp-eyebrow-mark);
+}
+
+.lp-heading {
+  padding: 0 var(--lp-gutter);
+  text-align: center;
+}
+
+.lp-heading__title {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 70px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-heading__line {
+  display: block;
+  text-wrap: balance;
+}
+
+.lp-heading__lead {
+  max-width: 640px;
+  margin: 16px auto 0;
+  color: var(--lp-text-bright);
+  font-size: 20px;
+  line-height: 24px;
+  letter-spacing: var(--lp-tracking);
+  text-wrap: balance;
+}
+
+/* Each of these sections pins the label to its top left corner and centres
+   the heading below it, at the design's positions. */
+.lp-section__frame {
+  position: relative;
+  max-width: var(--lp-max-width);
+  margin: 0 auto;
+  padding-bottom: 96px;
+}
+
+.lp-section__frame > .lp-eyebrow {
+  position: absolute;
+  top: 32px;
+  left: var(--lp-gutter);
+}
+
+.lp-section__frame > .lp-heading {
+  padding-top: 28px;
+}
+
+@media (max-width: 1100px) {
+  .lp-section__frame {
+    padding-top: 32px;
+  }
+
+  .lp-section__frame > .lp-eyebrow {
+    position: static;
+    padding: 0 var(--lp-gutter);
+  }
+
+  .lp-section__frame > .lp-heading {
+    padding-top: 24px;
+  }
+
+  .lp-heading__title {
+    font-size: clamp(36px, 3.6vw + 18px, 56px);
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-section__frame {
+    padding-top: 24px;
+    padding-bottom: 64px;
+  }
+
+  .lp-heading__lead {
+    font-size: 17px;
+    line-height: 1.4;
+  }
+}
+
+/* ── Features ──────────────────────────────────────────────── */
+/* features-bg.png is the design's glow and fluted glass, 814px tall.
+   The page is flat --lp-bg below it, so the section can grow. */
+.lp-tools {
+  --lp-tab-lift: 50px;
+
+  border-radius: 36px 36px 0 0;
+  /* The glow's bright top band put white text at 1.7:1. A purple multiplied
+     over the top 460px deepens the band and keeps the glass pattern, and it
+     fades to white (no change) below. Eyebrow, heading and lead all pass. */
+  background:
+    linear-gradient(to bottom, #6a4fd4 0, #6a4fd4 230px, #fff 460px) top / 100% 460px no-repeat,
+    var(--lp-bg) url('./assets/features-bg.png') center top / 100% 814px no-repeat;
+  background-blend-mode: multiply, normal;
+}
+
+.lp-tabs {
+  width: min(var(--lp-content-width), 100% - 2 * var(--lp-gutter));
+  margin: 82px auto 0;
+}
+
+/* The three cards. Their columns match the design: 386, 350 and 386px. */
+.lp-tabs__list {
+  position: relative;
+  display: grid;
+  grid-template-columns: 386fr 350fr 386fr;
+  min-height: 350px;
+}
+
+/* One sheet of dim glass behind the cards that are not selected. */
+.lp-tabs__list::before,
+.lp-tabs__list::after {
+  content: '';
+  position: absolute;
+  inset: var(--lp-tab-lift) 0 0;
+  border-radius: 16px 16px 0 0;
+  pointer-events: none;
+}
+
+.lp-tabs__list::before {
+  background: var(--lp-glass);
+}
+
+/* Its edge catches the light at the two outer corners. */
+.lp-tabs__list::after {
+  padding: 1px 1px 0;
+  background:
+    linear-gradient(121.3deg, rgba(255, 255, 255, 0.5), transparent 35%, transparent 65%, rgba(255, 255, 255, 0.5)) left / 36.54% 100% no-repeat,
+    linear-gradient(228.9deg, rgba(255, 255, 255, 0.5), transparent 35%, transparent 65%, rgba(255, 255, 255, 0.5)) right / 36.54% 100% no-repeat;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.lp-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  margin-top: var(--lp-tab-lift);
+  padding: 24px;
+  letter-spacing: var(--lp-tracking);
+  transition: margin-top var(--lp-ease), background-color var(--lp-ease);
+}
+
+.lp-tab.is-selected {
+  z-index: 1;
+  margin-top: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--lp-card-selected);
+}
+
+/* A hairline separates two dim cards that sit side by side. */
+.lp-tab:not(.is-selected) + .lp-tab:not(.is-selected)::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  left: 0;
+  width: 1px;
+  background: linear-gradient(transparent, rgba(255, 255, 255, 0.22), transparent);
+}
+
+@media (hover: hover) {
+  .lp-tab:not(.is-selected):hover {
+    background-color: rgba(113, 82, 245, 0.16);
+  }
+
+  .lp-tab:not(.is-selected):hover .lp-tab__more {
+    border-color: var(--lp-card-selected);
+  }
+}
+
+/* Inside the card, so the ring is never clipped by a neighbour. */
+.lp-page a.lp-tab:focus-visible {
+  border-radius: 16px 16px 0 0;
+  outline: 2px solid var(--lp-text);
+  outline-offset: -8px;
+}
+
+.lp-tab__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(244, 243, 255, 0.85);
+  border-radius: 50%;
+  color: var(--lp-icon-line);
+}
+
+.lp-tab__glyph {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.35;
+}
+
+/* Text starts a fixed distance under the icon, so titles line up across
+   cards. The selected card leaves more room above, as in the design. */
+.lp-tab__body {
+  display: block;
+  flex: 1;
+  padding: 21px 0 12px;
+  transition: padding var(--lp-ease);
+}
+
+.lp-tab.is-selected .lp-tab__body {
+  padding-top: 46px;
+}
+
+.lp-tab__title {
+  display: block;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.lp-tab__summary {
+  display: block;
+}
+
+.lp-tab__tools {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 320px;
+  margin-top: 4px;
+  color: var(--lp-icon-line);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+}
+
+.lp-tab__tools > span {
+  white-space: nowrap;
+}
+
+.lp-tab__tools > span:not(:last-child)::after {
+  content: '·';
+  /* Decoration only: the empty alternative text keeps the dot out of the
+     accessible name. Browsers without this syntax keep the line above. */
+  content: '·' / '';
+  margin: 0 6px;
+}
+
+.lp-tab__text {
+  display: block;
+  max-width: 300px;
+  margin-top: 8px;
+  color: var(--lp-text-bright);
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 20px;
+}
+
+/* The design's light grey is 4.0:1 on the purple card. This is 4.6:1. */
+.lp-tab.is-selected .lp-tab__text {
+  color: var(--lp-icon-line);
+}
+
+.lp-tab__more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: var(--lp-control-height);
+  padding: 0 23px;
+  border: 1px solid var(--lp-card-button-line);
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 500;
+  transition: border-color var(--lp-ease);
+}
+
+.lp-tab.is-selected .lp-tab__more {
+  border: 1.6px solid var(--lp-accent);
+}
+
+.lp-tab__see {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+/* Lucide leaves empty space around the arrow. The negative margin trims it. */
+.lp-tab__arrow {
+  width: 20px;
+  height: 20px;
+  margin: 0 -3px;
+  stroke-width: 2;
+}
+
+/* With tabs, the open card's details are already on screen, so it says so in
+   plain text instead of offering a button. The row keeps its height, so the
+   cards don't jump. Without the script every panel shows, and all three cards
+   keep the button, which scrolls down to their panel. */
+.lp-tab__shown {
+  display: none;
+}
+
+.lp-tabs.is-enhanced .lp-tab.is-selected .lp-tab__more {
+  padding: 0;
+  border-color: transparent;
+  color: var(--lp-icon-line);
+  font-size: 16px;
+}
+
+.lp-tabs.is-enhanced .lp-tab.is-selected .lp-tab__see {
+  display: none;
+}
+
+.lp-tabs.is-enhanced .lp-tab.is-selected .lp-tab__shown {
+  display: inline;
+}
+
+/* The detail panel hangs from the cards. Its purple top edge joins
+   the selected card to what that card explains. */
+.lp-tabs__panels {
+  border: 1px solid var(--lp-glass-line);
+  border-top: 2px solid var(--lp-card-selected);
+  border-radius: 0 0 16px 16px;
+  background: var(--lp-glass);
+}
+
+.lp-panel {
+  padding: 40px;
+}
+
+.lp-panel[hidden] {
+  display: none;
+}
+
+.lp-panel + .lp-panel {
+  border-top: 1px solid var(--lp-glass-line);
+}
+
+.lp-page .lp-panel:focus-visible {
+  outline: 2px solid var(--lp-focus);
+  outline-offset: -8px;
+  border-radius: 12px;
+}
+
+.lp-panel__title {
+  margin: 0 0 24px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: var(--lp-tracking);
+}
+
+/* With tabs, the selected card already shows the title. It stays for
+   screen readers, so the heading order is unbroken. */
+.lp-tabs.is-enhanced .lp-panel__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A direct link to a panel stops with the cards still in view. */
+.lp-tabs.is-enhanced .lp-panel {
+  scroll-margin-top: 374px;
+}
+
+/* The cards show this text on wider screens. */
+.lp-panel__lead {
+  display: none;
+}
+
+.lp-panel__columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 40px;
+}
+
+.lp-panel--win .lp-panel__columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 64px;
+}
+
+.lp-panel__column {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+}
+
+.lp-tool__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-tool__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--lp-icon);
+  stroke-width: 1.75;
+}
+
+.lp-tool__list li {
+  position: relative;
+  padding-left: 18px;
+  color: var(--lp-text-soft);
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+}
+
+.lp-tool__list li + li {
+  margin-top: 10px;
+}
+
+/* The same small square as the section label. */
+.lp-tool__list li::before {
+  content: '';
+  position: absolute;
+  top: 0.6em;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--lp-card-selected);
+}
+
+.lp-tool__note {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--lp-glass-line);
+  color: var(--lp-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* What comes with every group. */
+.lp-across {
+  width: min(var(--lp-content-width), 100% - 2 * var(--lp-gutter));
+  margin: 48px auto 0;
+}
+
+.lp-across__title {
+  margin: 0 0 24px;
+  color: var(--lp-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.lp-across__list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.lp-across__item {
+  padding-top: 20px;
+  border-top: 1px solid var(--lp-line);
+}
+
+.lp-across__icon {
+  width: 22px;
+  height: 22px;
+  color: var(--lp-icon);
+  stroke-width: 1.75;
+}
+
+.lp-across__name {
+  margin: 12px 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lp-across__text {
+  margin: 0;
+  color: var(--lp-text-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+@media (max-width: 1100px) {
+  /* Same rule as the hero: crop the sides of the glow, never squeeze it. */
+  .lp-tools {
+    background-size: 100% 460px, max(100%, 1100px) 814px;
+  }
+
+  .lp-tabs {
+    margin-top: 56px;
+  }
+
+  .lp-panel__columns,
+  .lp-panel--win .lp-panel__columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+
+  /* Invoices is by far the longest list, so it takes a whole column. */
+  .lp-panel--paid .lp-panel__columns {
+    grid-template-areas:
+      'clients invoices'
+      'payments invoices';
+    grid-template-rows: auto 1fr;
+  }
+
+  .lp-panel--paid .lp-panel__column:nth-child(1) { grid-area: clients; }
+  .lp-panel--paid .lp-panel__column:nth-child(2) { grid-area: invoices; }
+  .lp-panel--paid .lp-panel__column:nth-child(3) { grid-area: payments; }
+
+  .lp-panel--money .lp-panel__column:last-child {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+}
+
+@media (max-width: 900px) {
+  .lp-tabs__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lp-tab {
+    padding: 20px 16px;
+  }
+
+  .lp-tab__title {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .lp-tab__tools {
+    font-size: 13px;
+  }
+
+  .lp-tab__text {
+    font-size: 15px;
+  }
+
+  .lp-tab__more {
+    gap: 8px;
+    padding: 0 16px;
+    font-size: 16px;
+  }
+
+  .lp-panel {
+    padding: 32px 28px;
+  }
+
+  .lp-tabs.is-enhanced .lp-panel {
+    scroll-margin-top: 400px;
+  }
+
+  .lp-across__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phones: the cards become three buttons in a row. */
+@media (max-width: 720px) {
+  .lp-tools {
+    --lp-tab-lift: 10px;
+
+    border-radius: 24px 24px 0 0;
+    background-size: 100% 460px, 1100px 620px;
+  }
+
+  .lp-tabs {
+    margin-top: 40px;
+  }
+
+  .lp-tabs__list {
+    min-height: 0;
+  }
+
+  .lp-tab {
+    align-items: center;
+    gap: 8px;
+    padding: 14px 6px;
+    text-align: center;
+  }
+
+  .lp-tab__body,
+  .lp-tab.is-selected .lp-tab__body {
+    flex: none;
+    padding: 0;
+  }
+
+  .lp-tab__title {
+    font-size: 15px;
+    line-height: 19px;
+    text-wrap: balance;
+  }
+
+  .lp-tab__summary,
+  .lp-tab__more {
+    display: none;
+  }
+
+  .lp-tab:not(.is-selected) + .lp-tab:not(.is-selected)::before {
+    top: 14px;
+    bottom: 14px;
+  }
+
+  .lp-panel {
+    padding: 28px 20px;
+  }
+
+  .lp-tabs.is-enhanced .lp-panel {
+    scroll-margin-top: 150px;
+  }
+
+  .lp-panel__lead {
+    display: block;
+    margin: 0 0 28px;
+    color: var(--lp-text-bright);
+    font-size: 17px;
+    line-height: 1.45;
+    letter-spacing: -0.02em;
+  }
+
+  .lp-panel__columns,
+  .lp-panel--win .lp-panel__columns,
+  .lp-panel--money .lp-panel__column:last-child {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .lp-panel--paid .lp-panel__columns {
+    grid-template-areas:
+      'clients'
+      'invoices'
+      'payments';
+    grid-template-rows: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .lp-across__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+/* ── How it connects ───────────────────────────────────────── */
+.lp-connects {
+  background: var(--lp-bg);
+}
+
+/* The picture's box is the design's x 72–1368 and y 262–718. Circles, names
+   and headings are placed in percentages of it, so they stay on the lines at
+   any width while the text keeps its size. */
+.lp-hub {
+  position: relative;
+  width: min(1296px, 100% - 2 * var(--lp-gutter));
+  aspect-ratio: 1296 / 456;
+  margin: 28px auto 0;
+}
+
+.lp-hub__art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Each side covers the whole picture so its items can be placed on it. */
+.lp-hub__side {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-hub__title,
+.lp-hub__node {
+  pointer-events: auto;
+}
+
+/* A fixed distance above the highest names, which sit above the circles. */
+.lp-hub__title {
+  position: absolute;
+  top: calc(22.588% - 79px);
+  margin: 0;
+  color: var(--lp-text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.lp-hub__side--record .lp-hub__title {
+  left: 15.9%;
+}
+
+.lp-hub__side--get .lp-hub__title {
+  left: 84.1%;
+}
+
+/* A node is a point on a line. Its circle is centred on the point and its
+   name hangs below. */
+.lp-hub__node {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.lp-hub__node--proposals { left: 6.559%; top: 27.851%; }
+.lp-hub__node--invoices { left: 25.231%; top: 22.588%; }
+.lp-hub__node--payments { left: 6.559%; top: 74.123%; }
+.lp-hub__node--expenses { left: 25.231%; top: 79.386%; }
+.lp-hub__node--profit { left: 74.769%; top: 22.588%; }
+.lp-hub__node--tax { left: 93.441%; top: 27.851%; }
+.lp-hub__node--health { left: 74.769%; top: 79.386%; }
+.lp-hub__node--income { left: 93.441%; top: 74.123%; }
+
+.lp-hub__dot {
+  position: absolute;
+  top: -24px;
+  left: -24px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--lp-hub-node);
+  box-shadow:
+    0 0 0 2.4px var(--lp-hub-node-ring),
+    0 0 2px 3px rgba(0, 0, 0, 0.32);
+  color: var(--lp-eyebrow-mark);
+}
+
+/* The top row's names sit above their circles and the bottom row's below,
+   so no name lands on a line. */
+.lp-hub__node--proposals .lp-hub__name,
+.lp-hub__node--invoices .lp-hub__name,
+.lp-hub__node--profit .lp-hub__name,
+.lp-hub__node--tax .lp-hub__name {
+  top: -55px;
+}
+
+/* The inner four lean 7px towards the centre, away from the line's tail. */
+.lp-hub__node--invoices .lp-hub__name,
+.lp-hub__node--expenses .lp-hub__name {
+  transform: translateX(calc(-50% + 7px));
+}
+
+.lp-hub__node--profit .lp-hub__name,
+.lp-hub__node--health .lp-hub__name {
+  transform: translateX(calc(-50% - 7px));
+}
+
+.lp-hub__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.lp-hub__name {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  color: var(--lp-text-bright);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Where the design has a sparkle, your mark. */
+.lp-hub__core {
+  position: absolute;
+  top: 50.877%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--lp-hub-core);
+  box-shadow:
+    0 0 0 4px var(--lp-line),
+    0 0 2px 4px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+}
+
+.lp-hub__mark {
+  display: block;
+}
+
+/*
+  The light goes left to right, rests, comes back, rests, and repeats.
+  One 9.4s cycle: 3.2s across, 1.5s rest, 3.2s back, 1.5s rest. The
+  percentages are those times divided by 9.4. It rests just outside the
+  lines, so nothing shows between passes. On the way back it is mirrored,
+  which keeps its bright end in front.
+*/
+.lp-hub__light {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.lp-hub.is-lit .lp-hub__light {
+  animation: lp-hub-light 9.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) 0.3s infinite both;
+}
+
+.lp-hub.is-paused .lp-hub__light,
+.lp-hub.is-offscreen .lp-hub__light {
+  animation-play-state: paused;
+}
+
+@keyframes lp-hub-light {
+  0% {
+    transform: translateX(0) scaleX(1);
+  }
+
+  34.04%,
+  49.99% {
+    transform: translateX(1556px) scaleX(1);
+  }
+
+  50% {
+    transform: translateX(1556px) scaleX(-1);
+  }
+
+  84.04%,
+  100% {
+    transform: translateX(0) scaleX(-1);
+  }
+}
+
+/* Under your mark, where no line runs. */
+.lp-hub__toggle {
+  bottom: 8px;
+  left: calc(50% - 16px);
+}
+
+/* What the lines can't say: which record feeds which page. */
+.lp-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  width: min(var(--lp-content-width), 100% - 2 * var(--lp-gutter));
+  margin: 40px auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-links__item {
+  padding-top: 20px;
+  border-top: 1px solid var(--lp-hub-rule);
+}
+
+.lp-links__title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-links__text {
+  margin: 0;
+  color: var(--lp-text-soft);
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 1.5;
+}
+
+/* A shorter picture needs more room above it for the two side headings. */
+@media (max-width: 1100px) {
+  .lp-hub {
+    margin-top: 56px;
+  }
+}
+
+/* Below this width the picture gets too small, so it stacks: the four
+   records, your mark, then the four pages. */
+@media (max-width: 760px) {
+  .lp-hub {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: min(440px, 100% - 2 * var(--lp-gutter));
+    aspect-ratio: auto;
+    margin-top: 40px;
+    /* Keeps the stems and glow above the section's background. */
+    isolation: isolate;
+  }
+
+  /* The stacked picture has no moving light, so nothing to pause. */
+  .lp-hub__art,
+  .lp-hub__toggle {
+    display: none;
+  }
+
+  .lp-hub__side {
+    position: static;
+    width: 100%;
+  }
+
+  .lp-hub__title {
+    position: static;
+    margin-bottom: 16px;
+    text-align: center;
+    transform: none;
+  }
+
+  .lp-hub__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lp-hub__node {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: auto;
+    height: auto;
+    text-align: center;
+  }
+
+  .lp-hub__dot,
+  .lp-hub__name {
+    position: static;
+  }
+
+  .lp-hub__node .lp-hub__name {
+    white-space: normal;
+    transform: none;
+  }
+
+  /* Brackets run from the middle of each column to your mark. The columns
+     are 12px apart, so their centres sit 3px outside the quarter points. */
+  .lp-hub__side--record::after,
+  .lp-hub__side--get::before {
+    content: '';
+    display: block;
+    height: 22px;
+    margin: 0 calc(25% - 3px);
+    border: 2px solid var(--lp-hub-bracket);
+  }
+
+  .lp-hub__side--record::after {
+    margin-top: 12px;
+    border-top: 0;
+    border-radius: 0 0 18px 18px;
+  }
+
+  .lp-hub__side--get::before {
+    margin-bottom: 20px;
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .lp-hub__core {
+    position: relative;
+    top: auto;
+    left: auto;
+    margin: 24px 0;
+    transform: none;
+  }
+
+  /* The two stems, and the glow that sits behind the mark. */
+  .lp-hub__core::before {
+    content: '';
+    position: absolute;
+    top: -24px;
+    bottom: -24px;
+    left: calc(50% - 1px);
+    z-index: -2;
+    width: 2px;
+    background: var(--lp-hub-bracket);
+  }
+
+  .lp-hub__core::after {
+    content: '';
+    position: absolute;
+    inset: -70px;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgba(113, 82, 245, 0.22), rgba(113, 82, 245, 0));
+    pointer-events: none;
+  }
+
+  .lp-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    width: min(440px, 100% - 2 * var(--lp-gutter));
+    margin-top: 48px;
+  }
+}
+
+/* ── Why LanceraOS ─────────────────────────────────────────── */
+/* why-bg.png is the design's glow on a see-through background. It is
+   pinned to the card grid, so the bright band stays between the cards
+   when the section changes height. */
+.lp-why {
+  /* How much each card is darkened behind its text. This and the layout
+     below keep white text readable over the design's bright band. */
+  --lp-why-scrim: 0.25;
+  /* Fades from the page colour into the design's darker violet and back,
+     so there is no seam against the sections above and below. */
+  background: linear-gradient(
+    var(--lp-bg),
+    var(--lp-why-base) 186px,
+    var(--lp-why-base) calc(100% - 186px),
+    var(--lp-bg)
+  );
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lp-why__frame {
+  padding-bottom: 48px;
+}
+
+.lp-why__frame > .lp-heading {
+  padding-top: 37px;
+}
+
+/* One line on wide screens, so the cards start where the design has them. */
+.lp-why__frame > .lp-heading .lp-heading__lead {
+  max-width: 760px;
+}
+
+.lp-why__stage {
+  position: relative;
+  margin-top: 39px;
+}
+
+.lp-why__stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: -186px;
+  bottom: -277px;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  background: url('./assets/why-bg.png') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+.lp-why__grid {
+  --lp-why-gap: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lp-why-gap);
+  width: min(1368px, 100% - 2 * var(--lp-gutter));
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+/* The design's three-card rows: 328, 328, 640 and then 640, 328, 328. */
+.lp-why__card {
+  position: relative;
+  display: flex;
+  flex: 328 1 calc((100% - 2 * var(--lp-why-gap)) * 328 / 1296 - 1px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 328px;
+  padding: 24px;
+  border-radius: 24px;
+  background:
+    linear-gradient(
+      var(--lp-why-from, 180deg),
+      rgba(11, 5, 35, var(--lp-why-scrim)) 0,
+      rgba(11, 5, 35, var(--lp-why-scrim)) 250px,
+      rgba(11, 5, 35, 0)
+    ),
+    var(--lp-why-glass);
+  /* Rebuilds the frosted glass that the SVG export dropped. */
+  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(40px);
+}
+
+.lp-why__card--wide {
+  flex-grow: 640;
+  flex-basis: calc((100% - 2 * var(--lp-why-gap)) * 640 / 1296 - 1px);
+}
+
+/* One pixel edge that catches the light at two corners. */
+.lp-why__card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.5),
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.14) 75%,
+    rgba(255, 255, 255, 0.5)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.lp-why__badge {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: var(--lp-why-badge);
+}
+
+.lp-why__icon {
+  width: 26px;
+  height: 26px;
+  color: var(--lp-why-badge-icon);
+}
+
+/* Text always sits on the side of the card away from the bright band:
+   under the icon in the top row, at the foot of the card in the bottom
+   row. This is what keeps white text readable on the design's colours. */
+.lp-why__copy {
+  max-width: 520px;
+  margin-top: 20px;
+}
+
+.lp-why__card--lower {
+  --lp-why-from: 0deg;
+}
+
+.lp-why__card--lower .lp-why__copy {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.lp-why__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 29px;
+  letter-spacing: var(--lp-tracking);
+  text-wrap: balance;
+}
+
+.lp-why__text {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 23px;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.lp-why__cta {
+  padding: 65px var(--lp-gutter) 0;
+  text-align: center;
+}
+
+.lp-why__cta .lp-heading__title {
+  text-wrap: balance;
+}
+
+.lp-why__cta .lp-heading__lead {
+  margin-top: 8px;
+}
+
+.lp-why__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+/* Narrower cards wrap onto more lines, so they get more height. */
+@media (min-width: 1101px) and (max-width: 1366px) {
+  .lp-why__card {
+    min-height: 368px;
+  }
+}
+
+@media (max-width: 1100px) {
+  /* Stacked cards sit right across the middle, where the design's pale
+     core would wash out their text (and turns grey if only dimmed). So
+     this layout uses the glow's two violets without that core. */
+  .lp-why__stage::before {
+    background: radial-gradient(
+      62% 38% at 50% 50%,
+      rgba(103, 58, 237, 0.9),
+      rgba(103, 58, 237, 0.55) 42%,
+      rgba(36, 16, 101, 0.55) 70%,
+      rgba(36, 16, 101, 0)
+    );
+  }
+
+  .lp-why__frame > .lp-heading {
+    padding-top: 24px;
+  }
+
+  .lp-why__stage {
+    margin-top: 48px;
+  }
+
+  /* Two columns: the narrow cards pair up and the wide ones take a row. */
+  .lp-why__grid {
+    --lp-why-gap: 24px;
+  }
+
+  .lp-why__card {
+    flex: 1 1 calc(50% - var(--lp-why-gap));
+    min-height: 300px;
+  }
+
+  .lp-why__card--wide {
+    flex-basis: 100%;
+    min-height: 240px;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-why__frame {
+    padding-bottom: 48px;
+  }
+
+  .lp-why__stage {
+    margin-top: 32px;
+  }
+
+  .lp-why__grid {
+    --lp-why-gap: 16px;
+    flex-direction: column;
+  }
+
+  /* One column: every card is only as tall as its content. */
+  .lp-why__card,
+  .lp-why__card--wide {
+    flex: none;
+    min-height: 0;
+  }
+
+  .lp-why__badge {
+    width: 48px;
+    height: 48px;
+  }
+
+  .lp-why__icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .lp-why__card--lower .lp-why__copy {
+    margin-top: 0;
+  }
+
+  .lp-why__title {
+    font-size: 21px;
+    line-height: 26px;
+  }
+
+  .lp-why__text {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .lp-why__cta {
+    padding-top: 48px;
+  }
+}
+
+/* ── How it works ──────────────────────────────────────────── */
+/* ── How it works: the design's pricing layout, used for three steps ──
+   Desktop sizes are the design's own numbers. --u is one design pixel: it
+   stays 1px from 1440px up and shrinks with the window below that, so the
+   whole composition keeps the design's proportions. Text has a floor, so it
+   stays readable at the small end. */
+.lp-how {
+  --u: min(1px, 100vw / 1440);
+  --lp-how-word: calc(1076 * var(--u));
+  --lp-how-inset: calc(37 * var(--u));
+  --lp-how-line: 62, 29, 149;
+
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  /* The design's glow at a small size. A soft glow loses nothing when
+     stretched, and the glass script can read it even from a local file. */
+  background: var(--lp-bg) url('data:image/png;base64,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') center / 100% 100% no-repeat;
+}
+
+.lp-how__frame {
+  padding-bottom: calc(143 * var(--u));
+}
+
+/* The design's four hairlines, each thinning to nothing at its ends. */
+.lp-how__frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --lp-how-stops:
+    rgba(var(--lp-how-line), 0), rgba(var(--lp-how-line), 0.44) 5%, rgba(var(--lp-how-line), 0.6) 10%,
+    rgba(var(--lp-how-line), 0.87) 25%, rgb(var(--lp-how-line)) 50%, rgba(var(--lp-how-line), 0.87) 75%,
+    rgba(var(--lp-how-line), 0.6) 90%, rgba(var(--lp-how-line), 0.44) 95%, rgba(var(--lp-how-line), 0);
+  --lp-how-across: linear-gradient(90deg, var(--lp-how-stops));
+  --lp-how-down: linear-gradient(180deg, var(--lp-how-stops));
+  --lp-how-near: calc(var(--lp-how-inset) - 1px);
+  background:
+    var(--lp-how-across) 0 var(--lp-how-near) / 100% 2px no-repeat,
+    var(--lp-how-across) 0 calc(100% - var(--lp-how-near)) / 100% 2px no-repeat,
+    var(--lp-how-down) var(--lp-how-near) 0 / 2px 100% no-repeat,
+    var(--lp-how-down) calc(100% - var(--lp-how-near)) 0 / 2px 100% no-repeat;
+}
+
+.lp-how__title {
+  position: relative;
+  width: var(--lp-how-word);
+  margin: 0 auto;
+  /* Puts the baseline of the letters 372 design pixels down, as drawn. */
+  padding-top: calc(147.8 * var(--u));
+  line-height: 0;
+}
+
+.lp-how__word {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The glass. landing.js paints here what each card shows through it: the
+   word and glow behind, frosted, bent at the edges and split into colour. */
+.lp-how__glass {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lp-how:not(.is-glass) .lp-how__glass {
+  visibility: hidden;
+}
+
+.lp-how__steps {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: calc(55 * var(--u));
+  width: calc(1298 * var(--u));
+  margin: calc(var(--lp-how-word) * -0.0661) auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each card has a wrapper, so a patch of light can sit behind it. */
+.lp-how__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The patches are only used when the cards stack. */
+.lp-how__pool {
+  display: none;
+}
+
+.lp-step {
+  flex: 1;
+  --lp-step-radius: calc(49 * var(--u));
+  --lp-step-side: calc(31 * var(--u));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(575 * var(--u));
+  padding: 0 var(--lp-step-side) calc(31.4 * var(--u));
+  overflow: hidden;
+  border: 2px solid var(--lp-card-selected);
+  border-radius: var(--lp-step-radius);
+  box-shadow: 0 0 calc(100 * var(--u)) rgba(0, 0, 0, 0.2);
+  /* Plain frosting until the script has painted the glass, or without it. */
+  -webkit-backdrop-filter: blur(calc(4.4 * var(--u)));
+  backdrop-filter: blur(calc(4.4 * var(--u)));
+}
+
+.lp-how.is-glass .lp-step {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* The violet light just inside the card's edge, a little stronger along the bottom. */
+.lp-step::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--lp-step-radius) - 2px);
+  box-shadow:
+    inset 0 0 calc(36 * var(--u)) calc(-1 * var(--u)) rgba(154, 139, 250, 0.44),
+    inset 0 calc(-28 * var(--u)) calc(40 * var(--u)) calc(-14 * var(--u)) rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+/* The two side cards are tinted a little darker than the design, at the top
+   behind the heading and from the middle down behind the list and button.
+   Without that, the grey labels fall below the minimum contrast. */
+.lp-step:not(.lp-step--main) {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 3, 20, 0.5) calc(64 * var(--u)),
+    rgba(6, 3, 20, 0.32) calc(150 * var(--u)),
+    rgba(6, 3, 20, 0.32) 44%,
+    rgba(6, 3, 20, 0.47) 60%
+  );
+}
+
+.lp-step__head {
+  /* The divider: 1px that thins to nothing at both ends. */
+  --lp-step-divider: linear-gradient(
+    90deg,
+    rgba(74, 33, 182, 0), rgba(74, 33, 182, 0.6) 10%, rgba(74, 33, 182, 0.87) 25%, #4a21b6 50%,
+    rgba(74, 33, 182, 0.87) 75%, rgba(74, 33, 182, 0.6) 90%, rgba(74, 33, 182, 0)
+  );
+
+  min-height: calc(210 * var(--u));
+  margin: 0 calc(var(--lp-step-side) * -1);
+  padding: 0 var(--lp-step-side);
+  background: var(--lp-step-divider) bottom / 100% 1px no-repeat;
+}
+
+/* The design's middle card has no tint of its own, so the glow shows
+   through its lower half. Its heading is shaded, and a little more at the
+   very top, where the label sits. */
+.lp-step--main .lp-step__head {
+  background-color: rgba(6, 3, 20, 0.5);
+  background-image:
+    var(--lp-step-divider),
+    linear-gradient(180deg, rgba(6, 3, 20, 0.14) calc(64 * var(--u)), rgba(6, 3, 20, 0) calc(150 * var(--u)));
+  background-size: 100% 1px, 100% 100%;
+  background-position: bottom, top;
+  background-repeat: no-repeat;
+}
+
+.lp-step__name {
+  margin: 0;
+  padding-top: calc(31 * var(--u));
+  color: var(--lp-text);
+  font-size: max(18px, 24 * var(--u));
+  font-weight: 300;
+  line-height: calc(28 * var(--u));
+  letter-spacing: var(--lp-tracking);
+  text-transform: uppercase;
+}
+
+/* The number takes the place of the design's price. */
+.lp-step__figure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--u));
+  margin-top: calc(11 * var(--u));
+}
+
+.lp-step__number {
+  font-size: calc(48 * var(--u));
+  font-weight: 600;
+  line-height: calc(48 * var(--u));
+  letter-spacing: var(--lp-tracking);
+}
+
+/* The design's badge, in the card's top right corner. */
+.lp-step__pill {
+  position: absolute;
+  top: calc(23 * var(--u));
+  right: calc(23 * var(--u));
+  margin: 0;
+  padding: 0 calc(17 * var(--u));
+  border-radius: 999px;
+  background: var(--lp-step-pill);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.25),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.36);
+  font-size: max(13px, 18 * var(--u));
+  font-weight: 300;
+  line-height: calc(34 * var(--u));
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+}
+
+.lp-step__line {
+  margin: calc(27 * var(--u)) 0 0;
+  padding-bottom: calc(20 * var(--u));
+  color: var(--lp-text-bright);
+  font-size: max(15px, 18 * var(--u));
+  font-weight: 300;
+  line-height: calc(22 * var(--u));
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-step__list {
+  display: grid;
+  gap: calc(24 * var(--u));
+  margin: calc(32 * var(--u)) 0 calc(8 * var(--u));
+  padding: 0;
+  list-style: none;
+}
+
+.lp-step__list li {
+  display: flex;
+  gap: calc(26 * var(--u));
+  padding-left: calc(1 * var(--u));
+  font-size: max(15.5px, 20 * var(--u));
+  font-weight: 300;
+  line-height: calc(24 * var(--u));
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-step__list span {
+  text-wrap: pretty;
+}
+
+/* The design's own tick. */
+.lp-step__check {
+  flex: none;
+  width: calc(15 * var(--u));
+  height: calc(15.4 * var(--u));
+  margin-top: calc(4.5 * var(--u));
+}
+
+.lp-step__button {
+  flex: none;
+  height: calc(49.2 * var(--u));
+  margin-top: auto;
+  font-size: max(14px, 16 * var(--u));
+  font-weight: 400;
+}
+
+.lp-step__button--line {
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(6, 3, 20, 0.12);
+  color: var(--lp-text);
+}
+
+.lp-step__button--fill {
+  border: 1px solid var(--lp-button-solid-border);
+  background: var(--lp-button-bg);
+  color: var(--lp-button-text);
+  font-size: max(15px, 18 * var(--u));
+}
+
+@media (hover: hover) {
+  .lp-step__button--line:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--lp-text);
+  }
+
+  .lp-step__button--fill:hover {
+    box-shadow: 0 0 0 4px var(--lp-button-ring);
+  }
+}
+
+/* Smaller windows: sizes stop following the design's proportions, so that
+   text stays readable. Each card then sets its type by its own width. */
+@media (max-width: 1100px) {
+  .lp-how {
+    --u: 1px;
+    --lp-how-word: 84vw;
+    --lp-how-inset: 20px;
+  }
+
+  .lp-how__frame {
+    padding-top: 32px;
+    padding-bottom: 96px;
+  }
+
+  .lp-how__title {
+    padding-top: 72px;
+  }
+
+  .lp-how__steps {
+    column-gap: 20px;
+    width: calc(100% - 80px);
+  }
+
+  .lp-step {
+    --lp-step-radius: 33px;
+    --lp-step-side: 18px;
+
+    container-type: inline-size;
+    min-height: 560px;
+    padding-bottom: 20px;
+  }
+
+  .lp-step__head {
+    min-height: 196px;
+  }
+
+  .lp-step__name {
+    padding-top: 22px;
+    font-size: 19px;
+    line-height: 24px;
+  }
+
+  /* No room in the corner: the badge sits beside the number. */
+  .lp-step__pill {
+    position: static;
+    padding: 0 13px;
+    font-size: 15px;
+    line-height: 30px;
+  }
+
+  .lp-step__list {
+    gap: 18px;
+    margin-top: 24px;
+    margin-bottom: 24px;
+  }
+
+  .lp-step__list li {
+    gap: 14px;
+    font-size: 17px;
+    line-height: 23px;
+  }
+
+  .lp-step__check {
+    margin-top: 4px;
+  }
+
+  .lp-step__button {
+    height: 48px;
+    padding: 0 12px;
+  }
+}
+
+/* Tablets and phones: the cards stack in step order. */
+@media (max-width: 900px) {
+  .lp-how {
+    --lp-how-word: min(720px, calc(100vw - 56px));
+    --lp-how-gap: 60px;
+
+    /* One glow stretched down a tall column would light only the last card.
+       Instead each card gets the patch that sits behind it on a wide screen. */
+    background-image: none;
+  }
+
+  .lp-how__title {
+    padding-top: 56px;
+  }
+
+  .lp-how__steps {
+    /* No layer of its own, so the patches can sit under the glass painting. */
+    z-index: auto;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--lp-how-gap);
+    width: min(480px, 100% - 64px);
+  }
+
+  .lp-how__pool {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: calc(var(--lp-how-gap) * -1);
+    left: -18%;
+    display: block;
+    width: 136%;
+    background-position: center;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+
+  .lp-how__pool--1 {
+    background-image: url('data:image/png;base64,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');
+  }
+
+  .lp-how__pool--2 {
+    background-image: url('data:image/png;base64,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');
+  }
+
+  .lp-how__pool--3 {
+    background-image: url('data:image/png;base64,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');
+  }
+
+  .lp-step {
+    z-index: 1;
+    min-height: 0;
+    padding-bottom: 22px;
+  }
+
+  .lp-step__head {
+    min-height: 0;
+  }
+
+  .lp-step__name {
+    padding-top: 26px;
+    font-size: 21px;
+    line-height: 26px;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-how {
+    --lp-how-word: calc(100vw - 36px);
+    --lp-how-inset: 10px;
+  }
+
+  .lp-how__frame {
+    padding-top: 24px;
+    padding-bottom: 76px;
+  }
+
+  .lp-how__title {
+    padding-top: 48px;
+  }
+
+  .lp-how__steps {
+    width: calc(100% - 44px);
+  }
+
+  .lp-step {
+    --lp-step-radius: 25px;
+  }
+
+  .lp-step__list li {
+    font-size: 16px;
+    line-height: 22px;
+  }
+}
+
+@media (forced-colors: active) {
+  .lp-how__glass {
+    display: none;
+  }
+}
+
+/* ── FAQ ───────────────────────────────────────────────────── */
+/* Ten questions on one sheet of the same dim glass as the closed Features
+   cards. They are native expand/collapse elements, so they work by keyboard
+   and without JavaScript. */
+.lp-faq {
+  background:
+    radial-gradient(ellipse 620px 360px at 50% 56%, rgba(103, 58, 237, 0.16), rgba(103, 58, 237, 0)),
+    var(--lp-bg);
+}
+
+.lp-faq__frame {
+  padding-bottom: 112px;
+}
+
+.lp-faq__list {
+  position: relative;
+  width: min(820px, 100% - 2 * var(--lp-gutter));
+  margin: 56px auto 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--lp-glass);
+  list-style: none;
+}
+
+/* The edge, with light catching two opposite corners as on the cards. */
+.lp-faq__list::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.5)),
+    var(--lp-glass-line);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.lp-faq__item + .lp-faq__item {
+  border-top: 1px solid var(--lp-divider);
+}
+
+.lp-faq__details[open] {
+  background: rgba(113, 82, 245, 0.1);
+}
+
+.lp-faq__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 72px;
+  padding: 18px 28px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: var(--lp-tracking);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lp-faq__summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The list clips its edges, so the focus ring sits inside the row. */
+.lp-faq__summary:focus-visible {
+  outline: 2px solid var(--lp-focus);
+  outline-offset: -4px;
+}
+
+.lp-faq__question {
+  text-wrap: pretty;
+}
+
+.lp-faq__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--lp-icon-ring);
+  border-radius: 50%;
+  color: var(--lp-icon);
+  transition:
+    transform var(--lp-ease),
+    border-color var(--lp-ease),
+    color var(--lp-ease);
+}
+
+.lp-faq__details[open] .lp-faq__mark {
+  transform: rotate(45deg);
+  border-color: var(--lp-text);
+  color: var(--lp-text);
+}
+
+@media (hover: hover) {
+  .lp-faq__summary:hover {
+    background: var(--lp-hover-fill);
+  }
+
+  .lp-faq__summary:hover .lp-faq__mark {
+    border-color: var(--lp-text);
+    color: var(--lp-text);
+  }
+}
+
+.lp-faq__answer {
+  padding: 0 92px 28px 28px;
+}
+
+.lp-faq__details[open] .lp-faq__answer {
+  animation: lp-faq-reveal 0.24s ease both;
+}
+
+@keyframes lp-faq-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.lp-faq__answer p {
+  max-width: 640px;
+  margin: 0;
+  color: var(--lp-text-bright);
+  font-size: 18px;
+  line-height: 26px;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.lp-faq__link {
+  text-decoration: underline;
+  text-decoration-color: var(--lp-icon);
+  text-underline-offset: 3px;
+}
+
+.lp-page .lp-faq__link:focus-visible {
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .lp-faq__link:hover {
+    text-decoration-color: var(--lp-text);
+  }
+}
+
+.lp-faq__more {
+  margin: 32px var(--lp-gutter) 0;
+  color: var(--lp-text-bright);
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .lp-faq__list {
+    margin-top: 44px;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-faq__frame {
+    padding-bottom: 72px;
+  }
+
+  .lp-faq__list {
+    margin-top: 36px;
+  }
+
+  .lp-faq__summary {
+    gap: 16px;
+    min-height: 64px;
+    padding: 14px 16px 14px 20px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .lp-faq__mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .lp-faq__answer {
+    padding: 0 20px 22px;
+  }
+
+  .lp-faq__answer p {
+    font-size: 17px;
+    line-height: 24px;
+  }
+}
+
+@media (forced-colors: active) {
+  .lp-faq__list::after {
+    display: none;
+  }
+
+  .lp-faq__list {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* ── Final call to action ──────────────────────────────────── */
+/* His grid and violet glow come from an inline SVG: the lines are drawn white
+   in a mask, and a blurred violet ellipse shows through them, so the lines
+   glow near the middle and fade towards the edges. */
+.lp-final {
+  position: relative;
+  overflow: hidden;
+  background: var(--lp-bg);
+}
+
+.lp-final__grid {
+  position: absolute;
+  top: calc(50% - 252px);
+  /* Wider than 1100px the 11 columns stretch with the page; below it the
+     grid keeps its size and is cropped on both sides. */
+  left: min(0px, calc((100% - 1100px) / 2));
+  width: max(100%, 1100px);
+  height: 504px;
+  pointer-events: none;
+}
+
+.lp-final__frame {
+  position: relative;
+  padding: clamp(56px, 6.875vw, 99px) var(--lp-gutter) clamp(48px, 3.75vw, 54px);
+  text-align: center;
+}
+
+/* The words are drawn in layers. The top layer is white fading to grey. Under
+   it sits a 1px outline outside the letters that runs the other way, grey at
+   the top and white at the bottom. A browser can't fill an outline with a
+   gradient, so that is a grey outline with a white copy faded in over it. The
+   outline layers are generated text, so find-in-page and screen readers only
+   meet the words once. */
+.lp-final__title {
+  --lp-final-size: min(100px, calc((100vw - 2 * var(--lp-gutter)) / 8.3));
+  position: relative;
+  margin: 0;
+  font-size: var(--lp-final-size);
+  font-weight: 800;
+  font-variation-settings: 'opsz' 14;
+  line-height: 1;
+  letter-spacing: var(--lp-tracking);
+  white-space: nowrap;
+}
+
+/* The trailing letter-spacing pulls the words right of centre; this puts them
+   where the design has them (measured against his export). */
+.lp-final__fill > span,
+.lp-final__stroke::before,
+.lp-final__stroke::after {
+  padding-right: 0.05em;
+}
+
+/* The gradient only paints inside its box, and the descender of the "g" hangs
+   below the second line. So the box is 0.15em taller (pulled back with a
+   negative margin), and the gradient stays put and then continues as grey. */
+.lp-final__fill {
+  position: relative;
+  display: block;
+  padding-bottom: 0.15em;
+  margin-bottom: -0.15em;
+  background-image: linear-gradient(180deg, #ffffff 0, #d4d4d4 calc(100% - 0.15em), #d4d4d4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lp-final__fill > span {
+  display: block;
+}
+
+.lp-final__stroke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lp-final__stroke::before,
+.lp-final__stroke::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0 0 -0.15em;
+  color: transparent;
+  white-space: pre;
+  -webkit-text-stroke: 0.02em #d4d4d4;
+}
+
+.lp-final__stroke::after {
+  -webkit-text-stroke-color: #ffffff;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000000 calc(100% - 0.15em), #000000 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000000 calc(100% - 0.15em), #000000 100%);
+}
+
+/* The pill from the design, with its violet edge and soft inner glow. */
+.lp-final__pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: clamp(24px, 2.4306vw, 35px) auto 0;
+  padding: 9px;
+  border: 2px solid #7152f5;
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.15);
+  box-shadow: 0 0 100px rgba(0, 0, 0, 0.2);
+}
+
+/* The glow sits over the buttons too, as in the design. */
+.lp-final__pill::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: inset 0 0 40px rgba(154, 139, 250, 0.5);
+  pointer-events: none;
+}
+
+.lp-final__note {
+  margin: 20px 0 0;
+  color: var(--lp-text-bright);
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: var(--lp-tracking);
+}
+
+@media (max-width: 480px) {
+  .lp-final__pill {
+    width: 100%;
+  }
+
+  .lp-final__pill .lp-button {
+    flex: 1 1 auto;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}
+
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .lp-final__fill {
+    color: #ffffff;
+  }
+
+  .lp-final__stroke {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .lp-final__grid,
+  .lp-final__stroke {
+    display: none;
+  }
+
+  .lp-final__fill {
+    background: none;
+    color: CanvasText;
+  }
+
+  .lp-final__pill::after {
+    display: none;
+  }
+}
+
+/* ── Footer ────────────────────────────────────────────────── */
+/* The two colours the design gives the small print are variables, so they can
+   be changed in one place: #3e1d95 icons and #7152f5 "Join Us". */
+.lp-footer {
+  --lp-footer-bg: #0b0523;
+  /* Lighter than the design's #3e1d95 and #7152f5, which measure 1.7 and 4.0 to 1 on this
+     background. This violet is 7 to 1. */
+  --lp-footer-icon: #9a8bfa;
+  --lp-footer-icon-hover: #ebe9fe;
+  --lp-footer-join: #9a8bfa;
+  background: var(--lp-footer-bg);
+}
+
+.lp-footer__frame {
+  max-width: var(--lp-max-width);
+  margin: 0 auto;
+  padding: 36px var(--lp-gutter);
+}
+
+.lp-footer__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 48px 64px;
+  /* Puts the bottom row where the design has it. */
+  min-height: 413.8px;
+}
+
+.lp-footer__about {
+  flex: 0 1 540px;
+  min-width: 0;
+}
+
+.lp-footer .lp-brand {
+  width: fit-content;
+}
+
+.lp-footer__tagline {
+  margin: 32.4px 0 0 0.5px;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 48px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-footer__tagline > span {
+  display: block;
+}
+
+.lp-footer__blurb {
+  margin: 15.3px 0 0 0.5px;
+  max-width: 506px;
+  color: var(--lp-text-bright);
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 24px;
+  letter-spacing: var(--lp-tracking);
+  text-wrap: pretty;
+}
+
+.lp-footer__nav {
+  display: flex;
+  flex: none;
+  gap: clamp(40px, calc((100vw - 1100px) * 0.3 + 40px), 130px);
+}
+
+.lp-footer__heading {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-footer__list {
+  margin-top: 31px;
+}
+
+.lp-footer__list li + li {
+  margin-top: 30px;
+}
+
+/* 24px of text, with a 44px area to tap. */
+.lp-footer__link {
+  display: inline-block;
+  margin: -10px 0;
+  padding: 10px 0;
+  color: var(--lp-text-bright);
+  font-size: 18px;
+  font-weight: 300;
+  line-height: 24px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-footer__bottom {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px 32px;
+}
+
+.lp-footer__copy {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-footer__fine {
+  margin: 8px 0 0;
+  color: var(--lp-text-muted);
+  font-size: 16px;
+  font-weight: 300;
+  line-height: 22px;
+  letter-spacing: var(--lp-tracking);
+}
+
+.lp-footer__social {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+}
+
+.lp-footer__join {
+  margin: 0 20px 0 0;
+  white-space: nowrap;
+  color: var(--lp-footer-join);
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+
+.lp-footer__icons {
+  display: flex;
+  gap: 10px;
+  /* The last icon's box ends past the gutter, so its glyph lines up with the text above. */
+  margin-right: -10px;
+}
+
+.lp-footer__icon-link {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--lp-footer-icon);
+}
+
+.lp-footer__icon {
+  display: block;
+  width: 19.5px;
+  height: 19.5px;
+}
+
+.lp-footer__icon--x {
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .lp-footer__link:hover {
+    color: var(--lp-text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .lp-footer__icon-link:hover {
+    color: var(--lp-footer-icon-hover);
+  }
+
+  .lp-footer .lp-brand:hover {
+    opacity: 0.85;
+  }
+}
+
+@media (max-width: 1100px) {
+  .lp-footer__top {
+    flex-wrap: wrap;
+    min-height: 0;
+    margin-bottom: 56px;
+  }
+}
+
+@media (max-width: 720px) {
+  .lp-footer__top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 40px;
+    margin-bottom: 40px;
+  }
+
+  .lp-footer__about {
+    flex: none;
+  }
+
+  .lp-footer__tagline {
+    margin-top: 28px;
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .lp-footer__blurb {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .lp-footer__nav {
+    flex-wrap: wrap;
+    gap: 36px 56px;
+  }
+
+  .lp-footer__bottom {
+    flex-direction: column;
+  }
+
+  /* Five 44px icons and the label need more than a phone is wide: the icons drop below. */
+  .lp-footer__social {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
+  .lp-footer__join {
+    margin-right: 12px;
+  }
+
+  .lp-footer__icons {
+    flex-wrap: wrap;
+    margin-right: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .lp-footer__icon-link {
+    color: LinkText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-page *,
+  .lp-page *::before,
+  .lp-page *::after {
+    transition: none !important;
+  }
+
+  .lp-page .lp-hub__light,
+  .lp-page .lp-hub__toggle {
+    display: none;
+  }
+
+  .lp-page .lp-faq__details[open] .lp-faq__answer {
+    animation: none;
+  }
+}

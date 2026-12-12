@@ -8,6 +8,7 @@ import './styles/theme.css'
 
 import App from './App'
 import { installTooltipController } from './hooks/useAppTooltip'
+import { APP_TITLE } from './lib/appTitle'
 
 // Apply the saved theme to <html> before React mounts, so there's zero
 // flash of the wrong theme on load.
@@ -21,6 +22,9 @@ import { installTooltipController } from './hooks/useAppTooltip'
 // The one delegated tooltip controller — see hooks/useAppTooltip.js. Installed
 // once for the whole app, so no component ever binds tooltip listeners itself.
 installTooltipController()
+
+// index.html carries the landing page's title for link previews; every other page keeps the app's own.
+if (window.location.pathname !== '/') document.title = APP_TITLE
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

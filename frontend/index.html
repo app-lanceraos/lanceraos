@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LanceraOS</title>
+    <title>LanceraOS | Run Your Freelance Business From One Place</title>
+    <meta name="description" content="Proposals, contracts, invoices, payments and tax estimates in one place, for freelancers in Pakistan with clients abroad.">
+
+    <!-- "/" for a visitor with no session is the dark landing page: paint its colour before the app's JavaScript arrives.
+         The landing page takes this class off when it draws itself. -->
+    <script>
+      if (location.pathname === '/' && !/(^|; )lanceraos_has_session=/.test(document.cookie)) document.documentElement.classList.add('lp-boot')
+    </script>
+    <style>html.lp-boot, html.lp-boot body { background: #060314; }</style>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,19 +20,27 @@
       rel="stylesheet"
     />
 
-    <link rel="icon" type="image/svg+xml" href="/public/favicon.svg" sizes="any">
-    <link rel="icon" type="image/png" sizes="32x32" href="/public/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="/public/favicon-16x16.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/public/apple-touch-icon.png">
-    <link rel="shortcut icon" href="/public/favicon.ico">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
-    <link rel="manifest" href="/public/site.webmanifest">
+    <link rel="manifest" href="/site.webmanifest">
     <meta name="apple-mobile-web-app-title" content="LanceraOS" />
-    
-    <meta name="description" content="The operating system for freelancers">
-    <meta property="og:title" content="LanceraOS">
-    <meta property="og:description" content="The operating system for freelancers">
-    <meta property="og:url" content="https://lanceraos.com">
+
+    <!-- Link preview (WhatsApp, Facebook, LinkedIn, X, iMessage, Slack). Scrapers do not run JavaScript, so these are static;
+         og:url and the canonical link are only right for "/", so the landing page adds them itself. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="LanceraOS">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:title" content="LanceraOS | Run Your Freelance Business From One Place">
+    <meta property="og:description" content="Proposals, contracts, invoices, payments and tax estimates in one place, for freelancers in Pakistan with clients abroad.">
+    <meta property="og:image" content="https://lanceraos.com/og-image.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="LanceraOS logo above the headline: Run Your Freelance Business From one place.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image:alt" content="LanceraOS logo above the headline: Run Your Freelance Business From one place.">
   </head>
   <body>
     <div id="root"></div>
