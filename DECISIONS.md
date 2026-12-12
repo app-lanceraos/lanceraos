@@ -17096,3 +17096,45 @@ overdue", because `days_overdue` is 0 for that status. The frontend offers the a
 invoice by its total); skipping the send when nothing is outstanding (rejected here: it changes who is emailed, which belongs with the
 eligibility gap above).
 
+---
+
+## Date: 12 December 2026 (Prompt FIX-2) — a formal notice only for an unpaid invoice; part-paid amounts in four more places
+
+**The problems** (all found while writing FIX-1's report, confirmed again in the code here).
+- **A. A formal notice could be sent for a paid or cancelled invoice.** `invoice_send_formal_notice` checked `confirm`, the rate
+  limit, the business setting and `escalation_required or status == 'bad_debt'`, never the current status. `escalation_required` is
+  set once by the daily task and never cleared. A client who paid after an invoice escalated could be sent "FORMAL NOTICE OF OVERDUE
+  PAYMENT". The invoice panel offered the menu item, and showed the red "severely overdue" banner, in the same cases.
+- **B. A formal notice for a `bad_debt` invoice said "0 days overdue"**, because `Invoice.days_overdue` is 0 for that status.
+- **C. A part payment was still left out in three places:** the escalation email to the freelancer (total, "with no payment"); the
+  send email when used by Resend (total only); the client portal's Overview "needs attention" row (total only).
+- **D.** The formal notice's plain text on a part-paid invoice had two brackets in a row.
+
+**Decisions.**
+- **One server rule, mirrored by name.** `FORMAL_NOTICE_STATUSES` (`ACTIVE_STATUSES` plus `bad_debt`) and
+  `formal_notice_status_allows()` in `apps/invoices/views.py`. Any other status answers 400 "A formal notice can only be sent for an
+  invoice that is still unpaid.", before anything is built or sent. The order of the earlier checks is unchanged.
+  `canSendFormalNotice()` in `frontend/src/pages/invoiceHelpers.js` mirrors it, escalation condition included.
+- **The red banner shows only for `sent`, `viewed` and `partially_paid`.** So a `bad_debt` invoice no longer shows it (and with it
+  the banner's "Dismiss"); its "Formal Notice" item in the More menu is unchanged.
+- **`escalation_required` stays a permanent historical record** and is not cleared; the daily task is unchanged. The rule reads the
+  current status instead. Undoing the payment on a paid invoice makes the notice available again, which is right.
+- **The formal notice computes its day count from the due date** (`max(0, today - due_date)`, 0 without a due date). For `sent`,
+  `viewed` and `partially_paid` that is the same number as `days_overdue`. The property and its other callers are unchanged.
+- **Wording, only when something was paid.** Escalation: `({paid} already received, {outstanding} still unpaid)` after "for
+  {total}", and "without being paid in full" instead of "with no payment". Send/Resend: the same clause after the amount in the plain
+  text, and "Already received" and "Still unpaid" rows under the details table; the subject is unchanged. Formal notice plain text:
+  `for {total} (due {due}; {paid} already received, {outstanding} still unpaid) remains unpaid`.
+- With nothing paid, the three edited builders produce byte-identical output for a `sent` invoice, pinned by
+  `apps/invoices/tests/golden_fix2_emails_unpaid.json` (captured before the edit). A first send can never be part-paid: `/send/` only
+  accepts `created`, and recording any payment moves the invoice out of `created`.
+- **Portal:** the needs-attention row carries `outstanding_amount` (the one new field on that allowlist), shows it as the amount, and
+  adds "of {total}" when it is smaller. Without the field (an older backend) the row shows the total, as before.
+
+**Not changed.** The invoice PDF's frozen "Total due"; the portal's recent-invoices and invoice lists, which show the invoice's value;
+every figure that already uses the outstanding amount; the reminder schedule; the daily task; `Invoice.days_overdue`; the
+`escalation_required` lifecycle; the Terms and Privacy Policy. No migration, no dependency, no variable, no new task.
+
+**Alternatives considered.** Clearing `escalation_required` when an invoice is paid (rejected: it is the record that the invoice did
+escalate, and an undone payment would lose it); changing `days_overdue` to count for `bad_debt` (rejected: it drives lists, filters
+and the reminder task).

@@ -55,8 +55,8 @@ class PortalOverviewNeedsAttentionSerializer(serializers.Serializer):
     computed value, then serialize it like any other attribute" pattern
     DRF's own plain Serializer supports natively. Deliberately a small,
     explicit allowlist — id/invoice_number/portal_view_url/currency/
-    total/due_date/reasons only, per this module's own docstring
-    discipline — never InvoiceListSerializer/InvoiceDetailSerializer,
+    total/outstanding_amount/due_date/reasons only, per this module's own
+    docstring discipline — never InvoiceListSerializer/InvoiceDetailSerializer,
     which carry freelancer-only internals.
     """
     id = serializers.UUIDField()
@@ -64,6 +64,7 @@ class PortalOverviewNeedsAttentionSerializer(serializers.Serializer):
     portal_view_url = serializers.CharField()
     currency = serializers.CharField()
     total = serializers.DecimalField(max_digits=12, decimal_places=2)
+    outstanding_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     due_date = serializers.DateField()
     reasons = serializers.ListField(child=serializers.CharField())
 

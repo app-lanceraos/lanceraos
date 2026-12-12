@@ -12,7 +12,7 @@
 //   { freelancer: {business_name, logo}, client_name,
 //     balances: [{currency, outstanding, paid}],
 //     needs_attention: [{id, invoice_number, portal_view_url, currency,
-//                         total, due_date, reasons: [...]}],
+//                         total, outstanding_amount, due_date, reasons: [...]}],
 //     recent_invoices: [...PortalInvoiceListSerializer fields] }
 import { CheckCircle2, Inbox } from 'lucide-react'
 
@@ -46,6 +46,10 @@ function ReasonBadge({ reason }) {
 }
 
 function NeedsAttentionRow({ invoice }) {
+  // What is still owed, not the invoice's value. The fallback is for a
+  // backend that does not send outstanding_amount yet.
+  const owed = invoice.outstanding_amount ?? invoice.total
+  const partPaid = Number(owed) < Number(invoice.total)
   return (
     <a
       href={invoice.portal_view_url}
@@ -64,9 +68,16 @@ function NeedsAttentionRow({ invoice }) {
         <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: NAVY, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {invoice.invoice_number || '(unnumbered)'}
         </p>
-        <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: NAVY, whiteSpace: 'nowrap', flexShrink: 0 }}>
-          {formatMoney(invoice.total, invoice.currency)}
-        </p>
+        <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: NAVY }}>
+            {formatMoney(owed, invoice.currency)}
+          </p>
+          {partPaid && (
+            <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: MUTED_TEXT }}>
+              of {formatMoney(invoice.total, invoice.currency)}
+            </p>
+          )}
+        </div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {invoice.reasons.map((reason) => <ReasonBadge key={reason} reason={reason} />)}

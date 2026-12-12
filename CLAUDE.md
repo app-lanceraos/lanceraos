@@ -1202,7 +1202,8 @@ Step 17, Escalation + Formal Notice: confirmed `escalation_required` was already
 by Step 10's reminder task — only the notification handler was missing, now built
 (`invoice_escalation_required`, bell+email); `POST /invoices/<pk>/dismiss-escalation/` clears the
 prompt without erasing the historical flag; Formal Notice (`POST /invoices/<pk>/send-formal-notice/`,
-manual-only, `confirm:true`, gated on `escalation_required OR status='bad_debt'`) is a real, distinct
+manual-only, `confirm:true`, gated on `escalation_required OR status='bad_debt'`, and since 12 December 2026 only while the
+invoice is still `sent`/`viewed`/`partially_paid`/`bad_debt`) is a real, distinct
 firmer-toned email reusing the same send-email routing chain, trackable via a new
 `Invoice.formal_notice_sent_at` (never blocks a deliberate re-send) and a real, enforced
 `FreelancerProfile.formal_notice_enabled` kill switch (checked server-side, not just hidden in the
@@ -2072,7 +2073,9 @@ Key API endpoints — apps/invoices/ Escalation + Formal Notice (built, real —
 - POST /api/invoices/{id}/dismiss-escalation/ (clears the PROMPT only — escalation_required itself,
   the historical fact, is never reset; idempotent)
 - POST /api/invoices/{id}/send-formal-notice/ (manual-only, confirm:true, gated on
-  escalation_required OR status='bad_debt'; a real, distinct, firmer-toned email reusing the same
+  escalation_required OR status='bad_debt', AND on the CURRENT status being sent, viewed, partially_paid or bad_debt — 12 December
+  2026, formal_notice_status_allows(); escalation_required is never cleared, so a paid or cancelled invoice is otherwise refused
+  only by this; a real, distinct, firmer-toned email reusing the same
   send-email routing chain every other invoice email uses; tracked via formal_notice_sent_at, never
   blocks a deliberate re-send; a real, server-enforced FreelancerProfile.formal_notice_enabled kill
   switch, not just hidden client-side — Settings > Business's "Invoicing Defaults" card. A successful

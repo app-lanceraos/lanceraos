@@ -91,9 +91,9 @@ def _fmt_money(amount, currency):
 
 def _overdue_amounts(invoice):
     """
-    (total, already paid, still unpaid, anything paid?) for the reminders and
-    the formal notice: what a client is asked to pay is the outstanding
-    amount, never the invoice total once part of it has been received.
+    (total, already paid, still unpaid, anything paid?) for every email that
+    asks about money: what is owed is the outstanding amount, never the
+    invoice total once part of it has been received.
     """
     return (
         _fmt_money(invoice.total, invoice.currency),
@@ -133,10 +133,25 @@ def _html_wrapper(body_html):
 </html>"""
 
 
+def _invoice_amount_row(label, value, size, weight):
+    """One extra line under the send email's Invoice/Amount/Due table, in that table's own cell styles."""
+    return f'\n  <tr><td style="padding:10px 16px;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;border-top:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">{label}</td><td colspan="2" style="padding:10px 16px;font-size:{size};font-weight:{weight};color:#1e293b;border-top:1px solid #e2e8f0;">{value}</td></tr>'
+
+
 def build_invoice_send_email(invoice):
-    """Subject/HTML/plain-text for the real /send/ action. Returns (subject, html, plain)."""
+    """
+    Subject/HTML/plain-text for /send/ and /resend/. Returns (subject, html, plain).
+
+    Only a Resend can reach a part-paid invoice; it then also says what was
+    received and what is still unpaid.
+    """
     sender = sender_display_name(invoice.user, getattr(invoice.user, "profile", None))
-    amount = _fmt_money(invoice.total, invoice.currency)
+    amount, paid, outstanding, has_paid = _overdue_amounts(invoice)
+    part_paid = f' ({paid} already received, {outstanding} still unpaid)' if has_paid else ''
+    paid_rows = (
+        _invoice_amount_row('Already received', paid, '14px', '600')
+        + _invoice_amount_row('Still unpaid', outstanding, '16px', '800')
+    ) if has_paid else ''
     due = invoice.due_date.strftime('%d %b %Y') if invoice.due_date else '—'
 
     subject = f'Invoice {invoice.invoice_number} from {sender}'
@@ -153,7 +168,7 @@ def build_invoice_send_email(invoice):
     <td style="padding:12px 16px;font-size:14px;font-weight:600;color:#1e293b;border-right:1px solid #e2e8f0;">{invoice.invoice_number}</td>
     <td style="padding:12px 16px;font-size:16px;font-weight:800;color:#00c896;border-right:1px solid #e2e8f0;">{amount}</td>
     <td style="padding:12px 16px;font-size:14px;font-weight:600;color:#dc2626;">{due}</td>
-  </tr>
+  </tr>{paid_rows}
 </table>
 <p style="margin:0 0 16px;font-size:13px;color:#64748b;line-height:1.6;">
   The invoice PDF is attached to this email.<br/>Reply to this email if you have any questions.
@@ -167,7 +182,7 @@ def build_invoice_send_email(invoice):
 
     plain = (
         f'Invoice from {sender}\n\nHi {invoice.client_name},\n\n'
-        f'Invoice: {invoice.invoice_number}\nAmount:  {amount}\nDue:     {due}\n\n'
+        f'Invoice: {invoice.invoice_number}\nAmount:  {amount}{part_paid}\nDue:     {due}\n\n'
         f'PDF attached. Reply to this email with any questions.\n\n'
         f'View Invoice Online: {invoice.portal_view_url}\n\n{sender}\n{invoice.user.email}'
     )
@@ -290,13 +305,17 @@ def build_formal_notice_email(invoice):
 
     "Amount Owed" is the outstanding amount. On a part-paid invoice the
     total gets its own row below it, and the plain text states both.
+
+    The day count is computed from the due date here, not read from
+    invoice.days_overdue: that property is 0 for bad_debt, which can
+    receive this notice.
     """
     sender = sender_display_name(invoice.user, getattr(invoice.user, 'profile', None))
     total, paid, outstanding, has_paid = _overdue_amounts(invoice)
-    part_paid = f' ({paid} already received, {outstanding} still unpaid)' if has_paid else ''
     total_row = _invoice_total_row(total) if has_paid else ''
     due = invoice.due_date.strftime('%d %b %Y') if invoice.due_date else '—'
-    days = invoice.days_overdue
+    days = max(0, (timezone.now().date() - invoice.due_date).days) if invoice.due_date else 0
+    due_note = f'due {due}; {paid} already received, {outstanding} still unpaid' if has_paid else f'due {due}'
 
     subject = f'Formal Notice — Invoice {invoice.invoice_number} ({days} days overdue)'
     body = f"""
@@ -318,7 +337,7 @@ as soon as possible — we would rather resolve this directly.</p>
 <p style="margin:0 0 16px;"><a href="{invoice.portal_view_url}" style="color:#00c896;font-weight:600;text-decoration:none;">View Invoice &amp; Respond &rarr;</a></p>
 <p style="margin:0;font-size:13px;color:#64748b;">{sender} &bull; <a href="mailto:{invoice.user.email}" style="color:#1a3a5c;">{invoice.user.email}</a></p>"""
     plain = (
-        f'FORMAL NOTICE: Invoice {invoice.invoice_number} for {total}{part_paid} (due {due}) remains unpaid and is '
+        f'FORMAL NOTICE: Invoice {invoice.invoice_number} for {total} ({due_note}) remains unpaid and is '
         f'{days} days overdue. Immediate payment is required.\n\n'
         f'Respond via the invoice thread: {invoice.portal_view_url}\n\n{sender}\n{invoice.user.email}'
     )
@@ -347,17 +366,19 @@ def build_invoice_acknowledged_email(invoice):
 
 
 def build_escalation_required_email(invoice):
-    amount = _fmt_money(invoice.total, invoice.currency)
+    amount, paid, outstanding, has_paid = _overdue_amounts(invoice)
+    part_paid = f' ({paid} already received, {outstanding} still unpaid)' if has_paid else ''
+    unsettled = 'without being paid in full' if has_paid else 'with no payment'
     subject = f'Action needed — Invoice {invoice.invoice_number} is severely overdue'
     body = f"""
 <p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#dc2626;">Invoice needs your attention</p>
 <p style="margin:0 0 16px;font-size:13px;color:#334155;line-height:1.7;">
-Invoice <strong>{invoice.invoice_number}</strong> for <strong>{amount}</strong> is now {invoice.days_overdue} days
-overdue and has gone through the full reminder schedule with no payment. Consider following up directly, or
+Invoice <strong>{invoice.invoice_number}</strong> for <strong>{amount}</strong>{part_paid} is now {invoice.days_overdue} days
+overdue and has gone through the full reminder schedule {unsettled}. Consider following up directly, or
 sending a Formal Notice from the invoice.</p>"""
     plain = (
-        f'Invoice {invoice.invoice_number} for {amount} is {invoice.days_overdue} days overdue and has gone '
-        f'through the full reminder schedule with no payment. Consider a Formal Notice.'
+        f'Invoice {invoice.invoice_number} for {amount}{part_paid} is {invoice.days_overdue} days overdue and has gone '
+        f'through the full reminder schedule {unsettled}. Consider a Formal Notice.'
     )
     return subject, _html_wrapper(body), plain
 

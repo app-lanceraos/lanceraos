@@ -79,7 +79,7 @@ import {
   PAYMENT_SOURCE_OPTIONS, RECURRING_INTERVAL_OPTIONS, REMINDERS_HIDDEN_STATUSES, UNDO_CONFIRMATION_AGE_DAYS,
   ACTIVE_STATUSES, DUE_DATE_HIDDEN_STATUSES, NO_PAYMENT_STATUSES,
   canCancelInvoice, canDeleteInvoice, canMarkInvoiceBadDebt, canPauseResumeRecurring,
-  canRefundInvoice, canResendInvoice, canUndoInvoicePayment, findLastPaymentEvent,
+  canRefundInvoice, canResendInvoice, canSendFormalNotice, canUndoInvoicePayment, findLastPaymentEvent,
   daysSince, dueDateCountdown, getSendBannerCopy, invoiceToForm, timelineDotColor, timelineLabel, todayInPlatformTimezone,
 } from '@/pages/invoiceHelpers'
 
@@ -490,7 +490,7 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
     if (canMarkInvoiceBadDebt(invoice)) {
       moreMenuItems.push({ key: 'bad_debt', label: 'Mark Bad Debt', Icon: ShieldAlert, danger: true, onClick: () => setModal({ kind: 'bad_debt' }) })
     }
-    if ((invoice.escalation_required || invoice.status === 'bad_debt') && formalNoticeEnabled) {
+    if (canSendFormalNotice(invoice) && formalNoticeEnabled) {
       moreMenuItems.push({ key: 'formal_notice', label: 'Formal Notice', Icon: Gavel, danger: true, onClick: () => setModal({ kind: 'formal_notice' }) })
     }
     // canDeleteInvoice(invoice) covers draft+created, but this branch only
@@ -554,13 +554,13 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
 
           <RemindersOffBanner invoice={invoice} busy={busy} onTurnOn={handleToggleReminders} />
 
-          {invoice.escalation_required && !invoice.escalation_dismissed && (
+          {invoice.escalation_required && !invoice.escalation_dismissed && ACTIVE_STATUSES.includes(invoice.status) && (
             <FosAlert type="error" style={{ marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span>This invoice is severely overdue and has gone through the full reminder schedule.</span>
                 <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                   <button onClick={handleDismissEscalation} disabled={busy} className="fos-btn fos-btn-ghost" style={{ fontSize: '0.72rem' }}>Dismiss</button>
-                  {formalNoticeEnabled && (
+                  {formalNoticeEnabled && canSendFormalNotice(invoice) && (
                     <button onClick={() => setModal({ kind: 'formal_notice' })} disabled={busy} className="fos-btn fos-btn-danger" style={{ fontSize: '0.72rem' }}>
                       <Gavel size={12} /> Send Formal Notice
                     </button>

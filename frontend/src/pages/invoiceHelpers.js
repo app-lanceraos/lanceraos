@@ -177,6 +177,15 @@ export function canResendInvoice(invoice) {
   return ACTIVE_STATUSES.includes(invoice.status)
 }
 
+// Mirrors apps/invoices/views.py's invoice_send_formal_notice: the invoice
+// must have escalated or be bad debt, AND still be unpaid right now
+// (formal_notice_status_allows). escalation_required is never cleared, so
+// on its own it is also true of an invoice the client has since paid.
+export function canSendFormalNotice(invoice) {
+  const stillUnpaid = ACTIVE_STATUSES.includes(invoice.status) || invoice.status === 'bad_debt'
+  return stillUnpaid && (!!invoice.escalation_required || invoice.status === 'bad_debt')
+}
+
 export function canCancelInvoice(invoice) {
   return ACTIVE_STATUSES.includes(invoice.status)
 }

@@ -639,6 +639,62 @@ It must show:
 
 Rollback: redeploy the previous image to both services. Nothing is migrated.
 
+## 7u. Formal notice only for unpaid invoices; part-paid amounts (12 December 2026, Prompt FIX-2) **[U]**
+
+What ships: the server refuses a formal notice for an invoice that is paid, cancelled, refunded, draft or only finalised (400, "A
+formal notice can only be sent for an invoice that is still unpaid."), and the invoice panel no longer offers it or shows the
+"severely overdue" banner for those. A formal notice for a bad-debt invoice states the real day count. The escalation email, the
+Resend email and the portal's Overview "needs attention" row state what is still unpaid on a part-paid invoice. An invoice with
+nothing paid gets the same emails as before. **No migration, no new dependency, no new variable, no new task.**
+
+1. Restart **both the web service and the Celery worker**. The escalation email is built in the notification handler of whichever
+   process sent reminder 4: the worker for the daily task, the web service for a manual "Send Reminder". Beat needs no restart. On
+   the Appendix D stack: from `deploy/`, `docker compose up -d --build web worker`.
+2. Then deploy Vercel. Either order is safe: an old frontend ignores the new field, and the new portal row shows the total, as
+   before, when an old backend does not send it. Web first is preferred, so the server is already refusing while an open tab still
+   offers the action.
+
+This release changes the expected plain text of 7t's smoke test item 3: it now reads `FORMAL NOTICE: Invoice SMOKE-FIX1 for
+$1,000.00 (due <date>; $600.00 already received, $400.00 still unpaid) remains unpaid and is 35 days overdue. Immediate payment is
+required.`
+
+Smoke test 1, on a **development** database. Everything happens inside a transaction that is rolled back, and nothing is sent (both
+requests are refused before any email is built). It needs one active user.
+
+```bash
+python manage.py shell <<'EOF'
+from datetime import date, timedelta
+from decimal import Decimal
+from django.db import transaction
+from rest_framework.test import APIRequestFactory, force_authenticate
+from apps.users.models import User
+from apps.invoices.models import Invoice
+from apps.invoices.views import invoice_send_formal_notice
+
+with transaction.atomic():
+    user = User.objects.filter(is_active=True, profile__formal_notice_enabled=True).first()
+    for status in ('paid', 'cancelled'):
+        inv = Invoice.objects.create(
+            user=user, invoice_number=f'SMOKE-FIX2-{status}', client_name='Smoke Test', client_email='smoke@example.com',
+            currency='USD', status=status, total=Decimal('100'), due_date=date.today() - timedelta(days=35),
+            escalation_required=True,
+        )
+        request = APIRequestFactory().post('/', {'confirm': True}, format='json')
+        force_authenticate(request, user=user)
+        response = invoice_send_formal_notice(request, pk=inv.pk)
+        print(status, response.status_code, response.data)
+    transaction.set_rollback(True)
+EOF
+```
+
+It must show `paid 400 {'error': 'A formal notice can only be sent for an invoice that is still unpaid.'}` and the same line for
+`cancelled`.
+
+Smoke test 2, in a browser: sign in to the client portal as a client who has an overdue, part-paid invoice. On Overview, under "Needs
+Your Attention", that row shows the amount still unpaid and, under it, "of" the invoice total.
+
+Rollback: redeploy the previous images to web and worker, and the previous Vercel deployment. Nothing is migrated.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

@@ -1509,6 +1509,18 @@ def invoice_dismiss_escalation(request, pk):
     return Response(InvoiceListSerializer(invoice).data)
 
 
+# Who may receive a formal notice, by the invoice's CURRENT status.
+# escalation_required is never cleared, so on its own it would let a notice
+# reach a client who has since paid. canSendFormalNotice in
+# frontend/src/pages/invoiceHelpers.js mirrors this rule.
+FORMAL_NOTICE_STATUSES = (*ACTIVE_STATUSES, 'bad_debt')
+
+
+def formal_notice_status_allows(invoice):
+    """True while the invoice is still unpaid and was delivered: sent, viewed, partially paid or bad debt."""
+    return invoice.status in FORMAL_NOTICE_STATUSES
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def invoice_send_formal_notice(request, pk):
@@ -1517,7 +1529,10 @@ def invoice_send_formal_notice(request, pk):
     action, gated behind the SAME severity threshold the escalation
     prompt itself uses (escalation_required, regardless of whether it
     was later dismissed — dismissing the PROMPT doesn't mean the
-    invoice stopped being severely overdue) OR status='bad_debt'.
+    invoice stopped being severely overdue) OR status='bad_debt'. On top
+    of that the invoice must still be unpaid NOW
+    (formal_notice_status_allows): paid, cancelled, refunded, draft and
+    created are refused, whatever escalation_required says.
     Requires confirm:true given the seriousness, matching every other
     action in this app that has real, hard-to-undo real-world
     consequences (send/mark-sent/refund).
@@ -1564,6 +1579,12 @@ def invoice_send_formal_notice(request, pk):
     if not (invoice.escalation_required or invoice.status == 'bad_debt'):
         return Response(
             {'error': 'A formal notice can only be sent once an invoice has escalated (severely overdue) or is marked bad debt.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not formal_notice_status_allows(invoice):
+        return Response(
+            {'error': 'A formal notice can only be sent for an invoice that is still unpaid.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
