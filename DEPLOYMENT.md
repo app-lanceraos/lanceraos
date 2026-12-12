@@ -587,6 +587,58 @@ Smoke tests, once both are live:
 
 Rollback: set the variable to `False` and restart; or redeploy the previous images. Nothing is migrated.
 
+## 7t. Reminders state the outstanding amount (12 December 2026, Prompt FIX-1) **[U]**
+
+What ships: the overdue reminders (levels 1 to 4) and the formal notice state what is still unpaid on a part-paid invoice, not the
+invoice total. An invoice with nothing paid gets exactly the same email as before. **No migration, no new dependency, no new variable,
+no new task, no frontend deploy.**
+
+Restart **both the web service and the Celery worker**: the automatic reminders are built in the worker, the manual "Send Reminder"
+and "Formal Notice" actions in the web service. Until the worker restarts, automatic reminders still state the total. The Beat
+schedule is unchanged, so Beat needs no restart. On the Appendix D stack: from `deploy/`, `docker compose up -d --build web worker`.
+
+Smoke test, on a **development** database. It creates a part-paid invoice inside a transaction that is rolled back, sends nothing,
+and prints what the two emails would say. It needs one active user.
+
+```bash
+python manage.py shell <<'EOF'
+import re
+from datetime import date, timedelta
+from decimal import Decimal
+from django.db import transaction
+from apps.users.models import User
+from apps.invoices.models import Invoice, InvoiceItem, InvoicePartialPayment
+from apps.invoices.email_service import build_formal_notice_email, build_reminder_email
+
+with transaction.atomic():
+    inv = Invoice.objects.create(
+        user=User.objects.filter(is_active=True).first(), invoice_number='SMOKE-FIX1', client_name='Smoke Test',
+        client_email='smoke@example.com', currency='USD', status='sent', due_date=date.today() - timedelta(days=35),
+    )
+    InvoiceItem.objects.create(invoice=inv, description='Work', quantity=Decimal('1'), unit_price=Decimal('1000'))
+    inv.recalculate_totals()
+    inv.save()
+    InvoicePartialPayment.objects.create(invoice=inv, amount=Decimal('600'), currency='USD', payment_date=date.today())
+    inv.update_paid_status()
+    print(inv.status, inv.days_overdue)
+    for subject, html, plain in (build_reminder_email(inv, 4), build_formal_notice_email(inv)):
+        print()
+        print(plain.splitlines()[0])
+        print(re.findall(r'>(Amount Due|Amount Owed|Invoice Total)</td><td[^>]*>([^<]*)<', html))
+    transaction.set_rollback(True)
+EOF
+```
+
+It must show:
+1. `partially_paid 35`.
+2. Reminder 4: `FINAL NOTICE: Invoice SMOKE-FIX1 for $1,000.00 ($600.00 already received, $400.00 still unpaid) is 35 days overdue.
+   Payment required within 7 days.` then `[('Amount Due', '$400.00'), ('Invoice Total', '$1,000.00')]`.
+3. Formal notice: `FORMAL NOTICE: Invoice SMOKE-FIX1 for $1,000.00 ($600.00 already received, $400.00 still unpaid) (due <date>)
+   remains unpaid and is 35 days overdue. Immediate payment is required.` then
+   `[('Amount Owed', '$400.00'), ('Invoice Total', '$1,000.00')]`.
+
+Rollback: redeploy the previous image to both services. Nothing is migrated.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

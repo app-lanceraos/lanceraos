@@ -89,6 +89,25 @@ def _fmt_money(amount, currency):
         return f'{symbol}{amount}'
 
 
+def _overdue_amounts(invoice):
+    """
+    (total, already paid, still unpaid, anything paid?) for the reminders and
+    the formal notice: what a client is asked to pay is the outstanding
+    amount, never the invoice total once part of it has been received.
+    """
+    return (
+        _fmt_money(invoice.total, invoice.currency),
+        _fmt_money(invoice.amount_paid, invoice.currency),
+        _fmt_money(invoice.outstanding_amount, invoice.currency),
+        invoice.amount_paid > 0,
+    )
+
+
+def _invoice_total_row(total):
+    """The extra table row under "Amount Due"/"Amount Owed" on a part-paid invoice."""
+    return f'\n  <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Invoice Total</td><td style="font-size:13px;color:#1e293b;">{total}</td></tr>'
+
+
 def _html_wrapper(body_html):
     """Minimal branded HTML wrapper — same brand tokens as the rest of the app (DESIGN.md's --accent)."""
     return f"""<!DOCTYPE html>
@@ -175,9 +194,15 @@ def build_reminder_email(invoice, reminder_number):
     link (invoice.portal_view_url) now that the portal exists — the
     dropped-links note this docstring used to carry is stale (Step 12).
     Returns (subject, html, plain).
+
+    On a part-paid invoice, tiers 1-3 keep the total and add what was
+    received and what is still unpaid; tier 4's "Amount Due" row is the
+    outstanding amount, with the total on its own row below it.
     """
     sender = sender_display_name(invoice.user, getattr(invoice.user, "profile", None))
-    amount = _fmt_money(invoice.total, invoice.currency)
+    total, paid, outstanding, has_paid = _overdue_amounts(invoice)
+    part_paid = f' ({paid} already received, {outstanding} still unpaid)' if has_paid else ''
+    total_row = _invoice_total_row(total) if has_paid else ''
     due = invoice.due_date.strftime('%d %b %Y') if invoice.due_date else '—'
     days = invoice.days_overdue
     view_link_html = f'<p style="margin:0 0 16px;"><a href="{invoice.portal_view_url}" style="color:#00c896;font-weight:600;text-decoration:none;">View Invoice Online &rarr;</a></p>'
@@ -188,12 +213,12 @@ def build_reminder_email(invoice, reminder_number):
         body = f"""
 <p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#1e293b;">Payment Reminder</p>
 <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.7;">Hi {invoice.client_name},<br/><br/>
-Just a friendly reminder that invoice <strong>{invoice.invoice_number}</strong> for <strong>{amount}</strong> was due on <strong>{due}</strong>.
+Just a friendly reminder that invoice <strong>{invoice.invoice_number}</strong> for <strong>{total}</strong>{part_paid} was due on <strong>{due}</strong>.
 If you've already paid, please ignore this.</p>
 {view_link_html}
 <p style="margin:0;font-size:13px;color:#64748b;">{sender}</p>"""
         plain = (
-            f'Hi {invoice.client_name},\n\nReminder: Invoice {invoice.invoice_number} for {amount} '
+            f'Hi {invoice.client_name},\n\nReminder: Invoice {invoice.invoice_number} for {total}{part_paid} '
             f'was due {due} and is {days} days overdue.{view_link_plain}\n\n{sender}'
         )
     elif reminder_number == 2:
@@ -201,12 +226,12 @@ If you've already paid, please ignore this.</p>
         body = f"""
 <p style="margin:0 0 16px;font-size:16px;font-weight:700;color:#1e293b;">Invoice Overdue</p>
 <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.7;">Dear {invoice.client_name},<br/><br/>
-Invoice <strong>{invoice.invoice_number}</strong> for <strong>{amount}</strong> (due {due}) is now <strong>{days} days overdue</strong>.
+Invoice <strong>{invoice.invoice_number}</strong> for <strong>{total}</strong>{part_paid} (due {due}) is now <strong>{days} days overdue</strong>.
 Please arrange payment or reply if there is an issue.</p>
 {view_link_html}
 <p style="margin:0;font-size:13px;color:#64748b;">{sender}</p>"""
         plain = (
-            f'Dear {invoice.client_name},\n\nInvoice {invoice.invoice_number} for {amount} is '
+            f'Dear {invoice.client_name},\n\nInvoice {invoice.invoice_number} for {total}{part_paid} is '
             f'{days} days overdue (due {due}). Please pay immediately.{view_link_plain}\n\n{sender}'
         )
     elif reminder_number == 3:
@@ -217,12 +242,12 @@ Please arrange payment or reply if there is an issue.</p>
   <p style="margin:0;font-size:13px;font-weight:600;color:#dc2626;">&#9888; {days} days overdue — please respond within 48 hours</p>
 </div>
 <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.7;">Dear {invoice.client_name},<br/><br/>
-Invoice <strong>{invoice.invoice_number}</strong> for <strong>{amount}</strong> remains unpaid.
+Invoice <strong>{invoice.invoice_number}</strong> for <strong>{total}</strong>{part_paid} remains unpaid.
 Please respond within 48 hours or contact us immediately.</p>
 {view_link_html}
 <p style="margin:0;font-size:13px;color:#64748b;">{sender} &bull; <a href="mailto:{invoice.user.email}" style="color:#1a3a5c;">{invoice.user.email}</a></p>"""
         plain = (
-            f'URGENT: Invoice {invoice.invoice_number} for {amount} is {days} days overdue. '
+            f'URGENT: Invoice {invoice.invoice_number} for {total}{part_paid} is {days} days overdue. '
             f'Please respond within 48 hours.{view_link_plain}\n\n{sender}\n{invoice.user.email}'
         )
     else:
@@ -234,14 +259,14 @@ Please respond within 48 hours or contact us immediately.</p>
 </div>
 <table style="width:100%;border-collapse:collapse;margin:0 0 16px;">
   <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;width:40%;">Invoice</td><td style="font-size:13px;color:#1e293b;">{invoice.invoice_number}</td></tr>
-  <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Amount Due</td><td style="font-size:13px;font-weight:700;color:#dc2626;">{amount}</td></tr>
+  <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Amount Due</td><td style="font-size:13px;font-weight:700;color:#dc2626;">{outstanding}</td></tr>{total_row}
   <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Original Due</td><td style="font-size:13px;color:#1e293b;">{due}</td></tr>
   <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Days Overdue</td><td style="font-size:13px;font-weight:700;color:#dc2626;">{days}</td></tr>
 </table>
 {view_link_html}
 <p style="margin:0;font-size:13px;color:#64748b;">{sender} &bull; <a href="mailto:{invoice.user.email}" style="color:#1a3a5c;">{invoice.user.email}</a></p>"""
         plain = (
-            f'FINAL NOTICE: Invoice {invoice.invoice_number} for {amount} is {days} days overdue. '
+            f'FINAL NOTICE: Invoice {invoice.invoice_number} for {total}{part_paid} is {days} days overdue. '
             f'Payment required within 7 days.{view_link_plain}\n\n{sender}\n{invoice.user.email}'
         )
 
@@ -262,9 +287,14 @@ def build_formal_notice_email(invoice):
     with Messages reachable from there for a saved client). No PDF
     attachment, matching build_reminder_email's own precedent ("v1 never
     attaches a PDF to reminder emails either").
+
+    "Amount Owed" is the outstanding amount. On a part-paid invoice the
+    total gets its own row below it, and the plain text states both.
     """
     sender = sender_display_name(invoice.user, getattr(invoice.user, 'profile', None))
-    amount = _fmt_money(invoice.total, invoice.currency)
+    total, paid, outstanding, has_paid = _overdue_amounts(invoice)
+    part_paid = f' ({paid} already received, {outstanding} still unpaid)' if has_paid else ''
+    total_row = _invoice_total_row(total) if has_paid else ''
     due = invoice.due_date.strftime('%d %b %Y') if invoice.due_date else '—'
     days = invoice.days_overdue
 
@@ -278,7 +308,7 @@ This is a formal notice regarding invoice <strong>{invoice.invoice_number}</stro
 <strong>unpaid</strong> and is now <strong>{days} days overdue</strong>. Immediate payment is required.</p>
 <table style="width:100%;border-collapse:collapse;margin:0 0 16px;">
   <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;width:40%;">Invoice</td><td style="font-size:13px;color:#1e293b;">{invoice.invoice_number}</td></tr>
-  <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Amount Owed</td><td style="font-size:13px;font-weight:700;color:#dc2626;">{amount}</td></tr>
+  <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Amount Owed</td><td style="font-size:13px;font-weight:700;color:#dc2626;">{outstanding}</td></tr>{total_row}
   <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Original Due Date</td><td style="font-size:13px;color:#1e293b;">{due}</td></tr>
   <tr><td style="padding:6px 0;font-size:13px;color:#64748b;font-weight:600;">Days Overdue</td><td style="font-size:13px;font-weight:700;color:#dc2626;">{days}</td></tr>
 </table>
@@ -288,7 +318,7 @@ as soon as possible — we would rather resolve this directly.</p>
 <p style="margin:0 0 16px;"><a href="{invoice.portal_view_url}" style="color:#00c896;font-weight:600;text-decoration:none;">View Invoice &amp; Respond &rarr;</a></p>
 <p style="margin:0;font-size:13px;color:#64748b;">{sender} &bull; <a href="mailto:{invoice.user.email}" style="color:#1a3a5c;">{invoice.user.email}</a></p>"""
     plain = (
-        f'FORMAL NOTICE: Invoice {invoice.invoice_number} for {amount} (due {due}) remains unpaid and is '
+        f'FORMAL NOTICE: Invoice {invoice.invoice_number} for {total}{part_paid} (due {due}) remains unpaid and is '
         f'{days} days overdue. Immediate payment is required.\n\n'
         f'Respond via the invoice thread: {invoice.portal_view_url}\n\n{sender}\n{invoice.user.email}'
     )

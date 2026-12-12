@@ -17053,3 +17053,46 @@ or clip, and that a click on a result fills the fields. `Card` has its own test,
 to the Card around it. Mutation checks: removing the prop from one page, or making `Card` ignore it, fails the matching tests. Whether
 the list now looks right on screen (scrolling, a narrow window, dark theme) has not been seen in a browser. Frontend only: no backend,
 data, setting or deployment step, so no DEPLOYMENT.md entry.
+
+
+## Date: 12 December 2026 (Prompt FIX-1) — reminders and the formal notice state what is still owed
+
+**The bug.** `build_reminder_email` and `build_formal_notice_email` (`apps/invoices/email_service.py`) stated `invoice.total`, not
+`Invoice.outstanding_amount`. A `partially_paid` invoice can be overdue and receives both. So a client who had paid 600 of a 1,000
+invoice was told:
+1. reminder 4: "Final Notice ... Amount Due $1,000.00";
+2. formal notice: "FORMAL NOTICE OF OVERDUE PAYMENT ... Amount Owed $1,000.00".
+
+Reminders 1 to 3 said "invoice X for $1,000.00" and left out the payment. The daily `send_invoice_reminders` task sends reminders on
+its own, so for a part-paid overdue invoice sent through LanceraOS with reminders on, nobody saw this text before the client did.
+Whether any real client received one was not checked. No earlier entry in this file justified using the total.
+
+**Decision.** State what is still owed.
+- Nothing paid (`amount_paid == 0`): all five emails are byte-identical to before, pinned by a golden file captured before the edit
+  (`apps/invoices/tests/golden_overdue_emails_unpaid.json`).
+- Something paid: reminders 1 to 3 keep "for {total}" and add right after it `({paid} already received, {outstanding} still unpaid)`.
+  Reminder 4's "Amount Due" row and the formal notice's "Amount Owed" row show the outstanding amount, with an "Invoice Total" row
+  directly under it; their plain text uses the same clause. In the formal notice's plain text the clause is followed by the existing
+  "(due ...)" parenthesis.
+- Subjects carry no amount and did not change. One helper, `_overdue_amounts`, supplies both builders.
+- The outstanding amount does not include a late fee, as before (neither email ever mentioned one).
+
+**Not changed, and why** (this prompt covers the two builders only):
+- `build_escalation_required_email` (to the FREELANCER) still says the total and "no payment". Wrong for a part-paid invoice.
+- `build_invoice_send_email` states the total. Correct for the first send; the same builder serves Resend, which also reaches
+  part-paid invoices, where "Amount: {total}" leaves out the payment.
+- The client portal's Overview rows (`PortalOverviewNeedsAttentionSerializer` sends no outstanding amount) and its invoice lists show
+  the total, on overdue part-paid invoices too. Frontend and serializer work.
+- The invoice PDF says "Total due: {total}". It is the invoice document, frozen at issue.
+- Eligibility, schedule, thresholds, the views and the task are unchanged.
+
+**Found, not fixed (needs its own decision).** `invoice_send_formal_notice` accepts any invoice whose `escalation_required` is true,
+whatever its status, and that flag is never cleared. A paid or cancelled invoice that once escalated can still be sent a formal notice
+saying it "remains unpaid" and is "0 days overdue" (confirmed with a throwaway test: HTTP 200). For a paid one the text now reads
+"($100.00 already received, $0.00 still unpaid)" where it used to state only the total. A `bad_debt` notice also says "0 days
+overdue", because `days_overdue` is 0 for that status. The frontend offers the action in the same cases.
+
+**Alternatives considered.** Showing only the outstanding amount in reminders 1 to 3 (rejected: the client should still recognise the
+invoice by its total); skipping the send when nothing is outstanding (rejected here: it changes who is emailed, which belongs with the
+eligibility gap above).
+
