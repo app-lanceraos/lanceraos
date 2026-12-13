@@ -133,10 +133,20 @@ def _item(item_id, label, value, need, passed, note=''):
     return {'id': item_id, 'label': label, 'value': value, 'need': need, 'passed': passed, 'note': note}
 
 
+def _may_pass(summary):
+    """
+    (may anything pass, the note beside each item). A run that was stopped (rule A or the request cap) is not finished
+    even when its last case has a row (16a-1 note 2).
+    """
+    if summary['stopped']:
+        return False, 'stopped run'
+    return (True, '') if summary['complete'] else (False, 'incomplete run')
+
+
 def _judge(within, complete):
     """
-    A complete run passes or fails. An incomplete one can only have failed: when its count is already past what the
-    whole run would allow, it is a FAIL; otherwise the rule is not measured.
+    A finished run passes or fails. An incomplete or stopped one can only have failed: when its count is already past
+    what the whole run would allow, it is a FAIL; otherwise the rule is not measured.
     """
     if complete:
         return within
@@ -144,10 +154,9 @@ def _judge(within, complete):
 
 
 def _ship_items(summary):
-    complete = summary['complete']
+    complete, note = _may_pass(summary)
     rules = summary['rules']
     planned = summary['planned']
-    note = '' if complete else 'incomplete run'
     client = sum(rules[r]['final'] for r in CLIENT_RULES)
     other = sum(rules[r]['final'] for r in OTHER_HARD_RULES)
     soft = sum(rules[r]['final'] for r in SOFT_COUNTED_RULES)
@@ -184,9 +193,8 @@ def _ship_items(summary):
 
 
 def _fallback_items(summary):
-    complete = summary['complete']
+    complete, note = _may_pass(summary)
     planned = summary['planned']
-    note = '' if complete else 'incomplete run'
     client = sum(summary['rules'][r]['final'] for r in CLIENT_RULES)
     counted = summary['measured'] > 0
     return [
@@ -199,8 +207,11 @@ def _fallback_items(summary):
     ]
 
 
-def summarize(rows):
-    """Everything 16a reads, for one run (all rows, rate-limit rows included), as a JSON-able dict."""
+def summarize(rows, *, stopped=''):
+    """
+    Everything 16a reads, for one run (all rows, rate-limit rows included), as a JSON-able dict. `stopped` is the
+    runner's sentence for why the run was stopped ('' if it was not); rows alone cannot say so.
+    """
     check_one_run(('the rows given', rows))
     first_row = rows[0] if rows else {}
     stage = first_row.get('stage')
@@ -215,7 +226,7 @@ def summarize(rows):
     summary = {
         'stage': stage, 'model_choice': first_row.get('model_choice'), 'model_asked': first_row.get('model_asked'),
         'prompt_version': first_row.get('prompt_version'), 'fingerprint': first_row.get('fingerprint'),
-        'rows': len(rows), 'attempts': len(slots), 'planned': planned,
+        'rows': len(rows), 'attempts': len(slots), 'planned': planned, 'stopped': stopped,
         'complete': bool(planned) and {r['case'] for r in slots} == {c.id for c in STAGES[stage]},
         'usable': len(usable), 'measured': len(measured),
         'failures': dict(Counter(r.get('failure_reason') or 'harness_error' for r in slots if not r.get('ok'))),

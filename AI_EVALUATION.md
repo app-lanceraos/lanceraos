@@ -1028,3 +1028,30 @@ with a new pre-registered run.
 
 **H. Reporting.** Prompt AI-2C records the numbers in section 16b, each rule's outcome (pass, fail, triggered) set beside the letter
 and item of this section it answers.
+
+### 16a-1. Dated note on 16a, written before any live request (13 December 2026, Prompt AI-2B.1)
+
+Nothing in 16a is changed. This note adds the one rule 16a lacks and states how four of its sentences are counted. It was committed
+before any live request: `AiCallLog` held 0 rows with feature `invoice_reminder_draft`, and the fingerprint of `prompts.py`, `guard.py`
+and `reminder_draft.py` is still `d66e5c3eb3590af8`.
+
+1. **Counting.** C.1 counts usable attempts out of the 42 planned. C.2, C.3, C.5 (both lines) and C.7 count *measured* rows only: a
+   usable attempt whose first reply came from the quality model without a fallback. "The corrective retry was needed" (C.7) means the
+   first reply broke any rule, hard or soft. An attempt is one case counted by its last row, so a first call that was rate-limited and
+   that the one recorded wait recovered is one attempt.
+2. **An incomplete run.** A run stopped by rule A or by the request cap has passed nothing. An item whose count is already past what the
+   whole run would allow is a FAIL; every other item is "not measured", and a "not measured" item is never a pass.
+3. **Re-runs for capacity (the top-up).** After the main run, a case that is not a measured row only because the quality model was busy
+   (its reply came from the fast model, or the call ended `rate_limited` after the one recorded wait) is run again ONCE with
+   `--cases <those ids>` on the quality model, and the new row replaces the old one in its slot. The two results files are joined with
+   `--rescore`, the main run's file first. A case is chosen for this by `fell_back` or `rate_limited` and by nothing else, never by what
+   its text says. A case that failed for any other reason (for example an unusable reply) is a real failed attempt and is not re-run. A
+   case that falls back or is rate-limited again stays unmeasured and is not counted in C.2, C.3, C.5 or C.7.
+4. **Inconclusive for capacity.** If, after the top-up, fewer than 38 of the 42 slots are measured rows, the main run is inconclusive:
+   no ship decision is made, the flag stays off, the numbers are recorded in 16b, and the whole main stage is repeated ONCE on a later
+   day as a new run with its own numbers. The first run's numbers stay recorded and are neither dropped nor averaged in. This repeat is
+   caused only by the count of measured rows, never by the result of a rule.
+5. **B's "re-run twice".** After a trigger and one prompt revision, "only the triggering cases are re-run twice" means two runs of
+   `--cases <the triggering ids>` on the same day, each with its own results; a rule's violations are summed over the two runs, and that
+   sum is what B compares with 1.
+6. **The fast stage** has no top-up: its rows are the fast model's by design and E reads all 12.

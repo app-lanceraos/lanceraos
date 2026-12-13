@@ -128,6 +128,13 @@ class Command(BaseCommand):
             raise CommandError('results file not found.')
         return [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
+    def stopped_sentence(self, results_path):
+        """Why the run that wrote this results file was stopped, from the summary.json beside it; '' if it was not."""
+        summary = results_path.parent / 'summary.json'
+        if not summary.exists():
+            return ''
+        return json.loads(summary.read_text(encoding='utf-8')).get('stopped') or ''
+
     def check_one_run(self, *sources):
         try:
             report.check_one_run(*[(str(path), rows) for path, rows in sources])
@@ -145,7 +152,8 @@ class Command(BaseCommand):
         """
         Offline: re-run the guard over the stored texts (after a checker fix); old and new are kept side by side. Only
         the rules the run recorded are re-judged. Never checks the fingerprint: a fix changes it, and 16a G asks for
-        exactly this.
+        exactly this. Whether the run was stopped is read from the FIRST file only (the main run's, 16a-1 note 3): a
+        stopped main run stays passed-nothing after a join, and a later file cannot void a finished main run.
         """
         read = [(path, self.read_rows(path)) for path in paths]
         self.check_one_run(*read)
@@ -162,8 +170,9 @@ class Command(BaseCommand):
                 row[f'old_{rules_key}'] = old
                 row[rules_key] = {r: {'ok': r not in found, 'detail': found.get(r, '')} for r in old}
                 row[list_key] = [{'rule': r, 'detail': found[r]} for r in old if r in found]
-        original = report.summarize(original_rows)
-        summary = report.summarize(rows)
+        stopped = self.stopped_sentence(paths[0])
+        original = report.summarize(original_rows, stopped=stopped)
+        summary = report.summarize(rows, stopped=stopped)
         summary['original'] = original
         summary['rescored_with_fingerprint'] = fingerprint.reminder_fingerprint()
         target = paths[-1].parent / 'rescored'

@@ -209,8 +209,7 @@ def run_reminder_evaluation(stage, cases, *, pause_seconds, session_cap, ledger_
                 write(stop)
                 break
 
-    summary = report.summarize(rows)
-    summary['stopped'] = stop
+    summary = report.summarize(rows, stopped=stop)
     if stage == 'pilot' and summary['tokens']['mean']:
         summary['suggested_pause_seconds'] = pause_for(summary['tokens']['mean'])
     (run_dir / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
