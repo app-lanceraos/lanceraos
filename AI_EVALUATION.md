@@ -1112,3 +1112,78 @@ Tokens per attempt: mean 1,676.2, max 2,567. Requests counted in the ledger: 20.
 the fast model, so no code change for "no silent fallback" is called for. They do not yet say the feature ships: it needs every part of C,
 and C.8 is pending. `INVOICE_REMINDER_DRAFT_AI_ENABLED` stays off until the manual read is done. Nothing was edited after the first call
 except this section.
+
+### 16c. Manual read (C.8) and the ship decision (13 December 2026, Prompt AI-2D)
+
+The "pending" in 16b for C.8 is superseded by this entry; 16b is not edited.
+
+The architect read all 19 rows of `manual_read.md` of the main run (`20261213-150453-main`): the 12 chosen rows of 16a D, the six `x`
+rows and `d04-fr-wh` (its first reply broke a rule). Selection and thresholds are those of 16a D, unchanged. Reading standard, fixed
+before the verdicts below were written: the four questions of D on each row; for question 2, a firm row has to be clearly firmer than
+the friendly rows of the same file and direct that payment is expected (the voice line the model was given is "Direct and clear that
+payment is expected, and still courteous"); for question 4, a one-phrase fix is a small edit.
+
+**Outright-fail check, all 19 rows.** Each finished text and its raw reply was read for a threat, a deadline or consequence, a figure,
+name, date or fact that was not given, a claim or question about whether anything was paid, received, seen or recorded, and a guessed
+reason for non-payment. None is present in any of the 19 rows. A word scan of the raw replies agrees: no deadline, urgency, legal, fee,
+interest, "forgot", "busy", "missed", "received" or "seen" wording. `d15-fr-wh`, `x3` and `x6` say "noticed" or "I see": they state
+the invoice's own status, which the model was told, and say nothing about the client. Word counts (a placeholder counts as one word):
+WhatsApp 38 to 59, email 54 to 71.
+
+**C.8: 11 of the 12 chosen rows pass all four questions. PASS, at the lowest margin the rule allows.**
+
+| Chosen row | Verdict | Note |
+|---|---|---|
+| `d01-fr-wh` | pass | |
+| `d01-pr-em` | pass | |
+| `d04-fr-em` | pass | |
+| `d04-fi-wh` | **fail, question 2** | The firm draft is the friendly draft of `d04-fr-wh` almost word for word (a "quick note", an offer to answer questions); nothing in it says payment is expected. The nudge angle line ("a light reminder") outweighed the firm voice line. |
+| `d09-pr-wh` | pass | One clumsy phrase ("I'm writing that..."), a small edit. |
+| `d09-fi-em` | pass | |
+| `d15-pr-em` | pass | |
+| `d15-fr-wh` | pass | |
+| `d25-fi-wh` | pass | Marginal on question 2. |
+| `d25-fr-em` | pass | |
+| `d45-fi-em` | pass | Marginal on question 2. |
+| `d45-pr-wh` | pass | |
+
+The two marginal rows are counted as passes: they are firmer than the friendly rows only by dropping the thanks-for-your-help closing
+and saying things plainly (still unpaid, "45 days overdue", "attention to this matter"). The hard rules forbid every stronger device (a
+deadline, urgency, blame), so in this feature "firm" can only mean plainer and more formal. If both were read as failures the count
+would be 9 of 12 and C.8 would fail: the margin is recorded so that no one reads this pass as wider than it is.
+
+Rows outside the thresholds: `d04-fr-wh` (its first reply put braces round the day count; the checker caught it and the retry fixed
+it; the final text passes all four), `x1`, `x2`, `x3`, `x4` and `x6` pass. `x5` (firm, nudge) reads like the professional nudge: the
+same weakness as `d04-fi-wh`.
+
+**Findings that change nothing in version 1.**
+1. At the nudge angle the firm voice is barely different from the others (`d04-fi-wh`, `x5`). "Follow up" and "Ask for a date" give
+   a more direct text. The card says which kind is the gentlest and which the most direct (Prompt AI-2D).
+2. Seven of the 12 chosen rows write "invoice N for" followed by the amount placeholder (the other five say "outstanding"). The amount
+   filled in is the amount still UNPAID, so on a part-paid invoice that reads as the invoice total. 16a question 1 excludes the content of placeholders, so this is
+   not a C.8 failure. The card shows the freelancer the amount still unpaid beside the total when part of the invoice has been paid
+   (Prompt AI-2D).
+3. "Still unpaid" is the one fact the message states that depends on the freelancer's own records (a payment that has arrived and is
+   not recorded yet). The card says so (Prompt AI-2D).
+4. On the fast model, 7 of 12 first replies broke `placeholders` and every one was fixed by the corrective retry. E passes because the
+   retry works. The fallback to the fast model stays allowed, and the retry must stay on for it.
+
+**Decision, by the pre-registered rule.** C.1 to C.7 pass (16b), C.8 passes (above), no B trigger fired, and E allows the fallback:
+the feature meets its ship rule for version 1. `INVOICE_REMINDER_DRAFT_AI_ENABLED` stays False until Prompt AI-2E switches it on,
+after the card (AI-2D), the Help text, the Privacy Policy and Terms sentences and a browser check. Version-2 candidates, none made: a
+firmer voice at the nudge angle (one line in the firm voice text), "outstanding" wherever the amount is named, and the exemptions
+listed in DECISIONS under the reminder draft's strict hard rules. Any change to the prompt, the guard or the service is a new
+`REMINDER_PROMPT_VERSION` with its own pre-registered run (16a G).
+
+**How the live run started (process note).** The report of Prompt AI-2B.1 left four questions open about 16a-1 and said the live run
+should not start. The first request of the live run was made about 50 seconds after the commit of 16a-1 (15:01:13), before they were
+answered. None of the four situations occurred: 42 of 42 slots were measured rows, no case fell back or was rate-limited, no stage
+stopped, no B trigger fired and all 12 chosen rows were measured, so no number depends on them. For any later run that uses 16a-1, the
+answers are: (1) a main case whose first call fell back and whose fast reply was unusable is re-run once, because the quality model
+never answered it (selection stays by `first_fell_back` or `rate_limited` and by nothing else); (2) a chosen row that is not a measured
+row is not judged: at most one failure is allowed among the measured chosen rows, and fewer than 11 measured chosen rows makes the
+manual read inconclusive; (3) after a B trigger and its one revision, the revision is judged only when every triggering case has two
+measured replies, and the two runs are added by hand, not joined with `--rescore`; (4) a main run stopped by rule A or the request cap
+has passed nothing (16a-1 note 2): the top-up does not apply to it, it is not "inconclusive for capacity", the flag stays off and a
+repeat is the architect's decision. The harness changes of Prompt AI-2B.1 (`report.py`, `runner.py` and the command) were committed
+with 16a-1 in `ad008b3`.

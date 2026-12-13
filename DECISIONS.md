@@ -17294,3 +17294,41 @@ broke a rule, whether or not the retry was made. An incomplete run passes no rul
 already past what a whole run would allow. A stage does not start once 170,000 tokens were used on its model in the last 24
 hours. The request ledger, the stop rule and the rate-limit wait are imported from the proposals evaluation; no proposals
 file changed.
+
+## Date: 13 December 2026 (Prompt AI-2D) — the reminder draft's card in the invoice panel; the flag is still off
+
+**Decision.** The overdue invoice's panel has a card, "Write a reminder message", on the Details tab. It asks for a draft
+(tone, channel, kind of message), shows it in a box the freelancer can edit, and offers Copy. Nothing else: no send button,
+no `wa.me` or mail link, nothing stored. The card shows only when the server says `ai_actions.reminder_draft` is true, which
+it never does while `INVOICE_REMINDER_DRAFT_AI_ENABLED` is False, so nobody can see it yet. Prompt AI-2E switches it on.
+
+**Copy-only, and what follows from it.** The freelancer sends the message themselves, for example by WhatsApp. LanceraOS does
+not know that they did, and a message pasted into WhatsApp is not one of the automatic reminders: an invoice with reminders
+on can still email the client afterwards, so the client gets both. The card says so whenever reminders are on, and points at
+the switch that turns them off. Rejected: turning reminders off by itself when a draft is copied (copying is not sending, and
+it would change the invoice behind the person's back).
+
+**The three "About this invoice" notes** are the things only the freelancer can check:
+1. "Still unpaid" comes from their own records, so a payment that has arrived and is not recorded would make the message wrong
+   (16c finding 3).
+2. When part of the invoice is paid, the message carries the amount still unpaid, which can read like the invoice total
+   ("invoice N for ..."), so the note puts the two amounts side by side (16c finding 2).
+3. Reminders are on (above).
+The notes use the panel's own `formatMoney`, which shows whole units, while the message shows two decimals. On an amount with
+paise or cents the note is a rounded figure.
+
+**Kept mounted.** The panel unmounts a tab's content when another tab is opened. The message and the person's edits live in
+the card, so it is rendered beside the Details content and hidden, not removed. It is keyed by the invoice id, so another
+invoice starts clean.
+
+**A stale invoice.** If the server answers 409 (paid, not sent or no longer overdue), the panel shows the server's sentence
+and reloads the invoice in place; the card then goes away with the reloaded `ai_actions`.
+
+**Shared with the proposal follow-up.** The message box, copy, the two "you changed this message" questions, the warnings and
+the focus steps moved into `components/AiMessageCard.jsx`, used by both cards, with no change to the follow-up card's
+behaviour (its tests pass unchanged). The brief named the smaller pieces; sharing only those would have meant copying about
+100 lines of markup and focus handling into the new card.
+
+**Known limit, not fixed.** A draft already on screen is not changed or dropped when a payment is recorded while the panel is
+open. After a part payment it still carries the old amount, and note 2 then shows the new one and says the message's amount is
+that one. "Write another" gives a current draft. To be decided before the flag is switched on.

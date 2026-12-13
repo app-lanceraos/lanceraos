@@ -53,7 +53,7 @@
 // days_overdue docstring) — every status badge here is rendered alongside a
 // separate, orthogonal Overdue badge computed from invoice.days_overdue,
 // never merged into or replacing the real status.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   X, Send, Mail, CheckCircle2, Wallet, Undo2, Ban, ShieldAlert, Copy, BookmarkPlus,
   Check, AlertTriangle, Pause, Play, Bell, BellOff, Trash2, Clock, Eye, Receipt, FileText, MessageCircle,
@@ -73,6 +73,7 @@ import FormSelect from './FormSelect'
 import FosAlert from './FosAlert'
 import InvoiceFormFields from './InvoiceFormFields'
 import InvoiceLinkPaymentForm from './InvoiceLinkPaymentForm'
+import InvoiceReminderDraft from './InvoiceReminderDraft'
 import InvoiceStatusBadge from './InvoiceStatusBadge'
 import {
   INVOICE_STATUS_META, OVERDUE_BADGE, STATUS_BADGE_STYLE, badgeBaseStyle, formatMoney,
@@ -185,6 +186,23 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
 
   function notifyChanged(updated) {
     onChanged?.(updated)
+  }
+
+  // The invoice on screen now, for a reload that may answer after the person has moved to another one.
+  const shownInvoiceIdRef = useRef(invoiceId)
+  useEffect(() => { shownInvoiceIdRef.current = invoiceId })
+
+  // The reminder card was told that this invoice is no longer overdue and unpaid: say so, and reload it in place (no
+  // skeleton, the open tab stays).
+  async function handleReminderDraftStale(message) {
+    showToast('error', message)
+    try {
+      const { data } = await api.get(`/invoices/${invoiceId}/`)
+      if (shownInvoiceIdRef.current !== invoiceId) return
+      setInvoice(data); notifyChanged(data)
+    } catch {
+      // The toast already says what changed; the panel keeps what it has.
+    }
   }
 
   async function runAction(key, fn, successMsg) {
@@ -616,6 +634,10 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
                   onEditSeries={() => setModal({ kind: 'edit_series' })}
                 />
               )}
+              {/* Hidden, never unmounted, on the other tabs: unmounting it would lose a message being edited. */}
+              <div hidden={activeTab !== 'details'}>
+                <InvoiceReminderDraft key={invoiceId} invoice={invoice} onStale={handleReminderDraftStale} />
+              </div>
               {activeTab === 'timeline' && (
                 <ErrorBoundary key={invoiceId}>
                   <TimelineTab loaded={timelineLoaded} entries={timeline} />

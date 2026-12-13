@@ -111,6 +111,25 @@ export function formatAggregate(amount, currency) {
   return formatMoney(amount, currency)
 }
 
+// The choices of the reminder-message card (ReminderDraftCard). The values are the server's
+// (apps/invoices/prompts.py: REMINDER_TONE_VOICE, REMINDER_CHANNEL_TEXT, REMINDER_ANGLE_TEXT); the empty angle means
+// none is sent, and the server chooses one from the days overdue.
+export const REMINDER_TONE_OPTIONS = [
+  { value: 'friendly', label: 'Friendly' },
+  { value: 'professional', label: 'Professional' },
+  { value: 'firm', label: 'Firm' },
+]
+export const REMINDER_CHANNEL_OPTIONS = [
+  { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'email', label: 'Email' },
+]
+export const REMINDER_ANGLE_OPTIONS = [
+  { value: '', label: 'Suggested for now' },
+  { value: 'nudge', label: 'Light reminder' },
+  { value: 'follow_up', label: 'Follow up' },
+  { value: 'ask_for_date', label: 'Ask for a date' },
+]
+
 export function daysOverdueLabel(days) {
   if (!days || days <= 0) return null
   return `${days} day${days !== 1 ? 's' : ''} overdue`

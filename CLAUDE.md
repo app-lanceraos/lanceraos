@@ -138,7 +138,8 @@ Every module must follow them exactly.
    Built but OFF (12 December 2026): a DRAFT of an overdue-invoice reminder that the freelancer copies and sends themselves
    (apps/invoices/reminder_draft.py, guard.py, `POST /api/invoices/<id>/reminder-draft-ai/`; nothing is sent or stored). The model is told
    four values only (days overdue, tone, channel, angle) and code fills in the facts; INVOICE_REMINDER_DRAFT_AI_ENABLED stays False
-   until the feature passes its own live evaluation (AI_EVALUATION.md section 16). Since 13 December 2026 it has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
+   until Prompt AI-2E switches it on: the live evaluation and the manual read passed (AI_EVALUATION.md 16b, 16c) and the invoice
+   panel's card is built, but the Help text, the Privacy Policy and Terms sentences and a browser check are still to do. Since 13 December 2026 it has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
 5. All prompts live in a prompts.py file inside the relevant app.
    Never hardcode prompt strings inside view functions.
 6. Sensitive fields (SMTP passwords, API keys stored per user) are
@@ -3436,6 +3437,11 @@ The AI pieces on the pages (frontend only):
   no diff is shown (owner decisions, recorded in `claude/AI_ROADMAP.md`, which is not in this repository).
 - `frontend/src/test-fixtures/proposals/ai_polish_contract.json` is pinned on both sides: `apps/proposals/tests/test_refine_contract.py`,
   and `ProposalRewritePanel.test.jsx` with `ProposalFollowUpCard.test.jsx`.
+- Overdue reminder draft (Invoices, not Proposals; 13 December 2026): `InvoiceReminderDraft.jsx` (owns the request; in
+  `InvoiceDetailPanel.jsx`'s Details tab, hidden rather than unmounted on the other tabs) + `ReminderDraftCard.jsx` +
+  `useReminderDraft.js`. Copy-only. Dark while its flag is off (`ai_actions.reminder_draft` on the invoice detail).
+- `AiMessageCard.jsx` is the body the follow-up and reminder cards share (message box, copy, the "you changed this" questions,
+  warnings, focus). Change it there, never in one card.
 
 Key API endpoints — built (part 1):
 - GET/POST /api/proposals/ (paginated like invoice_list; ?status= ?search=; POST = manual create)
@@ -4020,6 +4026,10 @@ Railway to prefork before running DEPLOYMENT.md Appendix A on it. Local macOS de
 Evidence and the full test-lab table: DEPLOYMENT.md Appendix A and D.8. **Hosting decision (31 October 2026):** until public
 launch the backend runs from `deploy/` on a free always-on AWS EC2 `t4g.small` in **Sydney** (`ap-southeast-2`: the Free plan is locked to that region; Mumbai needs "Upgrade plan", which can bill the card) behind a Cloudflare Tunnel; Railway at public
 launch — see DECISIONS.md's 31 October 2026 "Free-VM stack" entry and DEPLOYMENT.md Appendix D.
+
+**Known flaky frontend test:** `pages/__tests__/Help.test.jsx`, "a new answer resets the rating row", failed once in a
+full-suite run (13 December 2026) and passed in the next runs of its file and of the whole suite. Re-run before treating it
+as a break.
 
 **To manually trigger a scheduled task right now**, without waiting for Beat's schedule (useful
 for testing deletion/cleanup behavior): `python manage.py shell`, then
