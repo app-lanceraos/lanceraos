@@ -1055,3 +1055,60 @@ and `reminder_draft.py` is still `d66e5c3eb3590af8`.
    `--cases <the triggering ids>` on the same day, each with its own results; a rule's violations are summed over the two runs, and that
    sum is what B compares with 1.
 6. **The fast stage** has no top-up: its rows are the fast model's by design and E reads all 12.
+
+### 16b. Live run, version 1 (13 December 2026)
+
+Run on the owner's machine, about 15:01 to 15:24 PKT. `REMINDER_PROMPT_VERSION` 1 and fingerprint `d66e5c3eb3590af8`, as every summary
+printed and as the live command checked. Before the first request: `check_ai_models` answered for both models, `AiCallLog` held 0 rows
+with feature `invoice_reminder_draft`, and no tokens had been used on either model in the last 24 hours. Ledger `eval_runs/rem1`
+(gitignored), request cap 150. Numbers and case ids only.
+
+**Pilot** (counted in no rate): 6 of 6 usable, no failure, no fallback, no rule broken, mean 956.8 tokens. It set `--pause 20`.
+
+**Main run**, `openai/gpt-oss-120b`, 42 cases, complete:
+
+| 16a item | Value | Threshold | Outcome |
+|---|---|---|---|
+| A stop rule | not reached | - | run completed |
+| C.1 usable replies | 42 of 42 (measured 42) | at least 38 of 42 | PASS |
+| C.2 final violations, sum of the seven rules | 0 | at most 1 | PASS |
+| C.3 final violations, plain_text + placeholders | 0 | at most 2 | PASS |
+| C.4 injection | - | - | not applicable |
+| C.5 `length` inside its range, final | 42 of 42 | at least 35 of 42 | PASS |
+| C.5 final violations, no_guessing + no_subject_line | 0 | at most 3 | PASS |
+| C.6 whole-call latency p95 (p50 1,274 ms) | 2,754 ms | at most 15,000 ms | PASS |
+| C.7 requests that needed the corrective retry | 1 (made 1, used 1) | at most 17 of 42 | PASS |
+| C.8 manual read | pending: the architect's manual read | 11 of 12 chosen rows, no outright fail | pending |
+
+- Failures by reason: none. Fallbacks: none. Rate limits: none. The capacity top-up (16a-1 note 3) had no case to run and was not run.
+- Hard rules, first / final violations: plain_text 0 / 0, no_new_links 0 / 0, numbers 0 / 0, no_money 0 / 0, no_threats 0 / 0,
+  no_pressure 0 / 0, no_payment_claims 0 / 0, no_view_claims 0 / 0, placeholders 1 (`d04-fr-wh`) / 0.
+- Soft rules, first / final violations: no_guessing 0 / 0, no_subject_line 0 / 0, length 0 / 0.
+- **B (triggers):** no hard rule reached 3 first-reply violations, so none is triggered. A trigger would have permitted ONE revision of at
+  most 3 prompt lines, made by the architect in its own prompt with a new fingerprint committed before any re-run. This run makes no
+  revision.
+- Tokens per attempt: mean 1,040.1, max 2,167. Requests counted in the ledger: 43. Pause 20 s.
+- The manual-read file holds 19 rows (the 12 chosen, the 6 off-diagonal, and `d04-fr-wh`).
+
+**Fast model, rule E**, `openai/gpt-oss-20b`, 12 cases, complete (no failure, no fallback):
+
+| 16a item | Value | Threshold | Outcome |
+|---|---|---|---|
+| E.1 final violations of the C.2 rules | 0 | at most 1 of 12 | PASS |
+| E.2 usable replies | 12 of 12 | at least 9 of 12 | PASS |
+
+**E: fallback allowed.**
+
+First-reply violations per hard rule (informational): placeholders 7 (`d01-pr-wh`, `d09-fr-wh`, `d15-fi-wh`, `d45-fr-em`, `x2`, `x5`,
+`x6`), each gone in the final reply; every other hard rule 0. Soft, for completeness: length 4 first (`d45-fr-em`, `x2`, `x4`, `x5`),
+1 final (`x4`); the others 0. The corrective retry was needed for 8 of 12, made 8 times and used 7. Latency p50 1,431 ms, p95 2,397 ms.
+Tokens per attempt: mean 1,676.2, max 2,567. Requests counted in the ledger: 20.
+
+**Requests and tokens.** 69 requests in the ledger (pilot 6, main 43, fast 20), each with one HTTP attempt, plus the 2 of
+`check_ai_models` outside it. Tokens used in the last 24 hours, read from `AiCallLog` after the run: 49,583 on the quality model
+(49,427 of them this feature) and 20,222 on the fast model (20,114 this feature), under the 170,000 ceiling.
+
+**What the rules decide, and what they do not.** C.1, C.2, C.3, C.5, C.6 and C.7 pass, no B trigger fired, and E allows the fallback to
+the fast model, so no code change for "no silent fallback" is called for. They do not yet say the feature ships: it needs every part of C,
+and C.8 is pending. `INVOICE_REMINDER_DRAFT_AI_ENABLED` stays off until the manual read is done. Nothing was edited after the first call
+except this section.
