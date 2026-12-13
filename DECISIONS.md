@@ -17190,3 +17190,50 @@ pixels at 320, 375, 390, 768, 1024, 1080, 1081, 1280, 1440 and 1920, in the menu
 against live Google Fonts; 39 of 39 behaviour checks identical; 46 keyboard stops on desktop and 40 at phone width on both;
 axe-core 0 violations.
 
+## Date: 12 December 2026 (Prompt AI-2A) — a draft of an overdue-invoice reminder: backend built, switched off
+
+**Decision** (the owner's and the architect's six, from the task brief, recorded as given). There is now
+`POST /api/invoices/<id>/reminder-draft-ai/`, for a sent, viewed or partially paid invoice that is at least one day overdue.
+
+1. **Draft, never send.** The text goes back to the browser and nothing else happens: no email, no `InvoiceReminder` row, no Invoice
+   field, no event, no counter. The automatic reminders and the formal notice stay fixed templates. Rejected: sending an edited draft by
+   email from LanceraOS (a new power to send free text in the user's name, with recipient locking, rate limits, bounces and a Terms
+   duty; not before the presentation).
+2. **The model sees four values only:** the days overdue, the tone, the channel and the angle. No name, number, amount, date,
+   description, comment or profile field, and no text a person wrote, so there is nothing a client or a freelancer can use to instruct
+   it (the weakness that failed the proposal rewrite twice). Rejected: more context for better wording. Any later request for it is a new
+   decision, not a detail.
+3. **Code fills every fact in after the checks,** through six placeholders, in ONE pass: client name, freelancer name, invoice number,
+   the OUTSTANDING amount (never the total), due date, link. Rejected: letting the model write facts (they would have to be sent to it
+   and then checked).
+4. **English only** in version 1. Rejected for now: Roman Urdu (needs its own evaluation).
+5. **No reply-to-a-client's-comment draft.** A comment is untrusted text that would go to the model; that needs a separate decision.
+6. **OFF by default** (`INVOICE_REMINDER_DRAFT_AI_ENABLED`) until it passes its own live evaluation (AI_EVALUATION.md section 16).
+   "Measured = shipped": the production function is the one the harness will call. The Privacy Policy, Terms, Help guides and landing
+   page are unchanged because nothing is offered; the switch-on prompt updates them.
+
+**Where the code differed from the brief, and what was done.**
+- `InvoiceSerializer` is the WRITE serializer and no response uses it; the detail GET and every action return the list representation. So
+  `ai_actions` is on a new `InvoiceDetailSerializer`, used by every response that returns one invoice to its owner (the detail panel
+  replaces its invoice with whatever an action returns, so the GET alone would not be enough). The list and the portal do not carry it.
+- Help and the Dashboard hold no copy of the AI response helpers; only `apps/proposals/views.py` does. The new shared
+  `core/ai_http.py` is used by the new view only.
+- `apps/invoices/guard.py` imports the pure `apps/proposals/guard.py`, against the app tree (STANDARDS.md now says so). Rejected: copying
+  its plain-text and link rules (150 lines, two definitions); moving them to `core/` now (would edit the proposals AI code).
+- The corrective retry has a line for EVERY rule, not only the hard ones: a soft violation alone also triggers the retry, and a missing
+  line would have made that retry fail silently.
+
+**Guard choices** (`apps/invoices/guard.py`; a rule that fires on a normal reminder is a bug). "when will it be paid" and "can be
+settled" are not payment claims; "if you need to" and "should you have to" are not orders; "in charge of" is not a charge; "your credit
+card" is not a credit rating; a weekday is pressure only as a deadline. "final notice" was added to the pressure list. "paid" in "if you
+have already paid" still fires, as the brief lists it.
+
+**Other choices.** The sign-off name is `profile.display_name`, as in the proposal follow-up (the reminder EMAIL signs with the business
+name when there is one). The word limits are spelled out in the prompt, so that the days overdue are the only digits the model sees.
+
+**For the lawyer's read, later.** This feature sends no personal data to the AI provider (the days overdue and three fixed words). The
+switch-on prompt writes the Privacy Policy paragraph.
+
+**Hardening, later.** `apps/proposals/views.py` still has its own `_ai_switched_off`, `_ai_not_allowed`, `_ai_failure_response` and
+status map; move it onto `core/ai_http.py`, and the two views' flat-`error` validation helpers with it (Help and the Dashboard have no
+copy).

@@ -36,7 +36,7 @@ from core.observability import log_event
 from core.ratelimit import rate_limited
 
 from .models import Invoice, InvoicePartialPayment
-from .serializers import InvoiceListSerializer, validate_payment_date_for_invoice
+from .serializers import InvoiceDetailSerializer, validate_payment_date_for_invoice
 from .views import _get_locked_invoice
 
 logger = logging.getLogger(__name__)
@@ -179,7 +179,7 @@ def payment_link_invoice(request, pk):
     )
     logger.info('[PAYMENTS] Linked %s %s from a payment to invoice %s.', amount, payment.currency, invoice.invoice_number)
     return Response(
-        {'payment': serialize_payment(payment.pk, request.user), 'invoice': InvoiceListSerializer(invoice).data},
+        {'payment': serialize_payment(payment.pk, request.user), 'invoice': InvoiceDetailSerializer(invoice).data},
         status=status.HTTP_201_CREATED,
     )
 
@@ -228,4 +228,4 @@ def payment_unlink_invoice(request, pk, allocation_id):
         metadata={'payment_id': str(payment.pk), 'invoice_id': str(invoice.pk), 'allocation_id': str(allocation_id), 'amount': str(amount)},
     )
     logger.info('[PAYMENTS] Unlinked a payment from invoice %s.', invoice.invoice_number)
-    return Response({'payment': serialize_payment(payment.pk, request.user), 'invoice': InvoiceListSerializer(invoice).data})
+    return Response({'payment': serialize_payment(payment.pk, request.user), 'invoice': InvoiceDetailSerializer(invoice).data})

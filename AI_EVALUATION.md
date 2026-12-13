@@ -944,3 +944,11 @@ All of P1, P2 and P3 pass. The final run (`--final-misses`, run once after every
 ### 15d. Library change, Prompt 27 (13 November 2026) — note only, no live run
 
 The Skill Analyzer was removed from the product, so the guide `not-available-yet` was deleted: the library is now **48 guides** (it was 49) and `LIBRARY_VERSION` is `cfdeb924d63b` (the Facebook wording in two account guides also changed). In the evaluation cases, tune case `t04` ("skill analyzer is not working") was removed (the tune set is 59, it was 60), and live case `a10` ("What does the Skill Analyzer do?") was replaced by "How do I download my tax summary?" (expected `the-tax-summary-pdf`; the existing search ranks that guide first and opens the gate), so rule E8 (at least 12 of the 14 answerable cases a01 to a14) keeps its original arithmetic. No threshold, synonym or keyword was changed to make that work. The offline retrieval evaluation still passes every rule (P1, P2 and P3 included; the thresholds are untouched). **No model request was made and `evaluate_help_assistant` was not run**: the next live run must be pre-registered afresh, because the library the 15b results were measured on no longer exists. The earlier sections above describe the library as it was and are not edited.
+
+## 16. Overdue-invoice reminder draft (12 December 2026, Prompt AI-2A): NOT EVALUATED
+
+The reminder draft (`apps.invoices.reminder_draft.reminder_draft_with_facts`) exists behind `INVOICE_REMINDER_DRAFT_AI_ENABLED`, default
+False. Its prompt is `REMINDER_PROMPT_VERSION = 1` and its rules are `apps/invoices/guard.py` (`REMINDER_HARD_RULES` and
+`REMINDER_SOFT_RULES`). **No live request has been made, so there is nothing to report.** The evaluation harness and the pre-registered
+decision rules are written in Prompt AI-2B, before any result is seen. **The flag may not be switched on until a later section records a
+pass.**

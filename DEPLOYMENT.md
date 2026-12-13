@@ -695,6 +695,24 @@ Your Attention", that row shows the amount still unpaid and, under it, "of" the 
 
 Rollback: redeploy the previous images to web and worker, and the previous Vercel deployment. Nothing is migrated.
 
+## 7v. Overdue-invoice reminder draft, switched off (12 December 2026, Prompt AI-2A) **[U]**
+
+What ships: nothing a person can see. A new endpoint, `POST /api/invoices/<id>/reminder-draft-ai/`, answers 200 with `reason: "ai_off"` for
+an overdue unpaid invoice (409 for any other) and makes no model call; every response that returns one invoice to its owner gains
+`ai_actions: {"reminder_draft": false}`, which the current frontend ignores. **No migration, no new dependency, no new task, no frontend
+deploy.** One new variable, `INVOICE_REMINDER_DRAFT_AI_ENABLED`, default `False`; leave it unset.
+
+**Do NOT set `INVOICE_REMINDER_DRAFT_AI_ENABLED` to True yet:** the feature has not been evaluated (AI_EVALUATION.md section 16) and the
+Privacy Policy does not yet describe it.
+
+Restart the **web service** only. The Celery worker and Beat never call this view and need no restart. On the Appendix D stack: from
+`deploy/`, `docker compose up -d --build web`.
+
+Smoke test, anywhere: `python manage.py shell -c "from django.conf import settings; print(settings.INVOICE_REMINDER_DRAFT_AI_ENABLED)"`
+must print `False`.
+
+Rollback: redeploy the previous web image. Nothing is migrated.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

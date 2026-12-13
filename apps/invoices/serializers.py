@@ -14,6 +14,8 @@ from apps.clients.models import Client
 from apps.clients.serializers import validate_currency_code
 
 from .models import Invoice, InvoiceItem, InvoicePartialPayment, InvoicePreset, InvoicePresetItem, _today
+from .prompts import REMINDER_ANGLE_TEXT, REMINDER_CHANNEL_TEXT, REMINDER_TONE_VOICE
+from .reminder_draft import ai_actions_for
 
 
 class InvoiceItemSerializer(serializers.ModelSerializer):
@@ -318,6 +320,29 @@ class InvoiceListSerializer(serializers.ModelSerializer):
             'days_overdue', 'outstanding_amount', 'is_editable',
             'items', 'created_at', 'updated_at',
         ]
+
+
+class InvoiceDetailSerializer(InvoiceListSerializer):
+    """
+    One invoice for its owner: the list representation plus `ai_actions`, which says which AI suggestions may be
+    offered right now (apps/invoices/reminder_draft.py: the same function the endpoint checks). Computed on every read,
+    never stored. Every response that returns a single invoice to its owner uses this, because the frontend's detail
+    panel replaces its invoice with whatever an action returns; the list does not, so it costs nothing per row.
+    """
+    ai_actions = serializers.SerializerMethodField()
+
+    class Meta(InvoiceListSerializer.Meta):
+        fields = InvoiceListSerializer.Meta.fields + ['ai_actions']
+
+    def get_ai_actions(self, obj):
+        return ai_actions_for(obj)
+
+
+class ReminderDraftRequestSerializer(serializers.Serializer):
+    """Input to reminder-draft-ai. All optional; without an angle the view chooses one from the days overdue."""
+    tone = serializers.ChoiceField(choices=list(REMINDER_TONE_VOICE), default='professional')
+    channel = serializers.ChoiceField(choices=list(REMINDER_CHANNEL_TEXT), default='whatsapp')
+    angle = serializers.ChoiceField(choices=list(REMINDER_ANGLE_TEXT), required=False)
 
 
 class InvoicePresetItemSerializer(serializers.ModelSerializer):

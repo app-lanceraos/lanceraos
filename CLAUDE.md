@@ -135,6 +135,10 @@ Every module must follow them exactly.
    and Help (the third, 11 November 2026 — a code-run search over hand-written guides picks the guides, a GATE decides whether the model is
    called at all, the model only words an answer from those guides, a GUARD checks it before anything is shown, a per-feature switch
    HELP_AI_ENABLED; see Module 10, DECISIONS.md and AI_EVALUATION.md section 15).
+   Built but OFF (12 December 2026): a DRAFT of an overdue-invoice reminder that the freelancer copies and sends themselves
+   (apps/invoices/reminder_draft.py, guard.py, `POST /api/invoices/<id>/reminder-draft-ai/`; nothing is sent or stored). The model is told
+   four values only (days overdue, tone, channel, angle) and code fills in the facts; INVOICE_REMINDER_DRAFT_AI_ENABLED stays False
+   until the feature passes its own live evaluation (AI_EVALUATION.md section 16).
 5. All prompts live in a prompts.py file inside the relevant app.
    Never hardcode prompt strings inside view functions.
 6. Sensitive fields (SMTP passwords, API keys stored per user) are

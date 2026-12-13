@@ -1,7 +1,7 @@
 # apps/invoices/urls.py
 from django.urls import path
 
-from . import views, views_email, views_portal
+from . import views, views_email, views_portal, views_reminder_draft
 
 app_name = 'invoices'
 
@@ -85,4 +85,5 @@ urlpatterns = [
     path('<uuid:pk>/claims/<uuid:claim_id>/reject/', views.invoice_claim_reject, name='invoice_claim_reject'),
     path('<uuid:pk>/dismiss-escalation/', views.invoice_dismiss_escalation, name='invoice_dismiss_escalation'),
     path('<uuid:pk>/send-formal-notice/', views.invoice_send_formal_notice, name='invoice_send_formal_notice'),
+    path('<uuid:pk>/reminder-draft-ai/', views_reminder_draft.invoice_reminder_draft_ai, name='invoice_reminder_draft_ai'),
 ]

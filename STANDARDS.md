@@ -467,6 +467,9 @@ import models and shared helpers (`apps.invoices.kpis`, `core.*`) from any other
 
 Both rules are enforced by `apps/dashboard/tests/test_import_direction.py`, which parses the real source with `ast`. The same
 rule family already holds lower down (`apps.clients` never imports `apps.invoices`; `core/` imports no app).
+ONE exception (12 December 2026): `apps/invoices/guard.py` imports the pure `apps/proposals/guard.py` (standard library only) for its
+plain-text and link rules, although proposals sits above invoices; `apps/invoices/tests/test_reminder_guard.py` fails if either file
+stops being pure. Moving those rules to `core/` would end the exception.
 
 **`apps.payments` is the BOTTOM of the tree (07 November 2026).** It imports only `core.*` and itself — never `apps.invoices`,
 `apps.clients`, `apps.dashboard`, `apps.proposals` or `apps.users` (the user model is `settings.AUTH_USER_MODEL`, a string). It reads

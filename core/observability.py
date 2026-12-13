@@ -216,6 +216,7 @@ AI_ENTRY_POINT_NAMES = frozenset({
     'call_groq', 'run_ai_task', 'run_guarded',
     'run_generation', 'generate_with_facts',        # apps.proposals: the proposal text
     'refine_with_source', 'follow_up_with_facts',   # apps.proposals.polish: the rewrite and the follow-up
+    'reminder_draft_with_facts',                    # apps.invoices: the overdue-reminder draft
     'generate_insight_texts', 'get_insights',       # apps.dashboard
     'answer_question',                              # apps.help
 })

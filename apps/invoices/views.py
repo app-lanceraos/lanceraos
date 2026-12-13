@@ -63,7 +63,7 @@ from .models import (
 from .pdf_generator import render_invoice_pdf
 from .tasks import REMINDER_SCHEDULE, _advance_recurring_date, _send_reminder, render_and_store_invoice_pdf
 from .serializers import (
-    DueDateOnlySerializer, InvoiceListSerializer, InvoicePartialPaymentSerializer,
+    DueDateOnlySerializer, InvoiceDetailSerializer, InvoiceListSerializer, InvoicePartialPaymentSerializer,
     InvoicePresetSerializer, InvoiceSerializer, RecurringSeriesSettingsSerializer,
 )
 from .serializers_claims import PaymentClaimSerializer
@@ -268,7 +268,7 @@ def invoice_create(request):
     invoice = serializer.save(user=request.user, base_template=request.user.profile.invoice_template)
     emit('InvoiceCreated', invoice_id=str(invoice.pk), user_id=str(request.user.pk))
     logger.info('[INVOICES] Created draft invoice %s for user %s.', invoice.pk, request.user.pk)
-    return Response(InvoiceListSerializer(invoice).data, status=status.HTTP_201_CREATED)
+    return Response(InvoiceDetailSerializer(invoice).data, status=status.HTTP_201_CREATED)
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -313,7 +313,7 @@ def invoice_detail(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk, user=request.user)
 
     if request.method == 'GET':
-        return Response(InvoiceListSerializer(invoice).data)
+        return Response(InvoiceDetailSerializer(invoice).data)
 
     if request.method == 'DELETE':
         if _check_moderate_rate_limit('delete', request.user):
@@ -337,7 +337,7 @@ def invoice_detail(request, pk):
                 return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
             serializer.save()
             logger.info('[INVOICES] Updated recurring series settings on root invoice %s.', invoice.pk)
-            return Response(InvoiceListSerializer(invoice).data)
+            return Response(InvoiceDetailSerializer(invoice).data)
 
         # Narrowed from ('created',) + ACTIVE_STATUSES to just ('created',)
         # — the broader scope was this app's own prior judgment call, not
@@ -366,7 +366,7 @@ def invoice_detail(request, pk):
             # already treats that as "render live instead," not an error.
             render_and_store_invoice_pdf.delay(str(invoice.pk))
             logger.info('[INVOICES] Due date changed to %s for invoice %s; PDF re-render queued.', invoice.due_date, invoice.invoice_number)
-            return Response(InvoiceListSerializer(invoice).data)
+            return Response(InvoiceDetailSerializer(invoice).data)
 
         return Response(
             {'error': 'This invoice can no longer be edited — only draft invoices can be changed.'},
@@ -381,7 +381,7 @@ def invoice_detail(request, pk):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     serializer.save()
     logger.info('[INVOICES] Updated invoice %s.', invoice.pk)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['GET'])
@@ -634,7 +634,7 @@ def invoice_finalise(request, pk):
 
     emit('InvoiceFinalised', invoice_id=str(invoice.pk), user_id=str(request.user.pk))
     logger.info('[INVOICES] Finalised invoice %s.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -697,7 +697,7 @@ def invoice_mark_sent(request, pk):
 
     emit('InvoiceSent', invoice_id=str(invoice.pk), user_id=str(request.user.pk), via='manual')
     logger.info('[INVOICES] Marked invoice %s as sent (manual).', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 def _send_invoice_now(invoice, request):
@@ -777,7 +777,7 @@ def _send_invoice_now(invoice, request):
 
     _maybe_send_initial_portal_link_email(invoice)
 
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 def _maybe_send_initial_portal_link_email(invoice):
@@ -1001,7 +1001,7 @@ def invoice_mark_paid(request, pk):
 
     emit('InvoicePaid', invoice_id=str(invoice.pk), user_id=str(request.user.pk))
     logger.info('[INVOICES] Marked invoice %s as paid.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1045,7 +1045,7 @@ def invoice_add_payment(request, pk):
     event_name = 'InvoicePaid' if invoice.status == 'paid' else 'InvoicePartiallyPaid'
     emit(event_name, invoice_id=str(invoice.pk), user_id=str(request.user.pk), amount=str(payment.amount))
     logger.info('[INVOICES] Recorded a %s %s payment on invoice %s.', payment.amount, payment.currency, invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data, status=status.HTTP_201_CREATED)
+    return Response(InvoiceDetailSerializer(invoice).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(['DELETE'])
@@ -1121,7 +1121,7 @@ def invoice_undo_payment(request, pk):
         invoice.refresh_from_db()
 
     logger.info('[INVOICES] Undid the most recent payment on invoice %s.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1158,7 +1158,7 @@ def invoice_cancel(request, pk):
 
     emit('InvoiceCancelled', invoice_id=str(invoice.pk), user_id=str(request.user.pk))
     logger.info('[INVOICES] Cancelled invoice %s.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1221,7 +1221,7 @@ def invoice_refund(request, pk):
 
     emit('InvoiceRefunded', invoice_id=str(invoice.pk), user_id=str(request.user.pk), amount=str(amount))
     logger.info('[INVOICES] Refunded %s on invoice %s.', amount, invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1250,7 +1250,7 @@ def invoice_mark_bad_debt(request, pk):
 
     emit('InvoiceMarkedBadDebt', invoice_id=str(invoice.pk), user_id=str(request.user.pk))
     logger.info('[INVOICES] Marked invoice %s as bad debt.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 def _duplicate_invoice_core(original, **overrides):
@@ -1313,7 +1313,7 @@ def invoice_duplicate(request, pk):
 
     emit('InvoiceCreated', invoice_id=str(new_invoice.pk), user_id=str(request.user.pk), duplicated_from=str(original.pk))
     logger.info('[INVOICES] Duplicated invoice %s into new draft %s.', original.invoice_number, new_invoice.pk)
-    return Response(InvoiceListSerializer(new_invoice).data, status=status.HTTP_201_CREATED)
+    return Response(InvoiceDetailSerializer(new_invoice).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(['POST'])
@@ -1326,7 +1326,7 @@ def invoice_toggle_reminders(request, pk):
     invoice.reminders_enabled = not invoice.reminders_enabled
     invoice.save(update_fields=['reminders_enabled', 'updated_at'])
     logger.info('[INVOICES] Reminders %s for invoice %s.', 'enabled' if invoice.reminders_enabled else 'disabled', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 # _REMINDER_TEMPLATE_BY_NUMBER: reminder_number -> template key, derived
@@ -1386,7 +1386,7 @@ def invoice_send_reminder(request, pk):
     invoice.refresh_from_db()
 
     logger.info('[INVOICES] Reminder %s sent manually for %s.', next_number, invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1444,7 +1444,7 @@ def invoice_resend(request, pk):
         invoice.invoice_number, invoice.client_email, result['sent_via'],
         ' (fallback from custom SMTP)' if result['fallback_used'] else '',
     )
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1460,7 +1460,7 @@ def invoice_pause_recurring(request, pk):
 
     invoice.recurring_paused = True
     invoice.save(update_fields=['recurring_paused', 'updated_at'])
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 @api_view(['POST'])
@@ -1475,7 +1475,7 @@ def invoice_resume_recurring(request, pk):
 
     invoice.recurring_paused = False
     invoice.save(update_fields=['recurring_paused', 'updated_at'])
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1506,7 +1506,7 @@ def invoice_dismiss_escalation(request, pk):
         invoice.escalation_dismissed = True
         invoice.save(update_fields=['escalation_dismissed', 'updated_at'])
         logger.info('[INVOICES] Escalation dismissed for invoice %s.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 # Who may receive a formal notice, by the invoice's CURRENT status.
@@ -1600,7 +1600,7 @@ def invoice_send_formal_notice(request, pk):
 
     emit('FormalNoticeSent', invoice_id=str(invoice.pk), user_id=str(request.user.pk))
     logger.info('[INVOICES] Formal notice sent for invoice %s.', invoice.invoice_number)
-    return Response(InvoiceListSerializer(invoice).data)
+    return Response(InvoiceDetailSerializer(invoice).data)
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1830,7 +1830,7 @@ def invoice_claim_confirm(request, pk, claim_id):
 
     emit('PaymentClaimConfirmed', invoice_id=str(invoice.pk), user_id=str(request.user.pk), claim_id=str(claim.pk))
     logger.info('[INVOICES] Payment claim %s confirmed on invoice %s.', claim.pk, invoice.invoice_number)
-    return Response({'invoice': InvoiceListSerializer(invoice).data, 'claim': PaymentClaimSerializer(claim).data})
+    return Response({'invoice': InvoiceDetailSerializer(invoice).data, 'claim': PaymentClaimSerializer(claim).data})
 
 
 @api_view(['POST'])
@@ -2363,7 +2363,7 @@ def preset_create_invoice(request, pk):
 
     emit('InvoiceCreated', invoice_id=str(invoice.pk), user_id=str(request.user.pk), from_preset=str(preset.pk))
     logger.info('[INVOICES] Created invoice %s from preset %s.', invoice.pk, preset.pk)
-    return Response(InvoiceListSerializer(invoice).data, status=status.HTTP_201_CREATED)
+    return Response(InvoiceDetailSerializer(invoice).data, status=status.HTTP_201_CREATED)
 
 
 # ══════════════════════════════════════════════════════════════════
