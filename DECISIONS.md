@@ -17237,3 +17237,60 @@ switch-on prompt writes the Privacy Policy paragraph.
 **Hardening, later.** `apps/proposals/views.py` still has its own `_ai_switched_off`, `_ai_not_allowed`, `_ai_failure_response` and
 status map; move it onto `core/ai_http.py`, and the two views' flat-`error` validation helpers with it (Help and the Dashboard have no
 copy).
+
+Date note (13 December 2026): the 12 December date above is the day the decision was taken and the prompt written; the change itself was made and committed on 13 December (`2b41ecd`).
+
+## Date: 13 December 2026 (Prompt AI-2B) — the reminder draft made measurable: two fixes, an offline calibration, a harness, frozen rules
+
+No live request was made. The decision rules are AI_EVALUATION.md section 16a.
+
+**Decisions (answers to the questions left by Prompt AI-2A).**
+1. **The hard rules stay strict.** "if you have already paid", "did you receive it", "I'm writing today" and "feel free to read
+   it" all stay violations: the retry can rephrase each, and the system prompt already tells the model not to write the first.
+   *Version 2 candidate:* "if you've already paid, please ignore this" is a common, harmless line; consider a narrow exemption
+   only if the live reading shows the drafts feel too demanding without it.
+2. **The sign-off is the display name** (the freelancer writes in their own voice; the proposal follow-up does the same).
+   *Version 2 candidate:* the business name as an option for the sign-off.
+3. **The AI-2A records keep their 12 December date**, with a dated correction line appended to each of the three documents.
+4. **Two small defects fixed.** An invoice in an unpaid status with nothing outstanding is now refused as `not_unpaid` (a draft
+   would have said that zero is still unpaid), checked after the status and before the due date. The invoice number goes
+   through `one_line(..., NAME_MAX)` like the names, so a line break in it cannot break the layout.
+5. **A sign-off written "- Ali" counts as a bullet line** (hard `plain_text`). Known limit: it is the same rule the proposal
+   follow-up uses, so it is not changed; the live run will show whether the model ever writes it. *Version 2 candidate.*
+
+**Offline calibration of the guard** (`apps/invoices/evaluation/calibration.py`: 36 good reminders, 24 bad ones, hand-written,
+run on every suite run by `test_reminder_calibration.py`). The first run flagged 13 of the 36 good texts, one rule each. The
+author of the corpus had read the patterns, so this is not an independent sample; phrasings near a rule's edge were written on
+purpose. Eight patterns were too broad and were narrowed:
+
+| Pattern | Before | After (still flagged) | Good text now clean |
+|---|---|---|---|
+| `noticed` | always a view claim | not after "I", "I've", "I have", "I just" ("you may have noticed") | "I noticed invoice … is still open" |
+| `opened`, `viewed`, `seen`, `read` | always | not after "be" ("feel free to read it", "you viewed it") | "it can be viewed here", "can be opened", "can be read" |
+| `receive` | always | not after "expect to" ("did you receive it") | "when I can expect to receive it" |
+| `receive`, `receiving` | always | not before "your/a reply, response, answer" ("receiving it") | "I look forward to receiving your reply" |
+| `paid`, `settled` | not after "be" | also not after "once/when it is, it's, this is" ("it has been paid") | "once it is paid, …" |
+| `you need/have to` | not after "if", "should" | also not after "anything", "query/queries", "question(s)" ("you need to reply") | "anything you need to check" |
+| `within` | always pressure | not before "it", "the invoice", "this invoice" ("within a few days") | "anything within the invoice" |
+| `mistake` (soft) | always a guess | not before "on/in/with it, the invoice, this invoice" ("it could be a mistake") | "if there's a mistake on it" |
+
+Two flagged phrases were kept, and the corpus text rewritten: "What date can I expect the transfer?" (it names a payment
+method the model was never told) and "has not yet been settled" (a statement about payment, flagged on purpose since AI-2A;
+"is still outstanding" says the same). Three bad texts were also lengthened: they were under 25 words, so they broke `length`
+as well as their own rule (an error in the corpus, not in the guard). The brief's arithmetic for the bad list gives 22 (two
+per hard rule, three for `plain_text`, one per soft rule), not 24; the two extra are a second `no_guessing` and a second
+`length` (too long as well as too short).
+
+**The fingerprint** (`apps/invoices/evaluation/fingerprint.py`): the first 16 hex characters of the SHA-256 of `prompts.py`,
+`guard.py` and `reminder_draft.py`, each preceded by its name. The live command refuses to start (exit code 2, no model call)
+when it differs from `preregistered.PREREGISTERED_FINGERPRINT`, with no override. Why: "what was pre-registered is what ran"
+then holds without anybody's memory. Rejected: trusting the person not to edit; a git hash, which cannot be known before the
+commit that would have to contain it. `--rescore` does not check it, because a checker fix changes it and 16a G asks for both
+sets of numbers. No test pins the constant to the current files, so a later checker fix does not force the constant to move.
+
+**Harness choices where section 16a leaves room.** Rule counts in C.2, C.3, C.5 and C.7 are over measured rows (a row that fell
+back to the fast model is not one, and cannot count as a length inside its range). "A retry was needed" means the first reply
+broke a rule, whether or not the retry was made. An incomplete run passes no rule, and is a FAIL only where its count is
+already past what a whole run would allow. A stage does not start once 170,000 tokens were used on its model in the last 24
+hours. The request ledger, the stop rule and the rate-limit wait are imported from the proposals evaluation; no proposals
+file changed.

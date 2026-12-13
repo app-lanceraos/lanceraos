@@ -713,6 +713,8 @@ must print `False`.
 
 Rollback: redeploy the previous web image. Nothing is migrated.
 
+Date note (13 December 2026): the 12 December date above is the day the decision was taken and the prompt written; the change itself was made and committed on 13 December (`2b41ecd`).
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

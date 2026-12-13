@@ -55,6 +55,7 @@ Always handle `result.ok == False` (every feature must still work with AI off or
 every figure — the model only explains. `core.AiCallLog` stores sizes, never prompt or reply text.
 A change to a feature's prompt or model is re-measured with that feature's evaluation before release and the result
 is recorded (Proposals: `python manage.py evaluate_proposal_ai --yes`, results in `AI_EVALUATION.md`).
+The reminder draft's command is `python manage.py evaluate_reminder_draft_ai --stage pilot|main|fast` (a dry run without `--yes`); its live run refuses to start when `apps/invoices/prompts.py`, `guard.py` or `reminder_draft.py` differ from the pre-registered fingerprint, so any edit to them, a comment included, needs a new prompt version and a new pre-registration (13 December 2026).
 A feature that retries on a broken rule uses `core.ai_guarded.run_guarded()`; it never reimplements the retry, the
 deadline or the choice between the two replies. Number checks start from `core/ai_guards.py` (05 December 2026).
 Any AI text a person may send to a third party is checked by a pure guard in the app (`apps/<app>/guard.py`) before it

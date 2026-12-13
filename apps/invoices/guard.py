@@ -12,7 +12,8 @@ GuardViolation, at most one per rule, in REMINDER_RULES order; empty when nothin
 the one retry is shown to the freelancer as a warning beside the draft; nothing is blocked and nothing is ever sent.
 
 Patterns favour few false positives over catching every rare case: a rule that fires on a perfectly normal reminder is
-a bug.
+a bug. They were calibrated offline against evaluation/calibration.py before the evaluation's rules were written. This
+file is fingerprinted (evaluation/fingerprint.py): ANY edit, a comment included, stops the live evaluation command.
 
 EVERY CHECK HERE MUST RUN IN LINEAR TIME (apps/proposals/guard.py's docstring explains why).
 """
@@ -77,31 +78,52 @@ _THREAT_RE = _whole(
 _PRESSURE_RE = _whole(
     'immediate(?:ly)?', 'right away', 'asap', 'urgent(?:ly)?', 'urgency', 'without delay', 'at once', 'today',
     'tonight', 'tomorrow', 'this week', 'next week', 'end of (?:(?:the|this) )?(?:day|week|month)', 'deadlines?',
-    'final reminder', 'final notice', 'last chance', 'within', 'failing which', 'failure to', 'otherwise', 'unless',
+    'final reminder', 'final notice', 'last chance', 'failing which', 'failure to', 'otherwise', 'unless',
     'you must', 'demand(?:s|ed|ing)?', 'unacceptable', 'disappoint(?:ed|ing)', 'frustrat(?:ed|ing)', 'ignored',
     'ignoring', 'repeatedly', 'again and again', 'as i already',
+    # "anything within the invoice" points at the document; every other "within" is read as a time limit.
+    r'within(?! (?:(?:the|this) invoice|it)\b)',
 )
-# "if you need to discuss it" and "should you have to check" are offers of help, not orders.
-_OBLIGATION_RE = re.compile(r'(?<!\bif )(?<!\bshould )\byou\s+(?:have|need)\s+to\b', re.IGNORECASE)
+# "if you need to discuss it", "should you have to check" and "anything you need to raise" are offers of help, not
+# orders. One lookbehind per wording, because each must have a fixed width.
+_OBLIGATION_RE = re.compile(
+    r'(?<!\bif )(?<!\bshould )(?<!\banything )(?<!\bquery )(?<!\bqueries )(?<!\bquestion )(?<!\bquestions )'
+    r'\byou\s+(?:have|need)\s+to\b', re.IGNORECASE)
 # A weekday is pressure only when used as a deadline: "have a good Friday" is not.
 _WEEKDAY_DEADLINE_RE = _whole(
     '(?:by|before|until|till|no later than) (?:(?:this|next|coming|the) )?'
     '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)')
 
 # ── claims about payment ─────────────────────────────────────────────────
+# Waiting for an answer is not waiting for money: "I look forward to receiving your reply".
+_NOT_A_REPLY = r'(?! (?:your|a) (?:reply|response|answer)\b)'
 _PAYMENT_CLAIM_RE = _whole(
-    'receive[sd]?', 'receiving', 'come through', 'came through', 'transfer(?:s|red|ring)?', 'banks?',
-    'deposit(?:s|ed|ing)?', 'cheques?', 'bounc(?:e|es|ed|ing)', '(?:our|my) records', 'records show', 'on record',
+    'received', 'receives',
+    # "when can I expect to receive it?" asks about the future and claims nothing.
+    r'(?<!\bexpect\sto\s)receive' + _NOT_A_REPLY, 'receiving' + _NOT_A_REPLY, 'come through', 'came through',
+    'transfer(?:s|red|ring)?', 'banks?', 'deposit(?:s|ed|ing)?', 'cheques?', 'bounc(?:e|es|ed|ing)', '(?:our|my) records', 'records show', 'on record',
 )
-# "when will it be paid?" asks about the future and claims nothing; "you have paid" and "it was not paid" do claim.
-_PAID_RE = re.compile(r'(?<!\bbe )\b(?:paid|settled)\b', re.IGNORECASE)
+# "when will it be paid?" and "once it is paid" are about the future and claim nothing; "you have paid" and "it was not
+# paid" do claim.
+_PAID_RE = re.compile(
+    r"(?<!\bbe )(?<!\bonce it is )(?<!\bonce it's )(?<!\bonce this is )(?<!\bwhen it is )(?<!\bwhen it's )"
+    r"(?<!\bwhen this is )\b(?:paid|settled)\b", re.IGNORECASE)
 # "cleared" and "arrived" are claims only after a negation ("it has not arrived"). The gap is bounded, so this is linear.
 _NOT_ARRIVED_RE = re.compile(
     r"\b(?:haven't|hasn't|have\s+not|has\s+not|not\s+yet)\b[^.!?\n]{0,60}?\b(?:cleared|arrived)\b", re.IGNORECASE)
 
 # ── views, guesses, subject line ─────────────────────────────────────────
-_VIEW_CLAIM_RE = _whole('opened', 'viewed', 'seen', 'saw', 'read', 'looked at', 'noticed', 'aware', 'got my')
-_GUESS_RE = _whole('forgot', 'forgotten', 'overlooked', 'missed', 'slipped', 'busy', 'oversight', 'mistake')
+_VIEW_CLAIM_RE = _whole(
+    # "it can be viewed here" offers the link and says nothing about what the client did.
+    r'(?<!\bbe\s)(?:opened|viewed|seen|read)', 'saw', 'looked at',
+    # "I noticed it is still open" is about the sender; "you may have noticed" is about the client.
+    r"(?<!\bi\s)(?<!\bi've\s)(?<!\bi\shave\s)(?<!\bi\sjust\s)noticed", 'aware', 'got my',
+)
+# "a mistake on the invoice" offers to correct the document; it is not a guess why the client has not paid.
+_GUESS_RE = _whole(
+    'forgot', 'forgotten', 'overlooked', 'missed', 'slipped', 'busy', 'oversight',
+    r'mistake(?! (?:on|in|with) (?:it|the invoice|this invoice)\b)',
+)
 # "[^\S\n]" is whitespace other than a line feed, so a match cannot start on one line and finish on a later one.
 _SUBJECT_LINE_RE = re.compile(r'^[^\S\n]*subject[^\S\n]*:', re.IGNORECASE | re.MULTILINE)
 

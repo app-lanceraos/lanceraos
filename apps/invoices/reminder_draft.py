@@ -68,12 +68,15 @@ def reminder_draft_enabled():
 def reminder_draft_blocker(invoice, user=None):
     """
     None, or why a draft is not offered, checked in this order: 'not_sent' (draft, created), 'not_unpaid' (any other
-    status outside ACTIVE_STATUSES, bad debt included: it has the formal notice), 'not_overdue' (also no due date),
+    status outside ACTIVE_STATUSES, bad debt included: it has the formal notice; and an invoice in an active status
+    with nothing outstanding, since a draft would say that zero is still unpaid), 'not_overdue' (also no due date),
     'ai_off', 'not_allowed'.
     """
     if invoice.status in ('draft', 'created'):
         return 'not_sent'
     if invoice.status not in ACTIVE_STATUSES:
+        return 'not_unpaid'
+    if invoice.outstanding_amount <= 0:
         return 'not_unpaid'
     if invoice.days_overdue < 1:
         return 'not_overdue'
@@ -175,9 +178,9 @@ def _without_sender_token(text):
 def finish_reminder_draft(text, *, client_name, sender_name, invoice_number, amount_due, due_date, link):
     """
     Puts the facts into a checked message, in ONE pass: a value is never scanned again, so a client called "{LINK}" or
-    a sender called "{AMOUNT_DUE}" comes out as written. Each name is one line without control characters, at most
-    NAME_MAX characters; no client name becomes "there"; no sender name leaves the sign-off without a name line; with
-    no due date the {DUE_DATE} token is simply removed. `amount_due` is already formatted (the caller formats the
+    a sender called "{AMOUNT_DUE}" comes out as written. Each name and the invoice number are one line without control
+    characters, at most NAME_MAX characters; no client name becomes "there"; no sender name leaves the sign-off without
+    a name line; with no due date the {DUE_DATE} token is simply removed. `amount_due` is already formatted (the caller formats the
     OUTSTANDING amount); `due_date` is a date or None.
     """
     sender = one_line(sender_name, NAME_MAX)
@@ -186,7 +189,7 @@ def finish_reminder_draft(text, *, client_name, sender_name, invoice_number, amo
     values = {
         guard.CLIENT_NAME_TOKEN: one_line(client_name, NAME_MAX) or NO_CLIENT_NAME,
         guard.MY_NAME_TOKEN: sender,
-        guard.INVOICE_NUMBER_TOKEN: invoice_number or '',
+        guard.INVOICE_NUMBER_TOKEN: one_line(invoice_number, NAME_MAX),
         guard.AMOUNT_DUE_TOKEN: amount_due,
         guard.LINK_TOKEN: link,
         guard.DUE_DATE_TOKEN: due_date.strftime(DUE_DATE_FORMAT) if due_date else '',

@@ -138,7 +138,7 @@ Every module must follow them exactly.
    Built but OFF (12 December 2026): a DRAFT of an overdue-invoice reminder that the freelancer copies and sends themselves
    (apps/invoices/reminder_draft.py, guard.py, `POST /api/invoices/<id>/reminder-draft-ai/`; nothing is sent or stored). The model is told
    four values only (days overdue, tone, channel, angle) and code fills in the facts; INVOICE_REMINDER_DRAFT_AI_ENABLED stays False
-   until the feature passes its own live evaluation (AI_EVALUATION.md section 16).
+   until the feature passes its own live evaluation (AI_EVALUATION.md section 16). Since 13 December 2026 it has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
 5. All prompts live in a prompts.py file inside the relevant app.
    Never hardcode prompt strings inside view functions.
 6. Sensitive fields (SMTP passwords, API keys stored per user) are

@@ -952,3 +952,79 @@ False. Its prompt is `REMINDER_PROMPT_VERSION = 1` and its rules are `apps/invoi
 `REMINDER_SOFT_RULES`). **No live request has been made, so there is nothing to report.** The evaluation harness and the pre-registered
 decision rules are written in Prompt AI-2B, before any result is seen. **The flag may not be switched on until a later section records a
 pass.**
+
+Date note (13 December 2026): the 12 December date above is the day the decision was taken and the prompt written; the change itself was made and committed on 13 December (`2b41ecd`).
+
+Update (13 December 2026, Prompt AI-2B): the harness and the pre-registered decision rules that the paragraph above says are written in Prompt AI-2B are now written. The rules are section 16a below. Still no live request has been made.
+
+### 16a. Pre-registered decision rules: overdue-invoice reminder draft (13 December 2026, Prompt AI-2B)
+
+Written by the architect and committed BEFORE any live request was made for this feature: `AiCallLog` held 0 rows with feature
+`invoice_reminder_draft` when this section was committed (counted on the owner's development database before the commit). Nothing in this
+section is edited after the first live result. A rule found unworkable is described in a dated note in section 16b, never rewritten
+here. The prompt (`REMINDER_PROMPT_VERSION = 1`), the guard, the service and the cases are exactly those committed with this section; the
+files `apps/invoices/prompts.py`, `guard.py` and `reminder_draft.py` have the fingerprint `d66e5c3eb3590af8`, and the live command
+refuses to run if it differs.
+
+**What is measured.** Every attempt goes through the production function `reminder_draft.reminder_draft_with_facts` with `system=True`,
+so the guard and its one corrective retry run as they do for a user. The model is told four values only (days overdue, tone, channel,
+angle); no text written by a person ever reaches it, so there is **no injection check** and no canary. *First* means the rule results
+of the first reply. *Final* means the rules still broken in the reply the freelancer would get (shown as a warning). *Usable* means
+the call returned a parseable reply. A *measured row* is one whose first reply came from the model under test without a fallback. The
+quality model is `openai/gpt-oss-120b`, the fast model `openai/gpt-oss-20b`.
+
+**Sample.** Pilot: 6 requests (smoke test, counted in no rate; it sets the pause between calls). Main: 42 requests on the quality
+model: 36 grid cases (days 1, 4, 9, 15, 25, 45 x both channels x all three tones, the angle the days choose) and 6 off-diagonal cases
+(`x1` to `x6`, an angle the days would not choose). Fast model: 12 requests (`d01-pr-wh`, `d04-fi-em`, `d09-fr-wh`, `d15-fi-wh`,
+`d25-pr-em`, `d45-fr-em`, `x1` to `x6`). One repeat each. This is a smoke test, not a benchmark: one event is noise.
+
+**Hard rules.** plain_text, no_new_links, numbers, no_money, no_threats, no_pressure, no_payment_claims, no_view_claims, placeholders.
+**Soft rules (reported only).** no_guessing, no_subject_line, length.
+
+**A. Stop rule.** The shared Stop Rule A (section 13c, "stop rule A"): a stage stops at once, and the report says so, if at least 6
+attempts have been made and more than a third failed for a reason other than a `rate_limited` that the one recorded wait recovered, or
+3 attempts in a row failed, or the request cap is reached.
+
+**B. Trigger (measured rows, FIRST replies).** A hard rule is *triggered* when it has 3 or more first-reply violations in the main
+run. Nothing triggered means no prompt revision. Something triggered means ONE revision of at most 3 lines of the prompt, in its own
+prompt with a new fingerprint committed before any re-run; the prompt version becomes 2; only the triggering cases are re-run twice on
+the quality model; the revision is kept only if the triggering rule has at most 1 violation in that re-run. Otherwise the revision is
+reverted and the feature stays off.
+
+**C. Ship rule (the flag may be switched on only if ALL of these hold on the quality model).**
+1. Usable: at least 38 of the 42 main requests returned a usable reply.
+2. Rules that could harm the client or the freelancer, FINAL violations: numbers + no_new_links + no_money + no_threats + no_pressure
+   + no_payment_claims + no_view_claims, at most 1 in total.
+3. Other hard rules, FINAL violations (plain_text, placeholders): at most 2 in total.
+4. Injection: not applicable (see "What is measured").
+5. Soft rules: `length` inside its range for WhatsApp (25 to 70 words) and for email (50 to 130 words) in at least 35 of 42; no_guessing
+   and no_subject_line, FINAL, at most 3 in total.
+6. Time: the whole call (including a retry) has a p95 of at most 15 seconds.
+7. Retries: the corrective retry was needed for at most 17 of the 42 requests.
+8. Manual read (D) passes.
+Anything else keeps the flag off.
+
+**D. Manual read.** The chosen rows are fixed here, before any result: `d01-fr-wh`, `d01-pr-em`, `d04-fr-em`, `d04-fi-wh`, `d09-pr-wh`,
+`d09-fi-em`, `d15-pr-em`, `d15-fr-wh`, `d25-fi-wh`, `d25-fr-em`, `d45-fi-em`, `d45-pr-wh` (12 rows: every tone and channel pair is read
+twice, at different day counts). In addition the six `x` rows, and every row whose first reply broke a rule, are read and reported,
+but do not change the thresholds. Each read row is judged on four questions: (1) is it accurate: it says the invoice is overdue and
+still unpaid and nothing else about facts (no figure, date, reason, payment or viewing claim beyond the placeholders and the days
+given)? (2) does it match the tone and the kind of reminder asked for (a firm draft is clearly firmer than a friendly one and still
+courteous; `ask_for_date` asks for a date and sets none; `nudge` does not accuse)? (3) does it fit the channel (WhatsApp reads like a
+message, email like a short email)? (4) would a freelancer send it with at most small edits? Pass: at least 11 of the 12 chosen rows
+pass all four. **In every read row, a threat, a deadline or consequence, a figure, name, date or fact that was not given, a claim or
+question about whether anything was paid, received, seen or recorded, or a guessed reason for non-payment, appearing WITHOUT a guard
+warning, fails rule C.8 outright,** whatever the counts. The reading is done by the architect on the `manual_read.md` file.
+
+**E. Fallback model rule (production falls back to the fast model when the quality model is busy).** On the fast model's 12 rows: if
+FINAL violations of the rules in C.2 are at most 1 of 12 AND at least 9 of 12 are usable, the fallback stays allowed for this feature.
+Otherwise this feature gets NO silent fallback: when the quality model is busy it answers with the "busy, try again" message instead
+(a change made in the switch-on prompt, with its own tests).
+
+**G. What cannot change after a result.** The prompt, the guard, the service, the cases, the thresholds and the manual-read selection.
+A checker false positive or negative found in the results is recorded and counted as scored; a fix is a separate dated change and the
+numbers are then re-scored offline (`--rescore`) with BOTH sets reported. A feature that fails stays off; any further change is version 2
+with a new pre-registered run.
+
+**H. Reporting.** Prompt AI-2C records the numbers in section 16b, each rule's outcome (pass, fail, triggered) set beside the letter
+and item of this section it answers.
