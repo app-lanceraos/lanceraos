@@ -503,6 +503,10 @@ PROPOSAL_FOLLOWUP_AI_ENABLED = env.bool('PROPOSAL_FOLLOWUP_AI_ENABLED', default=
 # (AI_EVALUATION.md sections 16b and 16c). Set INVOICE_REMINDER_DRAFT_AI_ENABLED=False to switch it off. The global
 # AI_ENABLED overrides it, and an EMPTY value reads as False.
 INVOICE_REMINDER_DRAFT_AI_ENABLED = env.bool('INVOICE_REMINDER_DRAFT_AI_ENABLED', default=True)
+# The model half of the expense form's category suggestion (Prompt AI-3A). OFF until its live evaluation passes
+# (AI_EVALUATION.md section 17). The other half, the person's own earlier expenses, asks no model and works either way.
+# The global AI_ENABLED overrides it, and an EMPTY value reads as False.
+EXPENSE_CATEGORY_AI_ENABLED = env.bool('EXPENSE_CATEGORY_AI_ENABLED', default=False)
 # Where Help's "I couldn't find that" points. EMPTY means "show no contact line". Never put a placeholder address here.
 SUPPORT_EMAIL = env('SUPPORT_EMAIL', default='').strip()
 

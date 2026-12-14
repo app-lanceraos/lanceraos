@@ -17374,3 +17374,47 @@ the first sentence.
 **The module docstring of `apps/invoices/reminder_draft.py` still says "OFF by default".** It was not edited: the file is one of
 the three under the pre-registered fingerprint (`d66e5c3eb3590af8`), where even a comment change means a new prompt version
 and a new pre-registration. `config/settings.py` is the truth; correct the docstring with the next version.
+
+## Date: 14 December 2026 (Prompt AI-3A) — an expense category suggestion: history first, then a model; backend built, switched off
+
+**Decision** (the owner's, from the task brief). The expense form keeps its category with no default (X4). A person may press a button to
+be suggested one category, which they accept with an explicit click or ignore. `POST /api/expenses/suggest-category/` answers from two
+layers. First the person's own filing (`apps/payments/expense_ai/history.py`): the same vendor at least twice with at least 80 % in one
+category; no model is asked and it works with AI off. Only then a model (`expense_ai/service.py`), behind
+`EXPENSE_CATEGORY_AI_ENABLED`, default False. No live request was made.
+
+1. **The model sees two texts and nothing else:** "Paid to" and "What it was for", with email addresses and long numbers removed.
+   Rejected: giving it the amount, the currency or the date. Also no name, client or `is_deductible`.
+2. **`is_deductible` is never suggested,** by either layer. It is a tax claim. Rejected: letting the model choose it too.
+3. **The model may not answer `other`.** `other` is the silent default X4 forbids; "cannot tell" is `unsure`. History may answer
+   `other`, because the person filed it there at least twice.
+4. **The reply is one key, with no prose.** Rejected: a reason text, which is a claim by the model that would need its own guard.
+5. **A button.** Rejected: suggesting as the person types (free-plan limits are shared, typed text must not leave the server without a
+   deliberate act, and a suggestion that changes while typing is noise).
+6. **Nothing is pre-selected.** Rejected: filling the category in for the person (X4).
+7. **No vendor dictionary.** Rejected: it is maintenance and false certainty; history covers repeat vendors, the model the rest.
+8. **History needs two expenses.** Rejected: history from one expense, which would repeat a single mistake as fact.
+
+A wrong suggestion costs little: a person must press to use it, and a category feeds only the Expenses reports and the largest-group
+health tip (the tax estimate does not use expenses). The evaluation, a later prompt, measures how often it is wrong.
+
+**Where the code differs from the brief.** Both patterns in `prepare_text` are rewrites that match the same strings; a test compares
+each with the brief's on random text. The number pattern as written, `\d(?:[\d\s-]*\d){5,}`, takes exponential time when a match has to
+fail: it hung `core/tests/test_regex_linear.py`. The email pattern as written is quadratic (STANDARDS.md, "Regular expressions"). A
+`CATEGORY_PROMPT_VERSION` was added, as the other evaluated prompts have. The request serializer is in the view module, because
+`expense_serializers.py` was not one of the files the prompt allowed.
+
+**One line outside the allowed files.** `suggest_category_with_ai` has to be listed in `core.observability.AI_ENTRY_POINT_NAMES`
+(STANDARDS.md, "AI calls"). Without it `core/tests/test_ai_view_logging.py` neither checks the new view nor passes. The prompt did not
+allow edits under `core/`, so the line was left for the owner.
+
+**Known limits.**
+- One vendor can mean different things (a marketplace sells equipment and courses). History then finds no 80 % and the model is asked.
+- History matches the whole vendor text only: "Figma" and "Figma Inc" are two vendors, and a saved vendor with doubled spaces inside it
+  is not found.
+- A person's name typed into either text would be sent to the provider. The Privacy Policy must say so at switch-on, as it did for
+  proposals.
+- The masking is narrow. A number split by dots, brackets or slashes, or by invisible format characters, can pass in whole or part.
+
+**Deferred.** The card on the Expenses page; the evaluation; and, at switch-on, the Privacy Policy and Terms sentences, the Help
+guides, the flag's default and `DEPLOYMENT.md`. The legal pages are unchanged because nothing is sent while the flag is off.

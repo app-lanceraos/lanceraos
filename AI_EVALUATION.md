@@ -1195,3 +1195,24 @@ with 16a-1 in `ad008b3`.
 ### 16d. The flag is on by default (13 December 2026, Prompt AI-2E)
 
 `INVOICE_REMINDER_DRAFT_AI_ENABLED` now defaults to True, because 16c records that version 1 passed its ship rule. The "stays False until Prompt AI-2E" sentence in 16c and the "may not be switched on until a later section records a pass" sentence in 16 are superseded by this entry; neither is edited. What was measured is what runs: `prompts.py`, `guard.py` and `reminder_draft.py` are unchanged, and their fingerprint is still `d66e5c3eb3590af8`. To switch the feature off, set `INVOICE_REMINDER_DRAFT_AI_ENABLED=False` (an empty value also reads as False) and restart the web service; the global `AI_ENABLED` still overrides it. No live request was made for this entry.
+
+## 17. Expense category suggestions (14 December 2026, Prompt AI-3A): NOT EVALUATED
+
+The expense form's category has no default, on purpose. This feature suggests one category for what the person typed, which they accept
+with a click or ignore; nothing is pre-selected or saved by it. The endpoint is `POST /api/expenses/suggest-category/`
+(`apps/payments/views_expense_ai.py`), and it has two layers, asked in this order:
+
+1. **History (`expense_ai/history.py`): code only, no model, nothing leaves the server.** If the person has filed this exact vendor at
+   least twice and at least 80 % of those expenses are in one category, that category is suggested. It works with AI switched off.
+2. **The model (`expense_ai/service.py`, `suggest_category_with_ai`): only when history has nothing.** One call, no corrective retry.
+
+**What the model sees: the two texts of "Paid to" and "What it was for", each through `prepare_text`, and nothing else.** No amount,
+currency, date, name, client or `is_deductible`. **What code decides:** the history answer; what is removed from the texts (email
+addresses, runs of six or more digits, control characters, angle brackets) and how long they may be (200 and 300 characters); and
+whether the reply is usable: exactly one `CATEGORY:` line with one of eleven category keys or `unsure` (`expense_ai/guard.py`). `other`
+is not an answer the model may give. There is no reason text.
+
+The model layer is behind `EXPENSE_CATEGORY_AI_ENABLED`, default False; the global `AI_ENABLED` overrides it. Its prompt is
+`CATEGORY_PROMPT_VERSION = 1`. **No live request has been made, so there is nothing to report.** The evaluation harness, the cases, the
+fingerprint of `prompts.py`, `guard.py` and `service.py`, and the pre-registered decision rules follow in a later prompt, before any
+result is seen. **It may not be switched on until a later section records a pass.**

@@ -140,6 +140,7 @@ Every module must follow them exactly.
    four values only (days overdue, tone, channel, angle) and code fills in the facts. It was switched on after its live evaluation and
    manual read passed (AI_EVALUATION.md 16b, 16c, 16d); `INVOICE_REMINDER_DRAFT_AI_ENABLED=False` switches it off (the docstring of
    reminder_draft.py still says OFF: it is under the fingerprint, config/settings.py is the truth). It has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
+   BUILT, OFF (14 December 2026): a CATEGORY SUGGESTION for the expense form (`apps/payments/expense_ai/`, `POST /api/expenses/suggest-category/`): the person's own earlier filing of that vendor first (no model), else the model, which sees only "Paid to" and "What it was for"; `EXPENSE_CATEGORY_AI_ENABLED` stays False until an evaluation passes (AI_EVALUATION.md 17). No frontend yet.
 5. All prompts live in a prompts.py file inside the relevant app.
    Never hardcode prompt strings inside view functions.
 6. Sensitive fields (SMTP passwords, API keys stored per user) are
