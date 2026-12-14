@@ -84,10 +84,14 @@ function CopyStatus({ outcome }) {
  * @param {?string} [props.resultLine] - one line under the heading, about the message that came back
  * @param {boolean} [props.showSubject] - show `result.subject` with its own copy button
  * @param {import('react').ReactNode} [props.notes] - shown with the message, between the AI line and the warnings
+ * @param {?string} [props.staleNotice] - null for a card whose message cannot go out of date. A string keeps a status
+ *   line above the message ('' while it is current, so that a screen reader hears the sentence arrive); a sentence
+ *   there also turns both copy buttons off
  * @param {import('react').ReactNode} props.children - the card's introduction and choices
  */
 export default function AiMessageCard({
-  enabled, title, ai, onAsk, askLabel, resultHeading, resultLine = null, showSubject = false, notes = null, children,
+  enabled, title, ai, onAsk, askLabel, resultHeading, resultLine = null, showSubject = false, notes = null,
+  staleNotice = null, children,
 }) {
   const { phase, elapsed, result, error, notice } = ai
   // The person's edit, remembered together with the message it is an edit of: a new message starts from its own text.
@@ -226,6 +230,11 @@ export default function AiMessageCard({
               {resultHeading}
             </h3>
             {resultLine && <p style={{ ...smallText, margin: '2px 0 0' }}>{resultLine}</p>}
+            {staleNotice !== null && (
+              <p role="status" style={{ ...smallText, margin: staleNotice ? '8px 0 0' : 0, color: 'var(--status-amber-text)' }}>
+                {staleNotice}
+              </p>
+            )}
 
             {showSubject && (
               <div style={{ marginTop: 10 }}>
@@ -234,7 +243,7 @@ export default function AiMessageCard({
                   <p ref={subjectRef} style={{ flex: '1 1 200px', minWidth: 0, margin: 0, padding: '6px 0', fontSize: '0.88rem', color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>
                     {result.subject}
                   </p>
-                  <button type="button" className="fos-btn fos-btn-ghost" onClick={() => copySubject(result.subject, selectSubject)}>
+                  <button type="button" className="fos-btn fos-btn-ghost" disabled={Boolean(staleNotice)} onClick={() => copySubject(result.subject, selectSubject)}>
                     {subjectCopy === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} Copy subject
                   </button>
                 </div>
@@ -269,7 +278,7 @@ export default function AiMessageCard({
             )}
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-              <button type="button" className="fos-btn fos-btn-accent" onClick={copyWholeMessage}>
+              <button type="button" className="fos-btn fos-btn-accent" disabled={Boolean(staleNotice)} onClick={copyWholeMessage}>
                 {messageCopy === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} Copy message
               </button>
               <button type="button" className="fos-btn fos-btn-ghost" disabled={running || confirming} onClick={askAnother}>

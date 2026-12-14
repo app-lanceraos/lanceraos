@@ -17332,3 +17332,45 @@ behaviour (its tests pass unchanged). The brief named the smaller pieces; sharin
 **Known limit, not fixed.** A draft already on screen is not changed or dropped when a payment is recorded while the panel is
 open. After a part payment it still carries the old amount, and note 2 then shows the new one and says the message's amount is
 that one. "Write another" gives a current draft. To be decided before the flag is switched on.
+
+## Date: 13 December 2026 (Prompt AI-2E) — the reminder draft is switched on; a stale draft can no longer be copied
+
+**Decision.** `INVOICE_REMINDER_DRAFT_AI_ENABLED` defaults to True (AI_EVALUATION.md 16b, 16c, 16d). With it, in the same change:
+the card handles an invoice that changes under a draft, the Privacy Policy and the Terms describe the data flow, and two Help
+guides describe the button. No live model request was made.
+
+**A draft is marked out of date when the invoice changes.** The harm this feature must not cause is a message with the wrong
+amount reaching a client. The card remembers the unpaid amount and the due date as the panel held them when the button was
+pressed (`basedOn`; never sent to the server). When either differs, a status line says so and both copy buttons are off. The
+text stays readable and editable, so copying it by hand is still possible and is then a deliberate choice. Rejected: dropping
+the draft (it throws away the person's edits); changing the amount inside their text (rewriting words they may have changed);
+asking the server whether the draft is current (a request on every change, and nothing is stored there to compare with).
+
+This compares with the panel's own invoice. A change made elsewhere (another tab or device) is seen only when the panel
+reloads. The due-date half cannot be reached in the app today: the date can only be changed while an invoice is still
+"Finalised", where the card is not offered. It is kept because the comparison costs nothing and the rule may widen.
+
+**A draft is dismissed, not only hidden, when the invoice stops being eligible** (paid, cancelled, written off, not overdue).
+The card disappeared already; the message underneath did not, and undoing the payment brought the old text back. A request
+still running is aborted.
+
+**The notes carry no amounts.** The panel's `formatMoney` drops the decimals, so a note could read "USD 400" beside a message
+that says "$399.50". The part-paid note now says only that the amount in the message is what is still unpaid. This replaces
+note 2 as the AI-2D entry describes it, and closes that entry's known limit. 16c finding 2 asked for the amount beside the
+total; the words are kept and the figures are on the panel above.
+
+**The "reminders are on" note has three conditions,** the ones the automatic task has (`apps/invoices/tasks.py`): reminders
+switched on, the invoice sent through LanceraOS, and fewer than four reminders sent. With only the first, the note warned of
+an email that could never come, for example on an invoice marked as sent by hand.
+
+**`CURRENT_TERMS_VERSION` and the pages' `version` and `lastUpdated` were not changed.** Nothing about a person, a client or an
+invoice reaches the provider (the days overdue and three fixed choices), and no right or duty changes: the Terms already
+require AI output to be reviewed before it is sent. Under STANDARDS.md, "Legal pages stay true", this is a factual addition,
+not a change of terms. The drift tests pass without a bump.
+
+**For the lawyer's read, before public launch.** Privacy Policy, section 6, the "Reminder messages" paragraph; Terms, section 9,
+the first sentence.
+
+**The module docstring of `apps/invoices/reminder_draft.py` still says "OFF by default".** It was not edited: the file is one of
+the three under the pre-registered fingerprint (`d66e5c3eb3590af8`), where even a comment change means a new prompt version
+and a new pre-registration. `config/settings.py` is the truth; correct the docstring with the next version.

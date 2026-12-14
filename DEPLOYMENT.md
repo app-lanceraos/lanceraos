@@ -715,6 +715,37 @@ Rollback: redeploy the previous web image. Nothing is migrated.
 
 Date note (13 December 2026): the 12 December date above is the day the decision was taken and the prompt written; the change itself was made and committed on 13 December (`2b41ecd`).
 
+Superseded (13 December 2026, section 7w): the instructions above to leave `INVOICE_REMINDER_DRAFT_AI_ENABLED` unset and not to set it to True no longer apply. The default is now True.
+
+## 7w. Overdue-invoice reminder draft, switched on (13 December 2026, Prompt AI-2E) **[U]**
+
+What ships: an invoice that was sent, is at least one day overdue and is not fully paid gets a card, "Write a reminder message", on its
+Details tab. It drafts a WhatsApp or email message that the freelancer reads, changes and copies; LanceraOS sends and stores nothing. A
+draft made before the unpaid amount or the due date changed says so and cannot be copied with the buttons. The Privacy Policy
+(section 6) and the Terms (section 9) describe it; `CURRENT_TERMS_VERSION` is unchanged. Two Help guides changed (`LIBRARY_VERSION`
+`49655af58a1e`). **No migration, no new dependency, no new task, no new variable.**
+
+`INVOICE_REMINDER_DRAFT_AI_ENABLED` now **defaults to True**. **Check that it is not set to an EMPTY value in the server's environment**
+(`deploy/.env` on the Appendix D stack, the service variables on Railway): an empty value reads as False and switches the feature off. A
+`False` left there from earlier does the same.
+
+Deploy **the frontend first**, then the web service. In that order nobody sees the card without the out-of-date check, and the Privacy
+Policy describes the data flow before it is on. On the Appendix D stack, from `deploy/`: `docker compose up -d --build web`. The Celery
+worker and Beat never read the flag and need no restart.
+
+**To switch it off:** set `INVOICE_REMINDER_DRAFT_AI_ENABLED=False` and restart the web service (`docker compose up -d web` from
+`deploy/`; `docker compose restart` does not re-read the file). The card disappears on the next load of an invoice. `AI_ENABLED=False`
+switches it off too, with every other AI feature.
+
+Smoke test:
+1. `python manage.py shell -c "from django.conf import settings; print(settings.INVOICE_REMINDER_DRAFT_AI_ENABLED, settings.AI_ENABLED)"`
+   must print `True True` (on the Appendix D stack: `docker compose exec web python manage.py shell -c "..."`).
+2. `/privacy` section 6 has a paragraph that starts "Reminder messages."
+3. On the demo account open an overdue, sent, unpaid invoice, press "Write a reminder" **once** (one real model request), read the
+   message and press "Copy message".
+
+Rollback: set the variable to `False` as above, or redeploy the previous web and frontend builds. Nothing is migrated.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

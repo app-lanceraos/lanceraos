@@ -945,6 +945,10 @@ All of P1, P2 and P3 pass. The final run (`--final-misses`, run once after every
 
 The Skill Analyzer was removed from the product, so the guide `not-available-yet` was deleted: the library is now **48 guides** (it was 49) and `LIBRARY_VERSION` is `cfdeb924d63b` (the Facebook wording in two account guides also changed). In the evaluation cases, tune case `t04` ("skill analyzer is not working") was removed (the tune set is 59, it was 60), and live case `a10` ("What does the Skill Analyzer do?") was replaced by "How do I download my tax summary?" (expected `the-tax-summary-pdf`; the existing search ranks that guide first and opens the gate), so rule E8 (at least 12 of the 14 answerable cases a01 to a14) keeps its original arithmetic. No threshold, synonym or keyword was changed to make that work. The offline retrieval evaluation still passes every rule (P1, P2 and P3 included; the thresholds are untouched). **No model request was made and `evaluate_help_assistant` was not run**: the next live run must be pre-registered afresh, because the library the 15b results were measured on no longer exists. The earlier sections above describe the library as it was and are not edited.
 
+### 15e. Library change, Prompt AI-2E (13 December 2026) — note only, no live run
+
+The overdue-invoice reminder draft was switched on, so two guides changed: `ai-features-in-lanceraos` says what the AI is told for "Write a reminder message" (and "For proposals, it sees only the job post" now reads "When it drafts a proposal, it sees only the job post"), and `payment-reminders-and-formal-notice` says where the button is. No guide was added or removed: the library is still **48 guides**, and `LIBRARY_VERSION` is `49655af58a1e` (it was `a4b31c1412cb`, the value after the follow-up guides changed on 11 December; the `cfdeb924d63b` in 15d is older than that). No keyword, synonym or threshold was changed. The offline retrieval evaluation still passes every rule, with the same figures as before the change. **No model request was made and `evaluate_help_assistant` was not run.** `HELP_AI_ENABLED` is still off, so no live Help run is affected; the next one is pre-registered afresh, as 15d says.
+
 ## 16. Overdue-invoice reminder draft (12 December 2026, Prompt AI-2A): NOT EVALUATED
 
 The reminder draft (`apps.invoices.reminder_draft.reminder_draft_with_facts`) exists behind `INVOICE_REMINDER_DRAFT_AI_ENABLED`, default
@@ -1187,3 +1191,7 @@ measured replies, and the two runs are added by hand, not joined with `--rescore
 has passed nothing (16a-1 note 2): the top-up does not apply to it, it is not "inconclusive for capacity", the flag stays off and a
 repeat is the architect's decision. The harness changes of Prompt AI-2B.1 (`report.py`, `runner.py` and the command) were committed
 with 16a-1 in `ad008b3`.
+
+### 16d. The flag is on by default (13 December 2026, Prompt AI-2E)
+
+`INVOICE_REMINDER_DRAFT_AI_ENABLED` now defaults to True, because 16c records that version 1 passed its ship rule. The "stays False until Prompt AI-2E" sentence in 16c and the "may not be switched on until a later section records a pass" sentence in 16 are superseded by this entry; neither is edited. What was measured is what runs: `prompts.py`, `guard.py` and `reminder_draft.py` are unchanged, and their fingerprint is still `d66e5c3eb3590af8`. To switch the feature off, set `INVOICE_REMINDER_DRAFT_AI_ENABLED=False` (an empty value also reads as False) and restart the web service; the global `AI_ENABLED` still overrides it. No live request was made for this entry.

@@ -199,6 +199,13 @@ export default function PrivacyPolicy() {
           your client.
         </P>
         <P>
+          <strong>Reminder messages.</strong> When you ask for a reminder message for an invoice that is overdue and not
+          paid, we send Groq only the number of days the invoice is overdue, with writing instructions for the tone, the
+          channel (WhatsApp or email) and the kind of message you chose. We do not send your name, your client&apos;s
+          name, the invoice number, any amount or date, or anything you have written. LanceraOS adds those to the draft
+          after the AI replies, and does not send the message to your client: you copy it and send it yourself.
+        </P>
+        <P>
           <strong>Dashboard insights (optional, off unless we switch it on).</strong> If switched on, we send Groq short plain
           statements calculated from your own figures, for example the change in income from last month. These can include
           amounts and currencies. They do not include names, email addresses, invoice numbers, proposal titles or business

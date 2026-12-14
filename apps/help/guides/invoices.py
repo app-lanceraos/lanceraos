@@ -62,12 +62,13 @@ GUIDES = (
         [
             p('When reminders are on, LanceraOS emails the client as an unpaid invoice stays overdue, with firmer wording each time. They go out for invoices you sent through LanceraOS. If an invoice shows "Reminders are off", press "Turn on" to start them.'),
             p('On an overdue invoice you can also press "Send Reminder" yourself, which sends the next reminder in the schedule straight away.'),
+            p('To write a message of your own, open the Details tab of an overdue invoice and press "Write a reminder message". It writes a short WhatsApp or email text for you to read, change and copy. LanceraOS does not send it, and it is separate from the automatic reminders.'),
             p('When an invoice is severely overdue and has gone through the full reminder schedule, a banner says so. You can press "Dismiss" to hide it, or "Send Formal Notice" to send a firmer, manual email. "Formal Notice" is also in the More menu.'),
             note('A formal notice is never sent automatically. You can switch the action off in Settings under "Business" with the box "Allow sending Formal Notice emails". The box turns the button off and does not change the invoice.'),
         ],
         related=['send-an-invoice', 'business-details-and-payment-methods', 'invoice-statuses', 'notification-settings'],
-        ui_labels=['Reminders are off', 'Turn on', 'Send Reminder', 'Dismiss', 'Send Formal Notice', 'Formal Notice', 'Business', 'Allow sending Formal Notice emails'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'apps/invoices/tasks.py'], checked_on=TODAY),
+        ui_labels=['Reminders are off', 'Turn on', 'Send Reminder', 'Write a reminder message', 'Dismiss', 'Send Formal Notice', 'Formal Notice', 'Business', 'Allow sending Formal Notice emails'],
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'apps/invoices/tasks.py', 'frontend/src/components/ReminderDraftCard.jsx'], checked_on='2026-12-13'),
     guide(
         'record-a-payment-on-an-invoice', 'Record a payment on an invoice', 'invoices',
         'Mark an invoice paid in full, add a part payment, undo the last payment or record a refund.',

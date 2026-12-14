@@ -135,11 +135,11 @@ Every module must follow them exactly.
    and Help (the third, 11 November 2026 — a code-run search over hand-written guides picks the guides, a GATE decides whether the model is
    called at all, the model only words an answer from those guides, a GUARD checks it before anything is shown, a per-feature switch
    HELP_AI_ENABLED; see Module 10, DECISIONS.md and AI_EVALUATION.md section 15).
-   Built but OFF (12 December 2026): a DRAFT of an overdue-invoice reminder that the freelancer copies and sends themselves
+   ON by default since 13 December 2026: a DRAFT of an overdue-invoice reminder that the freelancer copies and sends themselves
    (apps/invoices/reminder_draft.py, guard.py, `POST /api/invoices/<id>/reminder-draft-ai/`; nothing is sent or stored). The model is told
-   four values only (days overdue, tone, channel, angle) and code fills in the facts; INVOICE_REMINDER_DRAFT_AI_ENABLED stays False
-   until Prompt AI-2E switches it on: the live evaluation and the manual read passed (AI_EVALUATION.md 16b, 16c) and the invoice
-   panel's card is built, but the Help text, the Privacy Policy and Terms sentences and a browser check are still to do. Since 13 December 2026 it has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
+   four values only (days overdue, tone, channel, angle) and code fills in the facts. It was switched on after its live evaluation and
+   manual read passed (AI_EVALUATION.md 16b, 16c, 16d); `INVOICE_REMINDER_DRAFT_AI_ENABLED=False` switches it off (the docstring of
+   reminder_draft.py still says OFF: it is under the fingerprint, config/settings.py is the truth). It has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
 5. All prompts live in a prompts.py file inside the relevant app.
    Never hardcode prompt strings inside view functions.
 6. Sensitive fields (SMTP passwords, API keys stored per user) are
@@ -3439,7 +3439,9 @@ The AI pieces on the pages (frontend only):
   and `ProposalRewritePanel.test.jsx` with `ProposalFollowUpCard.test.jsx`.
 - Overdue reminder draft (Invoices, not Proposals; 13 December 2026): `InvoiceReminderDraft.jsx` (owns the request; in
   `InvoiceDetailPanel.jsx`'s Details tab, hidden rather than unmounted on the other tabs) + `ReminderDraftCard.jsx` +
-  `useReminderDraft.js`. Copy-only. Dark while its flag is off (`ai_actions.reminder_draft` on the invoice detail).
+  `useReminderDraft.js`. Copy-only. ON by default; renders nothing unless `ai_actions.reminder_draft` is true on the invoice
+  detail. A draft made before the unpaid amount or due date changed says so and cannot be copied with the buttons (`basedOn`,
+  compared in the card, never sent); it is dismissed when the invoice stops being eligible.
 - `AiMessageCard.jsx` is the body the follow-up and reminder cards share (message box, copy, the "you changed this" questions,
   warnings, focus). Change it there, never in one card.
 
@@ -3852,6 +3854,8 @@ GROQ_MODEL_VISION=
 # follow-up DEFAULTS True (11 December 2026); the global AI_ENABLED overrides them. Do not switch the rewrite on before
 # AI_EVALUATION.md records a pass for it.
 # PROPOSAL_REFINE_AI_ENABLED=False, PROPOSAL_FOLLOWUP_AI_ENABLED=True
+# The overdue-invoice reminder draft. Optional boolean, DEFAULTS True (13 December 2026); an EMPTY value reads as False.
+# INVOICE_REMINDER_DRAFT_AI_ENABLED=True
 RESEND_API_KEY=
 DEFAULT_FROM_EMAIL=LanceraOS <noreply@lanceraos.com>
 # (RESEND_FROM_EMAIL was listed here earlier but no code ever read it — core/email.py reads

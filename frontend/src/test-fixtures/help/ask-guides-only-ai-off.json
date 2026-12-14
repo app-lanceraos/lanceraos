@@ -34,7 +34,7 @@
       "topic": "invoices"
     }
   ],
-  "library_version": "a4b31c1412cb",
+  "library_version": "49655af58a1e",
   "notice": "Written answers are switched off right now. These guides match your question.",
   "outcome": "guides_only",
   "reason": "ai_off",

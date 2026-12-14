@@ -499,9 +499,10 @@ HELP_AI_ENABLED = env.bool('HELP_AI_ENABLED', default=False)
 # PROPOSAL_FOLLOWUP_AI_ENABLED=False to switch it off. The REWRITE is still OFF by default: its Day 3 manual read failed.
 PROPOSAL_REFINE_AI_ENABLED = env.bool('PROPOSAL_REFINE_AI_ENABLED', default=False)
 PROPOSAL_FOLLOWUP_AI_ENABLED = env.bool('PROPOSAL_FOLLOWUP_AI_ENABLED', default=True)
-# A DRAFT of an overdue-invoice reminder for the freelancer to copy (Prompt AI-2A). OFF by default until its live
-# evaluation passes (AI_EVALUATION.md section 16). The global AI_ENABLED overrides it, and an EMPTY value reads as False.
-INVOICE_REMINDER_DRAFT_AI_ENABLED = env.bool('INVOICE_REMINDER_DRAFT_AI_ENABLED', default=False)
+# A DRAFT of an overdue-invoice reminder for the freelancer to copy (Prompt AI-2A). ON by default: its evaluation passed
+# (AI_EVALUATION.md sections 16b and 16c). Set INVOICE_REMINDER_DRAFT_AI_ENABLED=False to switch it off. The global
+# AI_ENABLED overrides it, and an EMPTY value reads as False.
+INVOICE_REMINDER_DRAFT_AI_ENABLED = env.bool('INVOICE_REMINDER_DRAFT_AI_ENABLED', default=True)
 # Where Help's "I couldn't find that" points. EMPTY means "show no contact line". Never put a placeholder address here.
 SUPPORT_EMAIL = env('SUPPORT_EMAIL', default='').strip()
 

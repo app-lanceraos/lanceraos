@@ -6,7 +6,9 @@
 //
 //   phase   idle | busy | ready | off     (`off`: the server answered 200 with reason "ai_off"; a message that was
 //                                          showing stays in `result`, and only dismiss() takes it away)
-//   result  { subject, message, daysOverdue, angle, tone, channel, warnings }; `subject` is null for WhatsApp
+//   result  { subject, message, daysOverdue, angle, tone, channel, warnings, basedOn }; `subject` is null for WhatsApp
+//           `basedOn` is { unpaid, dueDate } as the panel held them when this message was asked for. It never goes to
+//           the server: the card compares it with the invoice now, to say when the message is out of date.
 //
 // The message is edited IN the card, so a request for another one keeps the current message until a new one has actually
 // arrived: a failure, or a "switched off" answer, never takes away what the person was working on.
@@ -70,7 +72,7 @@ export default function useReminderDraft({ invoiceId, onStale }) {
   const setElapsed = useCallback((elapsed) => setState((s) => ({ ...s, elapsed })), [])
   useElapsedSeconds(state.phase === 'busy', setElapsed)
 
-  const request = useCallback(async ({ tone, channel, angle }) => {
+  const request = useCallback(async ({ tone, channel, angle, basedOn }) => {
     const flight = begin()
     if (!flight) return
     const { signal, isCurrent } = flight
@@ -88,7 +90,7 @@ export default function useReminderDraft({ invoiceId, onStale }) {
         return
       }
       const result = readResult(data)
-      if (result) setState({ ...INITIAL, phase: 'ready', result })
+      if (result) setState({ ...INITIAL, phase: 'ready', result: { ...result, basedOn } })
       else setState((s) => settled(s, REMINDER_DRAFT_UNUSABLE))
     } catch (error) {
       if (!isCurrent()) return
