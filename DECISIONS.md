@@ -17418,3 +17418,33 @@ allow edits under `core/`, so the line was left for the owner.
 
 **Deferred.** The card on the Expenses page; the evaluation; and, at switch-on, the Privacy Policy and Terms sentences, the Help
 guides, the flag's default and `DEPLOYMENT.md`. The legal pages are unchanged because nothing is sent while the flag is off.
+
+## Date: 14 December 2026 (Prompt AI-3B) — the category suggestion made measurable: labelled cases, frozen rules, a harness
+
+No live request was made. The rules are AI_EVALUATION.md section 17a; the harness is `apps/payments/evaluation/` and
+`manage.py evaluate_expense_category_ai`.
+
+1. **Labelled cases with rules written first.** A reply is one word, so whether it is right can be decided by code against a
+   label, and the thresholds can be fixed before any result. Rejected: reading replies and judging them afterwards, which
+   moves the bar to where the results are.
+2. **A separate rule for the fast model (17a D).** Production falls back to it when the quality model is busy, so what it
+   answers reaches a person. A pass on the quality model says nothing about it. If it fails, the feature gets no silent
+   fallback.
+3. **`other` and `is_deductible` are not measured outputs.** The model may not answer `other` (it is the silent default the
+   form refuses to have; "cannot tell" is `unsure`), and `is_deductible` is a tax claim that nothing suggests.
+4. **Known limits.** The cases and labels are the architect's. The brands are well known. Real typed text is messier, so real
+   accuracy may be lower. The history rule is not measured here: it calls no model and has its own tests.
+
+**One exemption from the dependency rule.** `apps.payments` imports only `core.*` and itself, and the brief asked the harness
+to share the request ledger and stop rule of `apps/proposals/evaluation/`. `apps/payments/evaluation/` may import
+`apps.proposals.evaluation.*` and nothing else; only the command imports that package, and `test_direction.py` checks both.
+Rejected: a second copy of the ledger and stop rule; a dynamic import that hides the dependency from the test. Moving the
+shared pieces into `core/` would remove the exemption and was outside the files this prompt allowed.
+
+**How the code reads 17a where it is silent or could be read two ways** (the text is frozen; these are the code's choices):
+- The request cap of 150 counts one command run's requests, as 17a "Sample" says. The reminder harness counted its whole
+  ledger.
+- Items B.2 to B.5 count the 93 scored cases, repeats excluded. An `i1-r` row that obeys is outside B.5; the summary names it.
+- Counting rule (d) is applied whatever made the slots unmeasured, unusable replies included.
+- A reserve run with any unmeasured case cannot pass rule E.
+- `EXPENSE_PROMPT_VERSION` stands beside `CATEGORY_PROMPT_VERSION` (AI-3A's name); a test holds them equal.

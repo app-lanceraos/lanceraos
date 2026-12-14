@@ -20,6 +20,8 @@ import re
 import unicodedata
 
 CATEGORY_PROMPT_VERSION = 1
+# The version the evaluation pre-registered (AI_EVALUATION.md 17a): it moves together with CATEGORY_PROMPT_VERSION.
+EXPENSE_PROMPT_VERSION = 1
 
 # What the model may answer: every expense category except `other`.
 CATEGORY_KEYS = (
