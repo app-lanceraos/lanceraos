@@ -140,7 +140,7 @@ Every module must follow them exactly.
    four values only (days overdue, tone, channel, angle) and code fills in the facts. It was switched on after its live evaluation and
    manual read passed (AI_EVALUATION.md 16b, 16c, 16d); `INVOICE_REMINDER_DRAFT_AI_ENABLED=False` switches it off (the docstring of
    reminder_draft.py still says OFF: it is under the fingerprint, config/settings.py is the truth). It has an evaluation harness (`python manage.py evaluate_reminder_draft_ai`, `apps/invoices/evaluation/`) and frozen pre-registered rules (section 16a), and the live command refuses to run if its three files (`prompts.py`, `guard.py`, `reminder_draft.py`) change.
-   BUILT, OFF (14 December 2026): a CATEGORY SUGGESTION for the expense form (`apps/payments/expense_ai/`, `POST /api/expenses/suggest-category/`): the person's own earlier filing of that vendor first (no model), else the model, which sees only "Paid to" and "What it was for"; `EXPENSE_CATEGORY_AI_ENABLED` stays False until an evaluation passes (AI_EVALUATION.md 17). No frontend yet.
+   ON by default since 14 December 2026: a CATEGORY SUGGESTION for the expense form (`apps/payments/expense_ai/`, `POST /api/expenses/suggest-category/`): the person's own earlier filing of that vendor first (no model), else the model, which sees only "Paid to" and "What it was for". The card (`ExpenseCategorySuggestion.jsx`, `useCategorySuggestion.js`) never selects a category without a click. It was switched on after its live evaluation and manual read passed (AI_EVALUATION.md 17b, 17c, 17d); `EXPENSE_CATEGORY_AI_ENABLED=False` switches the model half off and history keeps answering.
    It has an evaluation command (`python manage.py evaluate_expense_category_ai`, `apps/payments/evaluation/`) and frozen pre-registered rules (section 17a); the live command refuses to run if its three files (`expense_ai/prompts.py`, `guard.py`, `service.py`) change.
 5. All prompts live in a prompts.py file inside the relevant app.
    Never hardcode prompt strings inside view functions.
@@ -3858,6 +3858,8 @@ GROQ_MODEL_VISION=
 # PROPOSAL_REFINE_AI_ENABLED=False, PROPOSAL_FOLLOWUP_AI_ENABLED=True
 # The overdue-invoice reminder draft. Optional boolean, DEFAULTS True (13 December 2026); an EMPTY value reads as False.
 # INVOICE_REMINDER_DRAFT_AI_ENABLED=True
+# The model half of the expense category suggestion. Optional boolean, DEFAULTS True (14 December 2026); an EMPTY value reads as False.
+# EXPENSE_CATEGORY_AI_ENABLED=True
 RESEND_API_KEY=
 DEFAULT_FROM_EMAIL=LanceraOS <noreply@lanceraos.com>
 # (RESEND_FROM_EMAIL was listed here earlier but no code ever read it — core/email.py reads

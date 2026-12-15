@@ -188,8 +188,8 @@ export default function TermsOfService() {
       <S n={9}>
         <P>
           LanceraOS offers features that use artificial intelligence to draft proposals, follow-up messages and reminder
-          messages for overdue invoices, write insights about your figures, and answer help questions. The Privacy Policy
-          explains what each sends to our AI provider.
+          messages for overdue invoices, suggest expense categories, write insights about your figures, and answer help
+          questions. The Privacy Policy explains what each sends to our AI provider.
         </P>
         <UL items={[
           'AI output can be inaccurate, incomplete, inappropriate or out of date, and it can sound more confident than it should. It is a draft or a suggestion only.',

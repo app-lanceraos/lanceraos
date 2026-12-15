@@ -746,6 +746,37 @@ Smoke test:
 
 Rollback: set the variable to `False` as above, or redeploy the previous web and frontend builds. Nothing is migrated.
 
+## 7x. Expense category suggestion switched on (14 December 2026, Prompt AI-3D) **[U]**
+
+What ships: "Add expense" and "Edit expense" get a button, "Suggest a category", under the Category field. It first looks at the person's
+own earlier expenses (no model); only when that says nothing does it send Groq the text of "Paid to" and "What it was for". Nothing is
+chosen until the person presses "Use this category", and nothing is saved by it. The Privacy Policy (section 6) and the Terms (section 9)
+describe it; `CURRENT_TERMS_VERSION` is unchanged. Two Help guides changed, `record-an-expense` and `ai-features-in-lanceraos`
+(`LIBRARY_VERSION` `2d5d9b25dcb7`). **No migration, no new dependency, no new task, no new variable.**
+
+`EXPENSE_CATEGORY_AI_ENABLED` now **defaults to True**. An **EMPTY** value, or `False`, in the server's environment (`deploy/.env` on the
+Appendix D stack, the service variables on Railway) switches the model half off. The suggestion from the person's own expenses keeps
+working then.
+
+Deploy **the frontend first**, then the web service, so that the Privacy Policy describes the data flow before the model half is on. Until
+the web service is updated, the button answers from the person's history or says AI is switched off (or "couldn't suggest" if that service
+is older than the endpoint). On the Appendix D stack, from `deploy/`: `docker compose up -d --build web`. The Celery worker and Beat never
+read the flag and need no restart.
+
+**To switch the model half off:** set `EXPENSE_CATEGORY_AI_ENABLED=False` and restart the web service (`docker compose up -d web` from
+`deploy/`; `docker compose restart` does not re-read the file). `AI_ENABLED=False` switches it off too, with every other AI feature. The
+button stays.
+
+Smoke test:
+1. `python manage.py shell -c "from django.conf import settings; print(settings.EXPENSE_CATEGORY_AI_ENABLED, settings.AI_ENABLED)"` must
+   print `True True` (on the Appendix D stack: `docker compose exec web python manage.py shell -c "..."`).
+2. `/privacy` section 6 has a paragraph that starts "Expense category suggestions."
+3. On the demo account open Add expense, type a vendor you have not used before and what it was for, press "Suggest a category" **once**
+   (one real model request), read the answer and press "Use this category". Close the form without saving.
+
+Rollback: set the variable to `False` as above to stop the model requests, or redeploy the previous web and frontend builds. Nothing is
+migrated.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals

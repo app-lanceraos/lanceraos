@@ -22,19 +22,19 @@
       "topic": "invoices"
     },
     {
-      "slug": "link-payments-to-invoices",
-      "summary": "Match a payment you recorded to the invoice it paid, or split it across several invoices.",
-      "title": "Link a payment to an invoice",
-      "topic": "payments"
-    },
-    {
       "slug": "client-reliability-score",
       "summary": "A badge that tells you how reliably a client has paid, based on the invoices already settled.",
       "title": "The client reliability score",
       "topic": "clients"
+    },
+    {
+      "slug": "link-payments-to-invoices",
+      "summary": "Match a payment you recorded to the invoice it paid, or split it across several invoices.",
+      "title": "Link a payment to an invoice",
+      "topic": "payments"
     }
   ],
-  "library_version": "49655af58a1e",
+  "library_version": "2d5d9b25dcb7",
   "notice": "The guides don't cover that yet. These are the closest ones.",
   "outcome": "guides_only",
   "reason": "not_covered",

@@ -9,16 +9,20 @@
 // category, and — only while "Platform and payment fees" is chosen — that a fee is a correct expense only when the income
 // was recorded BEFORE the fee came off (otherwise it is counted twice).
 //
+// Between the two sits ExpenseCategorySuggestion (Prompt AI-3D): the person may ask for a suggestion, and only their click
+// on "Use this category" puts it in the select. It changes nothing about what Save sends.
+//
 // The server creates the expense FIRST and then reports `possible_duplicates` (same currency, exact amount and category
 // within three days), so the duplicate warning is a second step of this same dialog, shown after saving: "Keep both", or
 // "Delete the one I just added" — which deletes the NEW expense's id, never the older one's.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Trash2 } from 'lucide-react'
 
 import api from '@/lib/api'
 import FormField from './FormField'
 import FormSelect from './FormSelect'
 import FosAlert from './FosAlert'
+import ExpenseCategorySuggestion from './ExpenseCategorySuggestion'
 import { PaymentDialog, PaymentDialogButtons, paymentDialogText } from './PaymentDialog'
 import { todayInPlatformTimezone } from '@/pages/invoiceHelpers'
 import { formatIsoDate } from '@/pages/dashboardHelpers'
@@ -46,6 +50,7 @@ export default function ExpenseFormModal({
   const [step, setStep] = useState('form') // 'form' | 'duplicate'
   const [created, setCreated] = useState(null)
   const [duplicates, setDuplicates] = useState([])
+  const categoryRef = useRef(null)
 
   useEffect(() => { currencies.ensureLoaded() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -162,8 +167,13 @@ export default function ExpenseFormModal({
           {currencies.failed && <p className="fos-hint" style={{ margin: '-6px 0 0' }}>{CURRENCY_FALLBACK_HINT}</p>}
           <FormField label="Date spent" type="date" required value={form.expense_date} onChange={(e) => update('expense_date', e.target.value)} error={errors.expense_date} />
           <div>
-            <FormSelect label="Category" required value={form.category} onChange={(e) => update('category', e.target.value)} options={categoryOptions} />
+            <FormSelect ref={categoryRef} label="Category" required value={form.category} onChange={(e) => update('category', e.target.value)} options={categoryOptions} />
             {errors.category && <p className="fos-error">{errors.category}</p>}
+            <ExpenseCategorySuggestion
+              vendor={form.vendor} description={form.description} category={form.category}
+              expenseId={editing ? expense.id : null} onUse={(key) => update('category', key)} disabled={busy}
+              selectRef={categoryRef}
+            />
             {form.category === FEES_CATEGORY && <FosAlert type="warning" style={{ marginTop: 8 }}>{FEES_WARNING}</FosAlert>}
             <p className="fos-hint">{CATEGORY_HINT}</p>
           </div>

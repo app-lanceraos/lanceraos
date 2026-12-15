@@ -206,6 +206,16 @@ export default function PrivacyPolicy() {
           after the AI replies, and does not send the message to your client: you copy it and send it yourself.
         </P>
         <P>
+          <strong>Expense category suggestions.</strong> When you press &quot;Suggest a category&quot; in the expense
+          form, LanceraOS first looks at your own earlier expenses: if you have filed the same &quot;Paid to&quot; at
+          least twice, mostly under one category, it suggests that category and nothing is sent to an AI service.
+          Otherwise we send Groq the text you typed in &quot;Paid to&quot; and &quot;What it was for&quot;. Before
+          sending, we remove email addresses and long numbers where we recognise them; anything else you type there, such
+          as a person&apos;s name, is sent as you wrote it, so type only what you need. We do not send the amount, the
+          currency, the date, your name, your client or whether you marked the expense as deductible. The result is a
+          suggestion shown to you: it is never chosen or saved for you.
+        </P>
+        <P>
           <strong>Dashboard insights (optional, off unless we switch it on).</strong> If switched on, we send Groq short plain
           statements calculated from your own figures, for example the change in income from last month. These can include
           amounts and currencies. They do not include names, email addresses, invoice numbers, proposal titles or business

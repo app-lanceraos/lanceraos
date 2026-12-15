@@ -1,7 +1,7 @@
 // src/components/FormSelect.jsx
 import { useId } from 'react'
 
-export default function FormSelect({ label, value, onChange, options, disabled = false, required = false }) {
+export default function FormSelect({ label, value, onChange, options, disabled = false, required = false, ref }) {
   const id = useId()
   return (
     <div>
@@ -9,7 +9,7 @@ export default function FormSelect({ label, value, onChange, options, disabled =
         {label}
         {required && <span className="required">*</span>}
       </label>
-      <select id={id} value={value} onChange={onChange} disabled={disabled} className="fos-input fos-select">
+      <select id={id} ref={ref} value={value} onChange={onChange} disabled={disabled} className="fos-input fos-select">
         {options.map((o) => (
           <option key={o.value} value={o.value}>{o.label}</option>
         ))}

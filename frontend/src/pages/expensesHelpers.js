@@ -64,6 +64,39 @@ export const CATEGORY_FILTER_OPTIONS = [{ value: '', label: 'All categories' }, 
 
 export const FEES_CATEGORY = 'fees'
 
+// ── The category suggestion (Prompt AI-3D) ────────────────────────────────────────────────────────────────────────
+export const SUGGEST_BUTTON = 'Suggest a category'
+export const SUGGEST_HINT = 'Looks only at "Paid to" and "What it was for", never at the amount or the date. It only suggests: you choose.'
+export const SUGGESTION_BUSY = 'Looking for a category…'
+export const SUGGESTION_FROM_AI = 'Suggested by AI from what you typed. It can be wrong: check it before you use it.'
+export const SUGGESTION_USE = 'Use this category'
+export const SUGGESTION_DISMISS = 'Dismiss'
+export const SUGGESTION_CHOSEN = 'This is the category you already chose.'
+export const SUGGESTION_STALE = 'You changed the text after this suggestion. Press "Suggest a category" again.'
+export const SUGGESTION_OFF_FALLBACK = 'AI features are switched off right now.'
+export const SUGGESTION_UNSURE_FALLBACK = 'There is not enough in what you typed to choose a category. Choose one yourself.'
+export const SUGGESTION_UNUSABLE = 'The suggestion could not be used. Please try again.'
+export const SUGGESTION_FAILED = "We couldn't suggest a category. Please try again."
+export const SUGGESTION_LOST_CONNECTION = 'We lost the connection before getting an answer. Nothing was changed. Please try again.'
+
+// The categories a suggestion may name: every one but "other", which is never a default (the form has none).
+export function categorySuggestionKeys() {
+  return EXPENSE_CATEGORIES.filter((c) => c.value !== 'other').map((c) => c.value)
+}
+
+export function suggestedLine(category) {
+  return `Suggested: ${categoryLabel(category)}`
+}
+
+// `count` is how many of the person's own expenses carry this name, not how many are in the suggested category.
+export function historyLine(count) {
+  return `From your own expenses: ${count} you paid to this name, most of them filed under this category.`
+}
+
+export function categorySetLine(category) {
+  return `Category set to ${categoryLabel(category)}. You can still change it.`
+}
+
 // ── Final copy (Section 5 of the brief, verbatim) ──────────────────────────────────────────────────────────────────
 export const FEES_WARNING = 'Only add a fee here if you recorded the full amount your client paid as income. If you recorded the smaller amount that reached you after the fee, the fee is already out of your income, and adding it here would count it twice.'
 export const CATEGORY_HINT = 'Income tax you pay is not a business cost, so it has no category here.'

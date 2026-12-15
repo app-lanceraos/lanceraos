@@ -17463,3 +17463,35 @@ No live request was made. `prompts.py`, `guard.py`, `service.py` and section 17a
    outside B.5; rule (d) applied whatever made the slots unmeasured).
 3. **The regex lesson.** The first number pattern of the AI-3A brief had nested quantifiers and took exponential time; the pattern
    that replaced it is linear. `core/tests/test_regex_linear.py` could not have caught it, which stays on the hardening list.
+
+## Date: 14 December 2026 (Prompt AI-3D) — the category suggestion: the card built, the model half switched on
+
+No live request was made. `prompts.py`, `guard.py` and `service.py` are unchanged (fingerprint `3e4d58a801669d2e`).
+
+**Switched on.** `EXPENSE_CATEGORY_AI_ENABLED` defaults to True: B.1 to B.7 passed (17b) and the manual read is recorded (17c).
+**Version 1 ships with a known weakness, case `e2`:** a text that is only a masked email address and "Invoice [number]" got a
+category where `unsure` was right. It is accepted because a suggestion is never applied by itself, so the cost is one wrong line the
+person does not click; 17a allows a revision only when a rule fails, and none did. The one-line fix is recorded in 17c as version 2.
+
+- **The button is always shown,** AI on or off, because the person's own history answers without a model. Trade-off: with AI off and
+  no history it answers "switched off". The alternative, a new field on the expenses list so the page can hide it, was not built.
+- **A suggestion is never applied without a click,** and it goes out of date when "Paid to" or "What it was for" changes: the card
+  compares them with what was sent and turns "Use this category" off.
+- **The history layer needs no flag.** It asks no model and sends nothing outside the server.
+- **The card refuses the category `other`,** from either layer, as the brief said. The model may not answer it, but history can (the
+  person filed the name under Other at least twice); the card then says the suggestion could not be used. Open for the owner.
+- **No terms-version bump** (`CURRENT_TERMS_VERSION`, `version` and `lastUpdated` are unchanged): no right or duty changes, since the
+  Terms already say AI output must be reviewed and that nothing you may not share belongs in an AI input. **This is the stronger case
+  than the reminder draft's:** what is sent is free text a person typed, it can hold a third person's name, and the masking is narrow
+  (a number split by dots, brackets, slashes or invisible characters can get through, and no name is recognised). That is why the
+  Privacy Policy says "where we recognise them" and promises no more.
+- **17d is a new section, not an edited heading.** Section 17 still says "NOT EVALUATED": the record is append-only, so a reader sees
+  what was true when each part was written.
+- **The Help guide says "shows the AI only", not "sees only".** The wording is the brief's, which did not give the reason. As read
+  here: it states what LanceraOS passes on, which stays true when history answers and the AI is shown nothing. "Sees only" also passes
+  the library validator and the offline retrieval evaluation, so the choice is editorial.
+- **`FormSelect` takes a `ref`** so that focus can go to the Category select after "Use this category". Without one it behaves as
+  before.
+
+**For the lawyer's read, before public launch.** Privacy Policy, section 6, the "Expense category suggestions" paragraph; Terms,
+section 9, the first sentence.
