@@ -36,6 +36,7 @@ RATE_PER_HOUR = 60
 # --- cache and AI call -------------------------------------------------------------------------------------------------
 CACHE_TTL_SECONDS = 24 * 60 * 60
 CACHE_KEY_PREFIX = 'help:answer:v1:'
+PICKER_CACHE_KEY_PREFIX = 'help:pick:v1:'   # the guide picker (Prompt HELP-2): the value is a status and library slugs only
 AI_FEATURE = 'help_assistant'
 AI_MAX_TOKENS = 1500
 AI_REASONING_EFFORT = 'low'
@@ -54,7 +55,7 @@ PREVIOUS_TERM_WEIGHT = 0.5
 PREVIOUS_ONLY_BELOW_TERMS = 3     # the earlier question counts only when the current one has fewer terms than this
 
 # --- vocabularies --------------------------------------------------------------------------------------------------------
-OUTCOMES = ('answered', 'guides_only', 'off_topic')
+OUTCOMES = ('answered', 'guides_only', 'off_topic', 'suggested')
 REASONS = ('', 'no_match', 'not_covered', 'ai_off', 'ai_unavailable', 'answer_rejected', 'slow_down')
 GUARD_REASONS = ('length', 'characters', 'link', 'number', 'banned', 'leak', 'action')
 MODEL_STATUSES = ('ANSWER', 'NOT_COVERED', 'OFF_TOPIC')

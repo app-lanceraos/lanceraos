@@ -11,6 +11,9 @@ AI_OFF = 'Written answers are switched off right now. These guides match your qu
 ANSWER_REJECTED = "I couldn't put together a reliable answer to that. These guides are the closest match."
 SLOW_DOWN = "You're asking quickly. Wait a moment, then ask again. These guides match your question."
 OFF_TOPIC = 'I can only help with using LanceraOS.'
+# The guide picker (Prompt HELP-2): the only two sentences it adds. No sentence of a model is ever shown.
+PICKED = 'These guides should help with your question.'
+PICKER_NOT_COVERED = "The guides don't cover that yet. These are the ones people open most."
 
 AI_UNAVAILABLE_TAIL = ' These guides match your question.'
 
@@ -36,6 +39,6 @@ NOTICE_BY_REASON = {
     'no_match': NO_MATCH, 'not_covered': NOT_COVERED, 'ai_off': AI_OFF, 'answer_rejected': ANSWER_REJECTED,
     'slow_down': SLOW_DOWN,
 }
-ALL_FIXED = (NO_MATCH, NOT_COVERED, AI_OFF, ANSWER_REJECTED, SLOW_DOWN, OFF_TOPIC, AI_UNAVAILABLE_TAIL, ERR_QUESTION_MISSING,
+ALL_FIXED = (NO_MATCH, NOT_COVERED, AI_OFF, ANSWER_REJECTED, SLOW_DOWN, OFF_TOPIC, PICKED, PICKER_NOT_COVERED, AI_UNAVAILABLE_TAIL, ERR_QUESTION_MISSING,
              ERR_QUESTION_SHORT, ERR_QUESTION_LONG, ERR_PREVIOUS_BAD, ERR_SEARCH_SHORT, ERR_SEARCH_LONG,
              ERR_GUIDE_NOT_FOUND, ERR_TOO_MANY, ERR_RATE_HELPFUL, ERR_RATE_GUIDES)

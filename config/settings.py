@@ -507,6 +507,15 @@ DASHBOARD_INSIGHTS_MODEL_FALLBACK = env.bool('DASHBOARD_INSIGHTS_MODEL_FALLBACK'
 # step the guide does not give, in both the original prompt and the one allowed revision), so the owner decides. Set HELP_AI_ENABLED=True to turn
 # written answers on; with it off Help is search plus the guides.
 HELP_AI_ENABLED = env.bool('HELP_AI_ENABLED', default=False)
+# The Help guide picker (Prompt HELP-2, AI_EVALUATION.md section 19): ONE model request per question that only chooses guide ids from a
+# one-line index of all the guides; code checks every id, the app shows the guides' own text and no model sentence ever reaches a person.
+# OFF by default and switched on by nothing but this setting, after the decision of section 19a D. The global AI_ENABLED overrides it
+# (an empty value reads as False). HELP_PICKER_PRIMARY_MODEL is 'fast' or 'quality' (anything else reads as 'fast'); there is no model
+# fallback. A guide's slug, title or summary may not change while it is on without repeating the evaluation (a test pins the index version).
+HELP_PICKER_ENABLED = env.bool('HELP_PICKER_ENABLED', default=False)
+HELP_PICKER_PRIMARY_MODEL = env('HELP_PICKER_PRIMARY_MODEL', default='fast').strip().lower()
+if HELP_PICKER_PRIMARY_MODEL not in ('fast', 'quality'):
+    HELP_PICKER_PRIMARY_MODEL = 'fast'
 # The two smaller AI suggestions of Proposals (Prompt AI-1B): the rewrite of the freelancer's own text and the follow-up
 # message for an unanswered proposal. Per-feature switches; the global AI_ENABLED overrides both. Off means no model call
 # and no AiCallLog row, and the proposal's `ai_actions` does not offer the feature.

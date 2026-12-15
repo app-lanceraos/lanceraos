@@ -19,9 +19,10 @@ from core.ai import run_ai_task
 from core.observability import log_event
 from core.ratelimit import rate_limited
 
-from . import answers, copy, prompts, search
+from . import answers, copy, picker, prompts, search
 from . import constants as c
 from .library import BY_SLUG, LIBRARY, LIBRARY_VERSION, TOPIC_BY_SLUG
+from .picker_prompts import PICKER_PROMPT_VERSION
 from .text import normalise, redact, strip_markup
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,10 @@ class AskResult:
     question_chars: int = 0
     redacted: bool = False
     had_previous: bool = False
+    # Picker (HELP-2), evaluation / audit only, never serialised.
+    picker_called: bool = False
+    picker_status: str = ''
+    invented_ids: int = 0
 
 
 # ── payload builders ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -76,14 +81,21 @@ def answers_enabled():
     return bool(settings.HELP_AI_ENABLED and settings.AI_ENABLED)
 
 
+def picker_enabled():
+    """True only when the guide picker is switched on: its own switch AND the global AI switch (Prompt HELP-2, AI_EVALUATION.md
+    section 19). Off by default; nothing in the app turns it on until a later prompt applies the decision of section 19a D."""
+    return bool(settings.HELP_PICKER_ENABLED and settings.AI_ENABLED)
+
+
 def guide_index():
-    """GET /api/help/guides/: topics with their guides (slug, title, summary), the six popular guides, and whether written answers are on."""
+    """GET /api/help/guides/: topics with their guides (slug, title, summary), the six popular guides, and whether written
+    answers and the guide picker are on."""
     topics = [{
         'slug': t.slug, 'title': t.title, 'blurb': t.blurb,
         'guides': [{'slug': g.slug, 'title': g.title, 'summary': g.summary} for g in LIBRARY if g.topic == t.slug],
     } for t in c.TOPICS]
     return {'library_version': LIBRARY_VERSION, 'topics': topics, 'popular': [guide_summary(g) for g in search.popular()],
-            'answers_enabled': answers_enabled()}
+            'answers_enabled': answers_enabled(), 'picker_enabled': picker_enabled()}
 
 
 def guide_detail(slug):
@@ -151,10 +163,15 @@ def _guides_only(reason, notice, guides, **extra):
     return AskResult(outcome='guides_only', reason=reason, notice=notice, guides=tuple(guides), **extra)
 
 
+def prepare(question, previous_question=''):
+    """(q, prev): the question and the earlier question normalised, stripped of markup and redacted. The ONE place this is done,
+    so the service and the picker evaluation send the model exactly the same text (decision H7)."""
+    return redact(strip_markup(normalise(question))), redact(strip_markup(normalise(previous_question)))
+
+
 def answer_question(question, previous_question='', *, user=None, request_id=None, use_cache=True):
     """See the module docstring. `user=None` means a system call (the evaluation): no limits, no audit row, no cache write."""
-    q = redact(strip_markup(normalise(question)))
-    prev = redact(strip_markup(normalise(previous_question)))
+    q, prev = prepare(question, previous_question)
     meta = dict(question_chars=len(normalise(question)), redacted=q.redacted or prev.redacted, had_previous=bool(prev.for_model))
 
     result = _decide(q, prev, user, request_id, use_cache, meta)
@@ -169,6 +186,9 @@ def _decide(q, prev, user, request_id, use_cache, meta):
 
     if user is not None and rate_limited(f'help:ask:min:{user.pk}', c.ASK_PER_MINUTE, timeout=60):
         return _guides_only('slow_down', copy.SLOW_DOWN, closest or search.popular(), **meta)
+
+    if picker_enabled():
+        return _decide_with_picker(q, prev, user, request_id, use_cache, meta, closest)
 
     if not search.gate(matches):
         return _guides_only('no_match', copy.NO_MATCH, closest or search.popular(), **meta)
@@ -218,6 +238,49 @@ def _decide(q, prev, user, request_id, use_cache, meta):
                      sources=parsed.sources, **telemetry)
 
 
+def picker_cache_key(for_model_question):
+    """SHA-256 of the redacted question + the guide index version + the picker prompt version + the picker's model id. The
+    question itself is not stored, and the value behind the key holds a status and library slugs only."""
+    material = '\x1f'.join((for_model_question.casefold(), picker.INDEX_VERSION, str(PICKER_PROMPT_VERSION),
+                            picker.picker_model_id()))
+    return c.PICKER_CACHE_KEY_PREFIX + hashlib.sha256(material.encode('utf-8')).hexdigest()
+
+
+def _picker_result(status, slugs, *, cached=False, **extra):
+    """The AskResult for a decision of the picker: guides come from the library, never from model text."""
+    if status == 'PICKS':
+        return AskResult(outcome='suggested', notice=copy.PICKED, guides=tuple(BY_SLUG[s] for s in slugs), cached=cached,
+                         picker_status=status, **extra)
+    if status == 'NONE':
+        return _guides_only('not_covered', copy.PICKER_NOT_COVERED, search.popular(), cached=cached, picker_status=status,
+                            **extra)
+    return AskResult(outcome='off_topic', notice=copy.OFF_TOPIC, guides=(), cached=cached, picker_status=status, **extra)
+
+
+def _decide_with_picker(q, prev, user, request_id, use_cache, meta, closest):
+    """The picker path (Prompt HELP-2): ONE model request on every question, which only chooses guide ids; code checks each
+    id against the library; the person sees the guides' own text. A failure shows the search's closest guides."""
+    key = picker_cache_key(q.for_model)
+    cacheable = not prev.for_model
+    if use_cache and cacheable:
+        hit = _cache_get(key)
+        if isinstance(hit, dict) and hit.get('status') in ('PICKS', 'NONE', 'OFF_TOPIC'):
+            slugs = [s for s in hit.get('slugs', []) if isinstance(s, str) and s in BY_SLUG]
+            if hit['status'] != 'PICKS' or slugs:
+                return _picker_result(hit['status'], slugs, cached=True, **meta)
+
+    run = picker.run_picker(q.for_model, prev.for_model, user=user, request_id=request_id)
+    telemetry = dict(ai_called=True, usage=dict(run.usage or {}), model=run.model, latency_ms=run.latency_ms,
+                     picker_called=True, invented_ids=run.invented, **meta)
+    if not run.ok:
+        return _guides_only('ai_unavailable', copy.ai_unavailable_notice(run.failure_reason), closest or search.popular(),
+                            ai_reason=run.failure_reason, **telemetry)
+    slugs = [s for s in run.slugs if s in BY_SLUG]
+    if user is not None and cacheable and use_cache:
+        _cache_set(key, {'status': run.status, 'slugs': slugs})
+    return _picker_result(run.status, slugs, **telemetry)
+
+
 def _audit(user, result):
     """The help_question audit row: our own vocabularies, counts and booleans. Never any text a person typed. Never raises."""
     try:
@@ -227,6 +290,7 @@ def _audit(user, result):
             'guide_slugs': [g.slug for g in result.guides], 'question_chars': result.question_chars,
             'redacted': result.redacted, 'had_previous': result.had_previous, 'guard_reason': result.guard_reason,
             'library_version': LIBRARY_VERSION, 'prompt_version': prompts.PROMPT_VERSION,
+            'picker_called': result.picker_called, 'picker_status': result.picker_status,
         })
     except Exception:
         logger.exception('[HELP] Could not write the help_question audit row.')

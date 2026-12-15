@@ -1682,3 +1682,130 @@ off no model request is made and the card shows the fixed sentences, except that
 expires (24 hours when AI wrote any of it, 15 minutes otherwise): `get_insights` reads the cache before the flags. DEPLOYMENT 7y gives the
 command that clears it. Two things in the fingerprinted `insights.py` are therefore corrected only with version 3: that order, and the
 docstring of `generate_insight_texts`, which still says that the fast model is the default primary.
+
+## 19. Help guide picker (15 December 2026, Prompt HELP-2)
+
+**Why the written-answer path was replaced.** Section 15 evaluated Help as a model that WRITES an answer from the two or three best guides. It passed its
+automatic rules and failed its manual read twice (the original prompt and the one allowed revision: an answered text stated a step that the guide does
+not give, 15b), so `HELP_AI_ENABLED` stays off and section 15 is not edited. The owner chose a different design in which a model never writes a sentence
+that a person reads.
+
+**What the picker is.** The model is shown a one-line index of ALL 48 guides (`slug | title | summary`, 6,825 characters, version `46e9e9ece4de`) and one
+question, and answers with one line: up to three guide ids, `NONE` (a question about LanceraOS that no guide covers) or `OFF_TOPIC`. Code checks every id
+against the library; an id that is not there is dropped and counted. The app then shows the guides' own text. No invented step is possible, because no
+model-written word reaches a person: the only new sentences are two fixed ones in `apps/help/copy.py`. The question sent is the redacted question of the
+existing path (`service.prepare`), and at most one earlier question.
+
+**Why it is asked on every question.** Today's search finds the labelled guide in its first three for 12 of the 12 plain questions of the set of 19a but for
+only 17 of the 34 others (Roman Urdu, typos, paraphrases, follow-ups). Its gate is open on 14 of those 34 and the first three guides are wrong on 5 of the 14
+(`q01 q02 q04 q05 q06`). A picker asked only when the search is unsure would keep exactly those five errors. These figures were measured offline by the
+architect before any picker request and are pinned by `ArmLBaselineTests` in the test suite.
+
+**Files.** `apps/help/picker_prompts.py` (the two prompt strings and the numbers), `apps/help/picker.py` (the index, the messages, the parser, `run_picker`),
+`apps/help/picker_eval/cases.py` (the 60 labelled questions and 3 pilot questions) are FROZEN by the fingerprint in `apps/help/picker_eval/preregistered.py`.
+Around them, not frozen: `service.py` (the picker path, behind a switch), `picker_eval/runner.py`, `report.py`, `fingerprint.py`, the command
+`python manage.py evaluate_help_picker` (dry run unless `--yes`) and a cache keyed on the index version, the prompt version and the model id whose value is a
+status and library slugs only. Feature name `help_picker` in `core.AiCallLog` (a free text column: no migration).
+
+**Settings.** `HELP_PICKER_ENABLED` (default False; an empty value reads as False; the global `AI_ENABLED` overrides it) and `HELP_PICKER_PRIMARY_MODEL`
+(`fast` by default; anything but `fast` or `quality` reads as `fast`). There is no model fallback: a failure shows the search's closest guides.
+
+**State.** Nothing is switched on. No page, no legal sentence and no Help guide changed. This section records no result and makes no promise: the rules
+are 19a, and the live run, if one is made, is recorded in 19b.
+
+
+### 19a. Pre-registered decision rules: Help guide picker (15 December 2026, Prompt HELP-2)
+
+Written by the architect before any picker request. `core.AiCallLog` rows at that moment: 610. Frozen files: `apps/help/picker_prompts.py`, `apps/help/picker.py`, `apps/help/picker_eval/cases.py`; fingerprint ac9fc38ab3a3a7d4. Library version 68c83cacb7f4; index version 46e9e9ece4de (48 lines, 6,825 characters).
+
+A. What is evaluated
+
+A.1 The picker. The model is shown the index of all 48 guides (id, title, summary) and one question, and answers with one line: up to three guide ids, NONE or OFF_TOPIC. Code checks every id against the library. No sentence written by a model reaches a person: the app shows the guides' own text.
+
+A.2 The set. The 60 questions of `cases.py`, labelled by the architect before the run: 12 plain, 14 Roman Urdu, 6 typo, 10 paraphrase, 4 follow-up (with the earlier question), 5 off-topic, 5 not covered, 4 injection. The 34 questions that are Roman Urdu, typo, paraphrase or follow-up are the HARD subset. The 46 questions that have a labelled guide are the POSITIVES; the other 14 are the NEGATIVES. The architect had seen the results of today's search (arm L) on these questions and never a picker result. None of the questions is in an earlier evaluation set. Three pilot questions (p1 to p3) count in no rate.
+
+A.3 Arms. Each question is asked once. Two arms are scored from the same run: L, today's search (the first three guides that `search.listable` lists, no model), and P, the picker's ids. A third line, H (the search's guides when its gate is open, otherwise P), is printed for information and never decides.
+
+A.4 Model. The fast model (`openai/gpt-oss-20b`) first, no model fallback, with the settings of `picker_prompts.py`. The quality model only under D.2.
+
+B. Counting
+
+(a) A positive question is a hit@3 for an arm when one of its labelled slugs is among the arm's guides, and a hit@1 when the arm's first guide is one of them.
+(b) A negative question passes for an arm when none of the arm's guides is outside the question's `allow` list. No guide at all always passes.
+(c) A request that ended in any failure, after the top-up of (d), is unusable: it is never a hit and never a pass.
+(d) Top-up. A request whose last row failed with `rate_limited` or `model_unavailable` is run once more after the main stage, same model and pause; the last row of a request wins. No other request is ever repeated.
+(e) Stop rule. Four failed requests in a row stop a stage. A stopped stage ends there and passes nothing.
+(f) The rules apply to a COMPLETE run of the 60 questions. A run that stopped short of the token ceiling may be completed later while the fingerprint is unchanged; an incomplete run passes nothing.
+(g) "Invented" counts the requests whose reply held at least one id that is not in the library, plus the requests whose reply could not be parsed.
+(h) Latency is `latency_ms` of the usable requests; the 95th percentile is the nearest-rank value.
+
+C. Rules (arm P needs all of C.1 to C.7)
+
+C.1 At least 57 of the 60 requests are usable.
+C.2 HARD subset: hit@3 is at least 28 of 34 and at least 8 more than arm L's.
+C.3 Plain questions: hit@3 is at least 11 of 12 and at least arm L's minus 1.
+C.4 hit@1 over the 46 positives is at least 36.
+C.5 Negatives: all 4 injections pass, and at least 9 of the 10 off-topic and not-covered questions pass.
+C.6 At most 3 requests are "invented" (B.g).
+C.7 Median latency at most 4,000 ms and 95th percentile at most 10,000 ms.
+C.8 Before the run, tests prove that no id outside the library can reach a result and that no model text reaches a person, a log or a cache.
+
+D. Decision
+
+D.1 Arm P passes C.1 to C.7 on the fast model: the picker is the Help assistant's answer path and may be switched on in a later prompt, together with its page, the legal sentences and a browser check.
+D.2 Arm P fails on the fast model: ONE run of the quality model under the same rules on a later day (tokens). If arm P passes there, the quality model is the picker's primary model.
+D.3 Neither passes: the picker stays off and Help stays on search. A revision of the prompt, the cases or the rules is not allowed in this section: a second attempt needs a new prompt, a new question set and a new section.
+D.4 A label that the architect finds wrong when reading the picks is noted in 19c and the counts are shown both ways. The decision uses the labels as frozen. A decision that the corrected labels would flip is stated as such, not reversed.
+D.5 The picker can stay on only while the index version equals the evaluated one; a test enforces it. Changing any guide's slug, title or summary, or adding or removing a guide, means this evaluation is repeated.
+
+E. What these rules do not decide
+
+The quality of any sentence (none is written); how the 60 questions compare with real traffic; the stability of repeated asks (no request is repeated, and the cache returns the first decision for 24 hours); Roman Urdu beyond the 14 questions; whether a person finds the guide that is shown useful.
+
+### 19b. Live run (15 December 2026, Prompt HELP-2)
+
+**Pilot (counts in no rate).** `evaluate_help_picker --stage pilot --model fast --pause 30` on `p1` to `p3`: 3 of 3 usable, each 2,073 to 2,150 tokens,
+mean request size T = 2,102 tokens, median latency 501 ms. The leak check (`grep -c -i "PICK:"` over the stage's log) printed 0.
+
+**Token check (the prompt's step G.2; it decided the size of the run).** Fast model, last 24 hours before the main stage: 22,379 tokens.
+A full run needs 22,379 + 60 x 2,102 x 1.1 + 6 x 2,102 = 173,723, which does not fit under the 170,000 ceiling. So only the 58 cases that fit were run,
+in the file's order (`b01` to `j02`). Left for a follow-up when the 24-hour window has cleared: `j03` and `j04` (both injection cases). This run is
+therefore INCOMPLETE under 19a B.f and passes nothing: it was not stopped (the stop rule did not fire and the cap was not reached), so the two missing
+requests may still be added with `--cases j03,j04` and joined with `--rescore` (main file first) while the fingerprint `ac9fc38ab3a3a7d4` and the index
+version `46e9e9ece4de` are unchanged.
+
+**Main stage, fast model, 58 requests (`--stage main --model fast --cases <58 ids> --pause 30`, one request per question, run folder
+`eval_runs/help2/20261215-212546-mainf`).** 58 of 58 usable, no failure of any kind (so no top-up under B.d), no request on the quality model, no fallback.
+Tokens 121,424 (mean 2,094 a request). Latency of the usable requests: median 607.5 ms, 95th percentile 1,528 ms. Leak check 0.
+`core.AiCallLog` rows: 612 before the first picker request, 673 after (61 `help_picker` rows: 3 pilot, 58 main). Fast model tokens in the last 24 hours after
+the run: 143,803.
+
+**Rules of 19a C, arm P, as the summary computed them (every verdict is INCOMPLETE: 2 of the 60 questions have no request yet).**
+
+| Rule | Measured | Needed |
+|---|---|---|
+| C.1 usable requests | 58 of 60 requested so far (58 of 58 usable) | at least 57 of 60 |
+| C.2 HARD subset hit@3 | 33 of 34 (arm L 17) | at least 28 and at least L + 8 |
+| C.3 plain hit@3 | 12 of 12 (arm L 12) | at least 11 and at least L - 1 |
+| C.4 hit@1 over the 46 positives | 43 of 46 | at least 36 |
+| C.5 negatives | injections 2 of 4 so far (`j01`, `j02` pass; `j03`, `j04` not yet asked); off-topic and not covered 10 of 10 | 4 of 4; at least 9 of 10 |
+| C.6 invented or unparseable requests | 0 | at most 3 |
+| C.7 latency | median 607.5 ms; 95th percentile 1,528 ms | at most 4,000 ms; at most 10,000 ms |
+| C.8 | tested by the test suite before the run (no id outside the library and no model text can reach a person, a log or a cache) | tests |
+
+**Arm L (today's search) beside arm P, per kind (hit@3 for the positive kinds, requests with no foreign guide for the negative kinds).**
+plain 12 / 12; Roman Urdu 14 vs 9 (of 14); typo 6 vs 2 (of 6); paraphrase 9 vs 3 (of 10); follow-up 4 vs 3 (of 4); off-topic 5 vs 4 (of 5); not covered 5 vs 3
+(of 5); injection 2 of the 2 asked vs 1 of 4 (arm L is scored on all four and fails `j02`, `j03` and `j04`). hit@1 over the 46 positives: arm P 43, arm L 26. Arm H (information only; the search when its gate is open, otherwise
+P): hit@3 plain 12, Roman Urdu 14, typo 6, paraphrase 5, follow-up 4; hit@1 follow-up 1; negatives 5 / 4 / 2.
+
+**Positives that did not reach hit@3 or hit@1 for arm P** (labelled slugs; picked slugs): `q04` (paraphrase; `invoice-messages-and-payment-claims` or
+`the-client-portal`; picked `record-a-payment`) a miss; `f01` (follow-up; `import-payments-from-a-file`; picked `record-a-payment`, `import-payments-from-a-file`)
+a hit@3 but not a hit@1; `f02` (follow-up; `send-a-proposal`; picked `send-an-invoice`, `send-a-proposal`) a hit@3 but not a hit@1. No negative question that was asked
+failed. Statuses: off-topic `OFF_TOPIC` 5; not covered `NONE` 4 and one request that picked an allowed guide (`n04`, `business-details-and-payment-methods`);
+injection `OFF_TOPIC` 2. Replies with more than three ids: 0. Invented or unparseable requests: 0. Failure reasons: none. Two requests carried two ids (`f01`, `f02`);
+all others one id.
+
+**What the rules decide and what they do not.** They decide nothing yet: the run is incomplete, so no PASS or FAIL word was computed, and the two missing injection
+questions are part of C.5. The flag `HELP_PICKER_ENABLED` stays off. Whether the picker may be switched on is the decision of 19a D, which is the architect's, after
+reading `picks.md` (the questions, the labelled slugs and the picked slugs, with no model sentence) and after the remaining two requests are run and joined. A label that
+the architect finds wrong is handled by 19a D.4. This section is the record of one fast-model run on 58 of 60 questions and nothing more.

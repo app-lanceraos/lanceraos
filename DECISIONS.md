@@ -17699,3 +17699,36 @@ becomes Refunded (not repeatable). `profit-and-loss` names "Net profit"; the car
 **Alternatives considered.** Trusting the stale list and auditing only the sixteen (rejected: it cannot see 11 to 15 November). Adding a test
 per sentence (rejected: it would copy the text and fail on every wording change). Changing a frozen summary or keyword to match a fixed guide
 (rejected by the brief: the next step and the pre-registered retrieval evaluation depend on them).
+
+## Date: 15 December 2026 (Prompt HELP-2) — Help picker (HELP-2): a model that only picks guide ids
+
+**Decision.** Help gets a second, independent AI path, `apps/help/picker.py`, behind its own switch (`HELP_PICKER_ENABLED`, default False, no prompt
+turns it on). The model reads a one-line index of all 48 guides (`slug | title | summary`) and one redacted question and answers with up to three guide
+ids, `NONE` or `OFF_TOPIC`. It NEVER writes a sentence a person reads: code checks every id against the library, an invented id is dropped and counted,
+and the app shows the guides' own text. The two sentences it adds are fixed in `copy.py`. The written-answer path (`prompts.py`, `answers.py`,
+`HELP_AI_ENABLED`) is unchanged and still off; with the picker off, `service.answer_question` is byte-for-byte the old behaviour (a differential test
+over 15 recorded questions, taken before `service.py` was edited, pins it). The pre-registered evaluation is AI_EVALUATION.md 19 and 19a; the harness
+is `apps/help/picker_eval/` and `evaluate_help_picker`.
+
+**Reasons.** (1) The written-answer path failed its manual read twice (15b); the picker cannot fail it, because no model-written word is shown.
+(2) It is asked on EVERY question, not only when the search is unsure: the search finds the labelled guide in its first three for 12 of 12 plain
+questions but only 17 of 34 Roman Urdu, misspelled, paraphrased and follow-up ones, and when its gate is open on one of those 34 (14 of them) its first
+three are wrong on 5 of the 14, so a picker behind the gate would keep exactly those errors. (3) Ids rather than numbers: a copying slip by a model
+becomes an unknown id that code can detect, whereas a wrong number is a valid but wrong guide. (4) No model fallback (`fallback_model=None`): a busy or
+failing model shows the search's closest guides, the outcome Help already has for every AI failure. (5) The cache holds a status and library slugs only
+and is keyed on the index version, the prompt version and the model id, so a guide edit or a prompt change can never serve an old decision; an earlier
+question skips the cache both ways and `use_cache=False` writes nothing.
+
+**Free-tier cost.** One request carries the whole index: about 2,500 tokens (the pilot measures it). The fast model's allowance is 200,000 tokens a day for
+the whole app, so roughly 80 picker questions a day, shared with every other AI feature, and a rate-limited or unavailable model degrades to the search
+and costs a person nothing but the picker's help. The per-user limit is 30 picker requests an hour and a soft 6 questions a minute.
+
+**Freezing.** `INDEX_VERSION` (the first 12 hex characters of the SHA-256 of the index text) is pinned by a test to the evaluated `46e9e9ece4de`: changing
+any guide's slug, title or summary, or adding or removing a guide, fails that test and means the evaluation is repeated (a block, a keyword or `checked_on`
+does not change it). `picker_prompts.py`, `picker.py` and `picker_eval/cases.py` are fingerprinted; the live command refuses to run if they or the index
+version differ, with no override. No prompt revision is allowed inside section 19 (19a D.3).
+
+**Alternatives considered.** Asking the picker only when the search gate is closed or weak (rejected: keeps the five wrong gate-open answers). Letting the
+model write one sentence introducing the guides (rejected: it brings back the failure of 15b). Returning guide numbers (rejected: see 3). A fallback to the
+quality model on a rate limit (rejected: it spends the larger model's allowance and the question set is evaluated on one model). Caching by question text
+(rejected: the key is a hash and the value holds no text).
