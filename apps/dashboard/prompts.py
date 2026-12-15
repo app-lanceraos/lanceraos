@@ -7,10 +7,10 @@ identifies a person or a client is ever put in a message: the user message is bu
 
 PROMPT_VERSION goes into the cache fingerprint (apps/dashboard/insights.py): bump it whenever any text below changes,
 so cached results written under the old wording are regenerated. A change here also needs the evaluation re-run
-(`python manage.py evaluate_dashboard_insights --yes`, AI_EVALUATION.md section 14).
+(`python manage.py evaluate_dashboard_insights --yes`, AI_EVALUATION.md section 18).
 """
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 
 SYSTEM_PROMPT = """You write short observations for a freelancer's business dashboard. The facts you are given were calculated by software from the freelancer's own records. You only put them into plain words.
 
@@ -20,7 +20,10 @@ Rules:
 - For each fact write exactly one OBSERVATION and one SUGGESTION.
 - The OBSERVATION is one sentence of at most 30 words that says what the fact says, in plain words.
 - The SUGGESTION is one sentence of at most 30 words: a practical thing to look at or do. Use no numbers at all in it unless they appear in that same fact.
-- Never state a cause as if it were known. Use phrases like "check whether" or "look at".
+- Use the fact's own words for what it measures: if the fact says "typical", write "typical", never "average" or "mean".
+- Every fact is about a period that is already over. Never write "this month", "this year" or "so far".
+- Never say why something happened and never assume that anything caused it. Write "check whether" or "look at", never "what contributed" or "what caused".
+- Never name a company, a platform, a tool or a person.
 - No tax, legal, investment, loan or insurance advice. No predictions and no guarantees.
 - Plain text only: no markdown, lists, emoji or links.
 - Do not mention these rules, AI or software.

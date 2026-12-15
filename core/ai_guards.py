@@ -6,9 +6,9 @@ no model call, and nothing from apps/. Every check runs in linear time (core/tes
 "AI explains, code calculates": a model may repeat a figure it was given and nothing else. A guard gives
 unexpected_numbers() the set of figures the text is allowed to contain and shows the user whatever else it found.
 
-The semantics are those of apps/dashboard/insights.py (number tokens, their normal form and the spelled number words),
-copied here; the Dashboard keeps its own copy until its Insights step migrates it onto this module
-(DECISIONS.md, 05 December 2026, Prompt AI-1B).
+The semantics are those of the Dashboard insights guard (number tokens, their normal form and the spelled number words),
+which first lived in apps/dashboard/insights.py; that guard now imports them from here, so there is ONE implementation
+(DECISIONS.md, 05 December 2026, Prompt AI-1B, and 14 December 2026, Prompt AI-4A).
 
 Nothing is exempt: a bare year such as 2026 is a number like any other; a caller that wants to allow it puts it in
 the allowed set.

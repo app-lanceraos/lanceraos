@@ -487,6 +487,13 @@ AI_RATE_LIMIT_PER_HOUR = env.int('AI_RATE_LIMIT_PER_HOUR', default=20)
 # DEFAULT IS False: the pre-registered live evaluation (AI_EVALUATION.md section 14) did not clear its "no claim the facts
 # do not support" read for either model, so the owner decides. Set DASHBOARD_INSIGHTS_AI_ENABLED=True to turn it on.
 DASHBOARD_INSIGHTS_AI_ENABLED = env.bool('DASHBOARD_INSIGHTS_AI_ENABLED', default=False)
+# Which model writes the insights text first, and whether the other one is asked when the first is busy or gone
+# (AI_EVALUATION.md section 18a D). Only the value `quality` selects the quality model; anything else is `fast`. These two
+# settings are not part of the evaluation's fingerprint, so changing them touches no fingerprinted file. An EMPTY
+# DASHBOARD_INSIGHTS_MODEL_FALLBACK reads as False (django-environ turns an empty string into False), so leave it unset
+# rather than blank to keep the fallback.
+DASHBOARD_INSIGHTS_PRIMARY_MODEL = env('DASHBOARD_INSIGHTS_PRIMARY_MODEL', default='fast')
+DASHBOARD_INSIGHTS_MODEL_FALLBACK = env.bool('DASHBOARD_INSIGHTS_MODEL_FALLBACK', default=True)
 # The Help assistant's AI layer (Prompt 24). Search and the guides never need it. The global AI_ENABLED overrides it.
 # DEFAULT IS False: the pre-registered live evaluation (AI_EVALUATION.md section 15) did not clear its manual read (one answered text stated a
 # step the guide does not give, in both the original prompt and the one allowed revision), so the owner decides. Set HELP_AI_ENABLED=True to turn

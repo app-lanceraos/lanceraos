@@ -17495,3 +17495,42 @@ person does not click; 17a allows a revision only when a rule fails, and none di
 
 **For the lawyer's read, before public launch.** Privacy Policy, section 6, the "Expense category suggestions" paragraph; Terms,
 section 9, the first sentence.
+
+
+## Date: 14 December 2026 (Prompt AI-4A) — Dashboard insights, version 2: a wording guard, prompt 2, a new pre-registered evaluation
+
+Nothing was switched on: `DASHBOARD_INSIGHTS_AI_ENABLED` keeps its default. The records are AI_EVALUATION.md sections 18 (what changed),
+18a (the rules, written before any live request) and, after the run, 18b.
+
+**A code guard and a prompt change together.** Section 14 found wording that the number guard cannot see: "average" for "typical", "this
+month" for a month that is over, a cause assumed. The guard (`apps/dashboard/insight_wording.py`) is what keeps such a text from ever being
+shown, because a rejected fact shows its own fixed sentences. The four prompt lines only lower how often a model tries it. Neither alone
+would do: a prompt cannot be enforced and a guard that rejects often leaves the card mostly on fixed sentences.
+
+**Word lists, and what they cannot catch.** The five rules (statistic, period, cause, name, prediction) are lists of whole words and
+phrases, matched case-insensitively, with only spaces or hyphens allowed inside a phrase. They are cheap, linear in the text and easy to
+read. They cannot find an invented claim in words they do not list (a trend over several months, a statement about a client's business),
+and the `name` rule also flags a capitalised word after a colon or a comma. The manual read (18a C) is the independent part. The corpus
+that calibrates them (`evaluation/calibration.py`, 48 good and 60 bad texts) was written by the same author after reading the lists, so it
+shows the rules do what they were meant to do, not what a model writes. No tuning was needed to make it pass.
+
+**Both models are evaluated and either may ship.** Section 14 preferred the fast model without a rule for the case where it fails and the
+quality model passes. 18a D decides it in advance: both pass (fast primary, quality as fallback), one passes (that one primary, no model
+fallback), neither passes (off). The choice is two settings, `DASHBOARD_INSIGHTS_PRIMARY_MODEL` and `DASHBOARD_INSIGHTS_MODEL_FALLBACK`,
+in `config/settings.py` and outside the fingerprint, so switching the feature on touches no fingerprinted file.
+
+**The number checks moved onto `core/ai_guards.py`.** That module said the Dashboard kept its own copy "until its Insights step migrates it".
+There is now one implementation. A differential test keeps the old code as a reference and compares it with the new guard (wording rules
+switched off) on 12,000 generated texts plus every calibration, fixed-sentence and section-14-style case; the reasons are identical. The old
+drift test in `core/tests/test_ai_guards.py` is replaced by one that checks the Dashboard imports the shared functions and defines no copy.
+
+**What the harness replaced.** `apps/dashboard/evaluation.py` (4 cases, 8 requests, a rule of its own) is deleted; its single-file runner
+becomes the package `apps/dashboard/evaluation/` modelled on the invoices and payments harnesses (frozen fingerprint, dry run unless `--yes`,
+exit code 2 on a mismatch, a ledger, stop rule A, `--rescore`, `--manual-read`). The nine tests of `EvaluationCommandTests` in
+`test_insights_endpoint.py` (dry run, list, cap, long label, readable run id, system=True, rule outcomes, summary rule) were removed with it;
+each is covered by `test_insight_evaluation.py` against the new code, and the pre-registered numbers they pinned (90% accepted, 8 requests)
+no longer exist. `test_a_prompt_version_change_regenerates` now patches version 3, because 2 is the shipped version.
+
+**Known limit stated before any result.** B.5 reads the digit runs of a text literally: "413,000" is the runs 413 and 000, so a text that
+writes "413000" or "18.0%" is flagged by the independent check even though the guard accepts it (it is normalised there). That is
+conservative and was not changed.

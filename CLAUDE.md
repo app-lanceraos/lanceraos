@@ -131,7 +131,9 @@ Every module must follow them exactly.
    computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
    function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
    facts and numbers computed by code, model text number-checked before it is shown, a per-feature kill switch
-   DASHBOARD_INSIGHTS_AI_ENABLED that DEFAULTS TO OFF after its evaluation, see DECISIONS.md and AI_EVALUATION.md section 14);
+   DASHBOARD_INSIGHTS_AI_ENABLED that DEFAULTS TO OFF after its evaluation, see DECISIONS.md and AI_EVALUATION.md section 14; version 2 —
+   a wording guard `apps/dashboard/insight_wording.py`, prompt version 2, number checks on `core/ai_guards.py` — is built and evaluated under the
+   pre-registered rules of section 18, and the switch is still off);
    and Help (the third, 11 November 2026 — a code-run search over hand-written guides picks the guides, a GATE decides whether the model is
    called at all, the model only words an answer from those guides, a GUARD checks it before anything is shown, a per-feature switch
    HELP_AI_ENABLED; see Module 10, DECISIONS.md and AI_EVALUATION.md section 15).
@@ -3703,7 +3705,12 @@ user, valid only while the facts' fingerprint (prompt version + currency + every
 min template-only. Model: GROQ_MODEL_FAST, QUALITY as the rate-limit fallback, 6 calls/user/hour. Kill switches: the global
 AI_ENABLED and DASHBOARD_INSIGHTS_AI_ENABLED, either off = no model call, no AiCallLog row. **That per-feature switch DEFAULTS TO
 OFF**: the pre-registered evaluation (AI_EVALUATION.md section 14) did not clear its manual read for either model, so the owner decides
-(set it to True to turn the model text on; with it off the card shows the fixed sentences). Aggregate income figures are sent to
+(set it to True to turn the model text on; with it off the card shows the fixed sentences). **Version 2 (14 December 2026, Prompt AI-4A):**
+prompt version 2, a pure wording guard run last by `check_insight` (statistic, period, cause, name, prediction words), the number checks now on
+`core/ai_guards.py`, two settings that choose the model (`DASHBOARD_INSIGHTS_PRIMARY_MODEL`, `DASHBOARD_INSIGHTS_MODEL_FALLBACK`), and a new
+evaluation harness (`apps/dashboard/evaluation/`, `evaluate_dashboard_insights --stage pilot|main|reserve --model fast|quality`); the live
+command refuses to run if `prompts.py`, `insight_wording.py` or `insights.py` change. Rules and results: AI_EVALUATION.md sections 18, 18a, 18b;
+the switch is not changed by it. Aggregate income figures are sent to
 Groq when it is on (privacy policy + Groq terms to check before public launch). The card owns its own request, is always rendered, and
 shows "Written by AI from your own figures. Check them against your invoices before acting." only when `source` is `ai` or `mixed`.
 

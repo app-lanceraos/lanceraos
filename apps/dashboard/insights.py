@@ -5,7 +5,8 @@ them, and CODE checks the model's words before anything is shown. A text that fa
 fact's own fixed sentences, so the card never shows an unchecked number and still works with AI off or failing.
 
   parse_insight_reply   the model's delimited reply -> {fact number: (observation, suggestion)}
-  check_insight         the guard: format, per-fact number check, direction check, banned words
+  check_insight         the guard: format, per-fact number check, direction check, banned words, then the wording rules
+                        of insight_wording.py
   generate_insight_texts the ONE place the request is built and sent (production and the evaluation both call it)
   get_insights          orchestration: facts -> cache -> model -> guard -> payload
 
@@ -25,8 +26,9 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from core.ai import run_ai_task, strip_model_reply_wrapper
+from core.ai_guards import normalise_number, number_tokens, unexpected_numbers
 
-from . import insight_facts, services
+from . import insight_facts, insight_wording, services
 from .prompts import PROMPT_VERSION, build_insight_messages
 
 logger = logging.getLogger(__name__)
@@ -65,23 +67,17 @@ BANNED_WORDS = frozenset((
     'double doubled triple tripled twice half halved hundred thousand million dozen'
 ).split())
 
-# Numbers spelled as words ("six invoices", "a nine-day cycle") are numbers too. The live evaluation (AI_EVALUATION.md
-# section 14) showed the model writing them, and a digits-only guard cannot see them. Each word is checked against the
-# fact's allowed figures like a digit would be. "one" is deliberately absent: it is an ordinary pronoun/article far more
-# often than a count ("one client", "one small change"). A compound such as "twenty-three" is read as 20 and 3, neither
-# of which is 23, so it is rejected: conservative, and the model is told to copy digits.
-NUMBER_WORDS = {
-    'zero': 0, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
-    'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14, 'fifteen': 15, 'sixteen': 16, 'seventeen': 17,
-    'eighteen': 18, 'nineteen': 19, 'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60, 'seventy': 70,
-    'eighty': 80, 'ninety': 90,
-}
-
 REASON_FORMAT = 'format'
 REASON_NUMBER = 'number'
 REASON_DIRECTION = 'direction'
 REASON_BANNED = 'banned'
 REASON_MISSING = 'missing'
+# The wording rules (insight_wording.py, AI_EVALUATION.md section 18a). They are checked last.
+REASON_STATISTIC = insight_wording.REASON_STATISTIC
+REASON_PERIOD = insight_wording.REASON_PERIOD
+REASON_CAUSE = insight_wording.REASON_CAUSE
+REASON_NAME = insight_wording.REASON_NAME
+REASON_PREDICTION = insight_wording.REASON_PREDICTION
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -143,20 +139,9 @@ def parse_insight_reply(text, expected_ids):
 # GUARD
 # ══════════════════════════════════════════════════════════════════
 
-def _normalise_number(token):
-    """'412,000' -> '412000'; '18.0' -> '18'; '18.50' -> '18.5'."""
-    token = token.replace(',', '')
-    if '.' in token:
-        token = token.rstrip('0').rstrip('.')
-    return token
-
-
-def number_tokens(text):
-    return [_normalise_number(t) for t in _NUMBER_RE.findall(text)]
-
-
 def allowed_numbers(fact):
-    return {_normalise_number(t) for chunk in fact.allowed_text for t in _NUMBER_RE.findall(chunk)}
+    """The figures this fact allows: the digit numbers of its allowed strings, in normal form (core.ai_guards)."""
+    return {token for chunk in fact.allowed_text for token in number_tokens(chunk)}
 
 
 def _words(text):
@@ -186,13 +171,10 @@ def check_insight(fact, observation, suggestion):
         return REASON_FORMAT
     allowed = allowed_numbers(fact)
     observation_raw = _NUMBER_RE.findall(observation)
-    used = number_tokens(observation) + number_tokens(suggestion)
-    if any(token not in allowed for token in used):
+    # Digits and numbers spelled as words, each against THIS fact's figures (core.ai_guards.unexpected_numbers).
+    if unexpected_numbers(observation, allowed) or unexpected_numbers(suggestion, allowed):
         return REASON_NUMBER
-    spelled = [NUMBER_WORDS[w] for w in _WORD_RE.findall((observation + ' ' + suggestion).lower()) if w in NUMBER_WORDS]
-    if any(str(value) not in allowed for value in spelled):
-        return REASON_NUMBER
-    if not any(_normalise_number(raw) in allowed for raw in observation_raw if not _YEAR_RE.match(raw)):
+    if not any(normalise_number(raw) in allowed for raw in observation_raw if not _YEAR_RE.match(raw)):
         return REASON_NUMBER
     observation_words = _words(observation)
     if fact.direction == 'up' and observation_words & DOWN_WORDS:
@@ -201,26 +183,45 @@ def check_insight(fact, observation, suggestion):
         return REASON_DIRECTION
     if (_words(observation) | _words(suggestion)) & BANNED_WORDS:
         return REASON_BANNED
-    return None
+    return insight_wording.wording_problem(fact, observation, suggestion)
 
 
 # ══════════════════════════════════════════════════════════════════
 # THE ONE REQUEST
 # ══════════════════════════════════════════════════════════════════
 
-def generate_insight_texts(facts, *, user=None, system=False, request_id=None):
+def insight_models(model=None):
+    """
+    (primary, fallback) model ids for one request; the fallback is None when there is none.
+    With `model` (the evaluation only) that model is the primary and the other of the two configured models is the
+    fallback. Without it the primary is the quality model when DASHBOARD_INSIGHTS_PRIMARY_MODEL says `quality`, else the fast
+    model, and the other model is the fallback only when DASHBOARD_INSIGHTS_MODEL_FALLBACK is true.
+    """
+    fast, quality = settings.GROQ_MODEL_FAST, settings.GROQ_MODEL_QUALITY
+    if model is not None:
+        return model, (fast if model == quality else quality)
+    primary_is_quality = settings.DASHBOARD_INSIGHTS_PRIMARY_MODEL == 'quality'
+    primary, other = (quality, fast) if primary_is_quality else (fast, quality)
+    return primary, (other if settings.DASHBOARD_INSIGHTS_MODEL_FALLBACK else None)
+
+
+def generate_insight_texts(facts, *, user=None, system=False, request_id=None, model=None):
     """
     The one place the request is built and sent. get_insights (production) and the evaluation command
     (`system=True`, invented facts) both call THIS, so what is measured is exactly what users get. `system` is forwarded
     only when true, so production's call to run_ai_task is unchanged.
 
-    FAST first: Proposals spends the 120B model's daily allowance and the two models' allowances are separate;
-    QUALITY is the fallback only when FAST is rate-limited or gone (core.ai AI_FALLBACK_REASONS).
+    The model is chosen by insight_models(): in production the two DASHBOARD_INSIGHTS_* settings (the fast model first with
+    the quality model as its fallback unless they say otherwise); in the evaluation the `model` it is measuring, with the
+    other model as its fallback. run_ai_task falls back only when the first model is rate-limited or gone
+    (core.ai AI_FALLBACK_REASONS). Proposals spends the quality model's daily allowance and the two models' allowances are
+    separate, which is why the fast model is the default primary.
     """
     expected_ids = range(1, len(facts) + 1)
     extra = {'system': True} if system else {}
+    primary, fallback = insight_models(model)
     return run_ai_task(
-        feature=AI_FEATURE, user=user, model=settings.GROQ_MODEL_FAST, fallback_model=settings.GROQ_MODEL_QUALITY,
+        feature=AI_FEATURE, user=user, model=primary, fallback_model=fallback,
         messages=build_insight_messages(facts), max_tokens=AI_MAX_TOKENS, reasoning_effort=AI_REASONING_EFFORT,
         parse=lambda text: parse_insight_reply(text, expected_ids), rate_limit_per_hour=AI_RATE_LIMIT_PER_HOUR,
         request_id=request_id, **extra,
