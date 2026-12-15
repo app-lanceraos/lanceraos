@@ -484,16 +484,24 @@ AI_RATE_LIMIT_PER_HOUR = env.int('AI_RATE_LIMIT_PER_HOUR', default=20)
 # Per-feature kill switch (Prompt 09): False switches ONLY the Dashboard insights card's model calls off (the card
 # still shows its fixed sentences) without touching Proposals. The global AI_ENABLED above overrides it: if either is
 # off, the insights endpoint makes no model call and writes no AiCallLog row.
-# DEFAULT IS False: the pre-registered live evaluation (AI_EVALUATION.md section 14) did not clear its "no claim the facts
-# do not support" read for either model, so the owner decides. Set DASHBOARD_INSIGHTS_AI_ENABLED=True to turn it on.
-DASHBOARD_INSIGHTS_AI_ENABLED = env.bool('DASHBOARD_INSIGHTS_AI_ENABLED', default=False)
-# Which model writes the insights text first, and whether the other one is asked when the first is busy or gone
-# (AI_EVALUATION.md section 18a D). Only the value `quality` selects the quality model; anything else is `fast`. These two
-# settings are not part of the evaluation's fingerprint, so changing them touches no fingerprinted file. An EMPTY
-# DASHBOARD_INSIGHTS_MODEL_FALLBACK reads as False (django-environ turns an empty string into False), so leave it unset
-# rather than blank to keep the fallback.
-DASHBOARD_INSIGHTS_PRIMARY_MODEL = env('DASHBOARD_INSIGHTS_PRIMARY_MODEL', default='fast')
-DASHBOARD_INSIGHTS_MODEL_FALLBACK = env.bool('DASHBOARD_INSIGHTS_MODEL_FALLBACK', default=True)
+# ON by default since 15 December 2026 (Prompt AI-4B): the version-2 evaluation passed for the quality model
+# (AI_EVALUATION.md sections 18b, 18c and 18d). Set DASHBOARD_INSIGHTS_AI_ENABLED=False to switch it off: no model request
+# is made and the card shows the fixed sentences, EXCEPT for a result already cached for a user, which is served until it
+# expires (get_insights reads the cache before the flags; DEPLOYMENT.md 7y). The global AI_ENABLED overrides it, and an
+# EMPTY value reads as False (django-environ turns an empty string into False).
+DASHBOARD_INSIGHTS_AI_ENABLED = env.bool('DASHBOARD_INSIGHTS_AI_ENABLED', default=True)
+# Which model writes the insights text, and whether the other one is asked when it is busy or gone (AI_EVALUATION.md
+# section 18a D, applied in 18c and 18d): the QUALITY model, with NO fallback, because only the quality model passed the
+# manual read. The primary-model value is read stripped and lower-cased; `fast` or `quality` is taken as it is and ANYTHING
+# else (blank, a typo, another word) becomes `quality`. Reason: apps/dashboard/insights.py selects the quality model only
+# when the setting says `quality` and the fast model otherwise, and the fast model did not pass the manual read, so a typo
+# or a blank value must not move the feature onto it. An EMPTY DASHBOARD_INSIGHTS_MODEL_FALLBACK reads as False (django-
+# environ turns an empty string into False), which is also the default. These two settings are not part of the
+# evaluation's fingerprint, so changing them touches no fingerprinted file.
+DASHBOARD_INSIGHTS_PRIMARY_MODEL = env('DASHBOARD_INSIGHTS_PRIMARY_MODEL', default='quality').strip().lower()
+if DASHBOARD_INSIGHTS_PRIMARY_MODEL not in ('fast', 'quality'):
+    DASHBOARD_INSIGHTS_PRIMARY_MODEL = 'quality'
+DASHBOARD_INSIGHTS_MODEL_FALLBACK = env.bool('DASHBOARD_INSIGHTS_MODEL_FALLBACK', default=False)
 # The Help assistant's AI layer (Prompt 24). Search and the guides never need it. The global AI_ENABLED overrides it.
 # DEFAULT IS False: the pre-registered live evaluation (AI_EVALUATION.md section 15) did not clear its manual read (one answered text stated a
 # step the guide does not give, in both the original prompt and the one allowed revision), so the owner decides. Set HELP_AI_ENABLED=True to turn

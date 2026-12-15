@@ -79,9 +79,16 @@ export const SUGGESTION_UNUSABLE = 'The suggestion could not be used. Please try
 export const SUGGESTION_FAILED = "We couldn't suggest a category. Please try again."
 export const SUGGESTION_LOST_CONNECTION = 'We lost the connection before getting an answer. Nothing was changed. Please try again.'
 
-// The categories a suggestion may name: every one but "other", which is never a default (the form has none).
+// The categories an AI suggestion may name: every one but "other", which is never a default (the form has none, and the
+// model is never asked to answer it).
 export function categorySuggestionKeys() {
   return EXPENSE_CATEGORIES.filter((c) => c.value !== 'other').map((c) => c.value)
+}
+
+// The categories a suggestion from the person's OWN history may name: every one, "other" included, because it is what the
+// person chose when they filed that "Paid to".
+export function historySuggestionKeys() {
+  return EXPENSE_CATEGORIES.map((c) => c.value)
 }
 
 export function suggestedLine(category) {

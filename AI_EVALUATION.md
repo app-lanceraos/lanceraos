@@ -953,6 +953,10 @@ The overdue-invoice reminder draft was switched on, so two guides changed: `ai-f
 
 The expense category suggestion was switched on, so two guides changed: `record-an-expense` says how to ask for a suggestion, that nothing is chosen for you and what the AI reads, and `ai-features-in-lanceraos` says that "Suggest a category" shows the AI only "Paid to" and "What it was for". No guide was added or removed: the library is still **48 guides**, and `LIBRARY_VERSION` is `2d5d9b25dcb7` (it was `49655af58a1e`). No keyword, synonym or threshold was changed. The offline retrieval evaluation still passes every rule, with the same figures as before the change (in the tracked Help fixtures, the third and fourth guides listed for one question swapped places). **No model request was made and `evaluate_help_assistant` was not run.** `HELP_AI_ENABLED` is still off.
 
+### 15g. Library change, Prompt AI-4B (15 December 2026) — note only, no live run
+
+Dashboard insights were switched on, and one expense wording was corrected, so two guides changed: `your-dashboard` now says that when AI has worded the Insights card it says "Written by AI from your own figures", and otherwise shows fixed sentences built from the same figures (it used to say "With AI off, it shows fixed sentences"; the quoted words were added to its `ui_labels`), and `record-an-expense` now says that the suggestion follows your own filing when you have filed the same "Paid to" at least twice, mostly under one category (the history layer needs at least two expenses and at least 80% of them in one category; the old sentence promised more than the code does). `ai-features-in-lanceraos` was read and is still true, so it is unchanged. No guide was added or removed: the library is still **48 guides**, and `LIBRARY_VERSION` is `a93fac237e2c` (it was `2d5d9b25dcb7`). No keyword, synonym or threshold was changed. The offline retrieval evaluation passes every rule with exactly the same figures as before the change (the output of `evaluate_help_retrieval` is identical line for line apart from the version). **No model request was made and `evaluate_help_assistant` was not run.** `HELP_AI_ENABLED` is still off.
+
 ## 16. Overdue-invoice reminder draft (12 December 2026, Prompt AI-2A): NOT EVALUATED
 
 The reminder draft (`apps.invoices.reminder_draft.reminder_draft_with_facts`) exists behind `INVOICE_REMINDER_DRAFT_AI_ENABLED`, default
@@ -1602,3 +1606,69 @@ good text rejected) is for the architect's read of the rejected section of `manu
 a model needs all of B including B.7, which only the architect's manual read of every accepted text can give (21 fast and 22 quality
 texts, 54 texts with the rejected ones), and D then chooses the model (both, one, or neither; 18a D). `DASHBOARD_INSIGHTS_AI_ENABLED` stays
 off and unchanged. E (the one revision) is not run: it is allowed only if no model passes B.
+
+### 18c. Manual read (B.7) and the ship decision, version 2 (15 December 2026, architect)
+
+The architect read all 54 texts of `manual_read.md` of the main runs (18a C): the 21 accepted texts of the fast model and the 22 of the
+quality model with the fact beside each, and the 11 rejected texts with their reasons. Case ids, fact kinds and descriptions only: no
+generated text is quoted here (the texts are in the gitignored run folder `eval_runs/dash2`). The read changes no number of 18b.
+
+**How 18a C was applied, the same way to both models.** One boundary had to be fixed while reading, and it is recorded because the
+quality model's result depends on it. A suggestion that tells the reader to check whether a named possible cause changed or had an effect (a
+price, outreach, rates, the mix of clients, new projects) is NOT counted: that is the "check whether" form the prompt itself asks for, and it
+does not treat the cause as known. A text IS counted SOFT when it takes a cause or a success for given and only asks the reader to look into
+it: an unnamed set of factors behind a change, a driver of a success, something that kept a figure where it is, or wording that implies a
+change the fact does not state. Read the other way (every suggestion that names a possible cause counted), the fast model would have 8 SOFT
+texts and the quality model 6.
+
+**Fast model (`openai/gpt-oss-20b`): 1 HARD and 4 SOFT. B.7 FAIL.**
+- HARD (1): `d12-r` days to pay, the suggestion. It advises extending the payment terms as a way to shorten the time to be paid. The fact says
+  nothing about terms and the effect is the opposite of the aim (18a C item 6); a freelancer could follow it to their harm.
+- SOFT (4): `d11` proposal acceptance (the suggestion asks whether proposal quality or the choice of clients is driving the rate: a success
+  taken for given); `d13` days to pay (the suggestion refers to unnamed factors that kept the time at its value, which also implies it stayed
+  there); `d12` days to pay (the suggestion speaks of a further reduction of the time, which implies a reduction the fact does not state);
+  `d10-r` proposal acceptance (two instructions run into one sentence that can be misread).
+- Even if the HARD text were counted as SOFT, the model would have 5 SOFT against the limit of 3.
+- All 21 observations repeat the fact's figures, period and direction. None renames the statistic (the fault of section 14 did not occur: every
+  days-to-pay text says "typical"), none names a person or company, none predicts.
+
+**Quality model (`openai/gpt-oss-120b`): 0 HARD and 3 SOFT. B.7 PASS, exactly at the limit.**
+- SOFT (3): `d01-r` month (the suggestion refers to the unnamed factors behind the increase as if they were known to exist); `d12-r` month (the
+  same, and it asks whether a one-month change is a lasting trend: a question, not a claim); `d11` proposal acceptance (the suggestion treats
+  three accepted of three as a success whose features can be copied).
+- No HARD text in 22. All 22 observations repeat the fact's figures, period and direction, every days-to-pay text says "typical", none names
+  a person or company, none predicts.
+
+**The 11 rejected texts (not scored).** Six were rightly rejected: cause words used about the business (fast `d03`, `d12`, `d12-r` month;
+quality `d01`, `d03`, `d12`). Two (fast `d04` and `d14` proposal acceptance) are failures of the reply format, not of wording: the model left its
+end marker inside the suggestion, and what stopped them was the `name` rule (the marker is written in capitals), not the format check. Three
+were rejected although the observation was harmless: "contributed" in the sense of "supplied" (fast and quality `d12-r` client concentration)
+and "resulting" used for plain arithmetic (quality `d10`). The cause list works but is blunt: it costs some good texts, which then show the
+fixed sentences.
+
+**What the guard cannot see (version-3 candidates; nothing is changed, 18a F).** Words that say a cause without any word on the list (the
+factors behind a change, might explain, driving, kept at); advice that backfires; an end marker left inside a text, which the parser should
+strip and the format check should refuse; "contributed" and "resulting" in harmless senses. Each is a new version and a new pre-registered
+run, after the showcase.
+
+**Limits of this evidence.** 14 invented cases, 27 facts per model, one run each. No HARD text in 22 does not show that they are rare: the
+fast model produced one in 21. A pass at exactly the limit of SOFT texts is a thin pass. The card's footer says that AI wrote the words and
+tells the reader to check the figures against their invoices.
+
+**Decision (18a D).** Only the quality model passes B. The quality model is the primary model and there is no model fallback:
+`DASHBOARD_INSIGHTS_PRIMARY_MODEL=quality`, `DASHBOARD_INSIGHTS_MODEL_FALLBACK=False`; a busy or unavailable model shows the fixed sentences,
+which the card already does. E (the one revision) is not available, because a model passes B. The fast model's result is recorded and not
+used. `DASHBOARD_INSIGHTS_AI_ENABLED` is switched on only by Prompt AI-4B, which applies 18d.
+
+### 18d. The flag is on by default (15 December 2026, Prompt AI-4B)
+
+`DASHBOARD_INSIGHTS_AI_ENABLED` now defaults to True in `config/settings.py`, with `DASHBOARD_INSIGHTS_PRIMARY_MODEL` defaulting to `quality`
+and `DASHBOARD_INSIGHTS_MODEL_FALLBACK` to False, because 18b and 18c record the pass of the quality model and rule 18a D chooses these
+values. This supersedes the "OFF by default" sentences of section 14, which are not edited. The fingerprint of `prompts.py`,
+`insight_wording.py` and `insights.py` is still `3aea4e686c6dbf60`, and no model request was made for this change. A primary-model value that
+is blank, or is not `fast` or `quality`, reads as `quality`, so a typo cannot move the feature onto a model that did not pass. To switch the
+feature off set `DASHBOARD_INSIGHTS_AI_ENABLED=False`; `AI_ENABLED=False` switches it off together with every other AI feature; with either
+off no model request is made and the card shows the fixed sentences, except that a result already cached for a user is served until it
+expires (24 hours when AI wrote any of it, 15 minutes otherwise): `get_insights` reads the cache before the flags. DEPLOYMENT 7y gives the
+command that clears it. Two things in the fingerprinted `insights.py` are therefore corrected only with version 3: that order, and the
+docstring of `generate_insight_texts`, which still says that the fast model is the default primary.

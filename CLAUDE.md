@@ -131,9 +131,10 @@ Every module must follow them exactly.
    computed on read. The principle is "measured = shipped": a rule the prompt promises is checked at runtime by the same
    function the evaluation uses) and the Dashboard insights card (the second, 06 November 2026 —
    facts and numbers computed by code, model text number-checked before it is shown, a per-feature kill switch
-   DASHBOARD_INSIGHTS_AI_ENABLED that DEFAULTS TO OFF after its evaluation, see DECISIONS.md and AI_EVALUATION.md section 14; version 2 —
-   a wording guard `apps/dashboard/insight_wording.py`, prompt version 2, number checks on `core/ai_guards.py` — is built and evaluated under the
-   pre-registered rules of section 18, and the switch is still off);
+   DASHBOARD_INSIGHTS_AI_ENABLED, ON by default since 15 December 2026 with the QUALITY model and NO model fallback, see DECISIONS.md and AI_EVALUATION.md
+   sections 18b, 18c and 18d (version 1's section 14 had left it off); version 2 —
+   a wording guard `apps/dashboard/insight_wording.py`, prompt version 2, number checks on `core/ai_guards.py` — was evaluated under the
+   pre-registered rules of section 18; `DASHBOARD_INSIGHTS_AI_ENABLED=False` switches it off, but a result already cached for a user is still served until it expires);
    and Help (the third, 11 November 2026 — a code-run search over hand-written guides picks the guides, a GATE decides whether the model is
    called at all, the model only words an answer from those guides, a GUARD checks it before anything is shown, a per-feature switch
    HELP_AI_ENABLED; see Module 10, DECISIONS.md and AI_EVALUATION.md section 15).
@@ -3693,7 +3694,7 @@ Currency convention (the app's existing one): the user's `default_currency`; fro
 a user who invoices in USD and displays PKR, past months' bars move with today's rate — the "historical rate" decision
 belongs to the Payments module. Anything that cannot be honestly converted is counted in `unconverted_count`, never
 guessed and never dropped silently. Known gaps, stated: refunds are not netted from "Paid this month" (a refund has no
-per-transaction date), AI insights off by default (see the Insights card below).
+per-transaction date), AI insights ON by default with the quality model (see the Insights card below).
 
 **Insights card (06 November 2026, Prompt 09).** Up to three short observations + suggestions. THE RULE: code calculates, the AI
 only words it. Code picks up to three facts (priority: `month_vs_previous`, `client_concentration`, `days_to_pay`,
@@ -3702,15 +3703,18 @@ only words it. Code picks up to three facts (priority: `month_vs_previous`, `cli
 one suggestion per fact; code then checks the text (per-fact number guard incl. spelled numbers, direction check, banned words) and
 replaces a rejected fact's text with fixed sentences from the same fact. `source` is `ai`, `mixed` or `template`. Cached in Redis per
 user, valid only while the facts' fingerprint (prompt version + currency + every statement) is unchanged: 24 h with any AI text, 15
-min template-only. Model: GROQ_MODEL_FAST, QUALITY as the rate-limit fallback, 6 calls/user/hour. Kill switches: the global
-AI_ENABLED and DASHBOARD_INSIGHTS_AI_ENABLED, either off = no model call, no AiCallLog row. **That per-feature switch DEFAULTS TO
-OFF**: the pre-registered evaluation (AI_EVALUATION.md section 14) did not clear its manual read for either model, so the owner decides
-(set it to True to turn the model text on; with it off the card shows the fixed sentences). **Version 2 (14 December 2026, Prompt AI-4A):**
+min template-only. Model: since 15 December 2026 GROQ_MODEL_QUALITY with no fallback (it was GROQ_MODEL_FAST with QUALITY as the rate-limit fallback), 6 calls/user/hour. Kill switches: the global
+AI_ENABLED and DASHBOARD_INSIGHTS_AI_ENABLED, either off = no model call, no AiCallLog row. **That per-feature switch is ON by
+default since 15 December 2026** (Prompt AI-4B; AI_EVALUATION.md 18b, 18c and 18d: the quality model passed the version-2 evaluation, the fast
+model did not; section 14 had left version 1 off). The model is the quality model with NO fallback (`DASHBOARD_INSIGHTS_PRIMARY_MODEL=quality`,
+`DASHBOARD_INSIGHTS_MODEL_FALLBACK=False`; a blank or mistyped primary value reads as `quality`). Set `DASHBOARD_INSIGHTS_AI_ENABLED=False` to
+switch the model text off and the card shows the fixed sentences, EXCEPT that `get_insights` reads the cache BEFORE the flags, so a result
+already cached for a user is still served until it expires (DEPLOYMENT.md 7y gives the clearing command; version 3 should read the flags first). **Version 2 (14 December 2026, Prompt AI-4A):**
 prompt version 2, a pure wording guard run last by `check_insight` (statistic, period, cause, name, prediction words), the number checks now on
 `core/ai_guards.py`, two settings that choose the model (`DASHBOARD_INSIGHTS_PRIMARY_MODEL`, `DASHBOARD_INSIGHTS_MODEL_FALLBACK`), and a new
 evaluation harness (`apps/dashboard/evaluation/`, `evaluate_dashboard_insights --stage pilot|main|reserve --model fast|quality`); the live
-command refuses to run if `prompts.py`, `insight_wording.py` or `insights.py` change. Rules and results: AI_EVALUATION.md sections 18, 18a, 18b;
-the switch is not changed by it. Aggregate income figures are sent to
+command refuses to run if `prompts.py`, `insight_wording.py` or `insights.py` change. Rules and results: AI_EVALUATION.md sections 18, 18a, 18b, 18c;
+the switch was turned on afterwards by Prompt AI-4B (18d). Aggregate income figures are sent to
 Groq when it is on (privacy policy + Groq terms to check before public launch). The card owns its own request, is always rendered, and
 shows "Written by AI from your own figures. Check them against your invoices before acting." only when `source` is `ai` or `mixed`.
 
@@ -3826,7 +3830,7 @@ segfault on this dev machine, not a real failure, see DECISIONS.md), incl. the 1
 | Proposals            | Built: part 1 (model, CRUD, code-computed score, AI generation) and part 2 (send by email/link, public no-login page, accept/decline, withdraw, duplicate, idempotent convert to draft invoice, audit + bell/email) | Built: part A (list, create, autosaving draft editor, score/tips) and part B (Send dialog with pre-flight and verify-by-checking, the client's public page `/proposal/:token`, withdraw, convert to invoice, activity timeline, client link, client's answer, in-app Preview) — 04 Nov 2026 | backend 479 passing (`apps.proposals` 299 + `core` 181; untouched by part B); frontend 1037 of 1038 passing (221 new for part B; the 1 failure is the pre-existing `SecuritySection.test.jsx`); 05 December 2026 (rewrite and follow-up suggestions, backend): full backend suite 3592 -> 3734 OK, `apps.proposals` 590 + `core` 225, frontend 2988 of 2988 | Complete; real-deployment smoke tests (DEPLOYMENT.md Section 8, items 12-16) still to run |
 | Contracts            | Built (10 Nov 2026, Prompt 22): `apps/contracts` (one table, five templates as data, send with both sides signing by typing a name, public sign/decline page API, SHA-256 fingerprint checked at signing, signed PDF, audit + bell + emails, Celery `send_signed_copies`); Prompt 23 added `GET .../send-check/`, the 600/hour PATCH limit, the per-status PDF signing sentence and the `export_contract_fixtures` command | Built (10 Nov 2026, Prompt 23): `/contracts`, `/contracts/new`, `/contracts/:id` and the public `/contract/:token`; the generic `useDraftAutosave`; "Create contract" on an accepted proposal | backend `apps/contracts/tests/` + `apps/invoices/tests/test_contract_pdf.py` (untracked); frontend 2538 of 2539 (the 1 failure is the pre-existing `SecuritySection.test.jsx`; new tests in gitignored `*.test.*`) | Built (no AI, no Pro gating; a lawyer must read `CONTRACTS_LAW.md` and the wording before public launch) |
 | Subscriptions        | -       | -        | -     | Not started |
-| Dashboard            | Built: apps/dashboard (no models, no migration) — GET /api/dashboard/summary/ with per-section isolation (the invoice KPI maths extracted to apps/invoices/kpis.py, invoice_summary output byte-identical); AI insights, 06 Nov 2026: `GET /api/dashboard/insights/` (prompts.py, insight_facts.py, insights.py, evaluation.py + `evaluate_dashboard_insights`), the per-feature switch `DASHBOARD_INSIGHTS_AI_ENABLED` DEFAULTS TO OFF | Built: `/dashboard` (greeting, 4 KPI cards, 6-month chart, Needs attention, Upcoming recurring, Recent activity, Exchange rates, the Insights card and the Financial health widget, 09 Nov 2026), now the landing page | backend `apps/dashboard/tests/` 150 passing (54 summary + 96 insights); frontend `Dashboard.test.jsx`, `Dashboard.health.test.jsx`, `DashboardInsightsCard.test.jsx`, `DashboardHealthCard.test.jsx`, `dashboardHelpers.test.js`, `App.dashboard.test.jsx`, a Dashboard case in `AppShell.test.jsx` | Built (04 Nov 2026); AI insights card built, text off by default (06 Nov 2026); Financial health widget built (09 Nov 2026) |
+| Dashboard            | Built: apps/dashboard (no models, no migration) — GET /api/dashboard/summary/ with per-section isolation (the invoice KPI maths extracted to apps/invoices/kpis.py, invoice_summary output byte-identical); AI insights, 06 Nov 2026: `GET /api/dashboard/insights/` (prompts.py, insight_facts.py, insights.py, evaluation.py + `evaluate_dashboard_insights`), the per-feature switch `DASHBOARD_INSIGHTS_AI_ENABLED` is ON by default since 15 Dec 2026 (quality model, no fallback) | Built: `/dashboard` (greeting, 4 KPI cards, 6-month chart, Needs attention, Upcoming recurring, Recent activity, Exchange rates, the Insights card and the Financial health widget, 09 Nov 2026), now the landing page | backend `apps/dashboard/tests/` 150 passing (54 summary + 96 insights); frontend `Dashboard.test.jsx`, `Dashboard.health.test.jsx`, `DashboardInsightsCard.test.jsx`, `DashboardHealthCard.test.jsx`, `dashboardHelpers.test.js`, `App.dashboard.test.jsx`, a Dashboard case in `AppShell.test.jsx` | Built (04 Nov 2026); AI insights card built, model text ON by default since 15 Dec 2026 (06 Nov 2026); Financial health widget built (09 Nov 2026) |
 | Help / AI Assistant  | Built (11 Nov 2026, Prompt 24): `apps/help` (no model, no migration) — 48 guides, search with a gate, a guarded AI answer, 5 endpoints, `check_help_library`, the two evaluations; Prompt 25 (11 Nov 2026): short-query search (title rule, keyword and synonym fixes; measured on a tune and a held-out set of one- and two-word queries, AI_EVALUATION.md section 15c) and `answers_enabled` on `GET /api/help/guides/`; Prompt 26 (13 Nov 2026): the `constants` fixture also carries `AI_TOTAL_BUDGET_SECONDS`, `BANNED_PHRASES`, `STYLE_WORDS` | Built (13 Nov 2026, Prompt 26): `/help` and `/help/:slug` (search mode by default, ask mode when `answers_enabled`, guide view, ratings), the profile menu's Help item; no sidebar item | backend 271 passing (`python manage.py test apps.help --keepdb`) in `apps/help/tests/` (untracked, gitignored); frontend 2540 -> 2789 tests (249 new, gitignored; the 1 failure is the pre-existing `SecuritySection.test.jsx`); fixtures in `frontend/src/test-fixtures/help/` (tracked) | Built; AI answers default OFF (see AI_EVALUATION.md section 15), so the page ships as search plus guides |
 
 ---

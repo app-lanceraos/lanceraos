@@ -19,16 +19,19 @@ import { isConnectionLost, useSingleFlight } from '@/hooks/aiSuggestionRequest'
 import { AI_REQUEST_TIMEOUT_MS, errorMessage } from '@/pages/proposalHelpers'
 import {
   SUGGESTION_FAILED, SUGGESTION_LOST_CONNECTION, SUGGESTION_OFF_FALLBACK, SUGGESTION_UNSURE_FALLBACK, SUGGESTION_UNUSABLE,
-  categorySuggestionKeys,
+  categorySuggestionKeys, historySuggestionKeys,
 } from '@/pages/expensesHelpers'
 
 const INITIAL = { phase: 'idle', result: null, notice: null, error: null }
 
-// The suggestion in a usable reply, else null.
+// The suggestion in a usable reply, else null. An `ai` answer must name a category the model may answer (never "other"); a
+// `history` answer may name any category, "other" included, and must say how many of the person's own expenses it rests on.
 function readResult(data) {
-  if (!categorySuggestionKeys().includes(data?.category)) return null
-  if (data.source === 'ai') return { category: data.category, source: 'ai', basedOn: null }
-  if (data.source === 'history' && Number.isInteger(data.based_on) && data.based_on > 0) {
+  if (data?.source === 'ai' && categorySuggestionKeys().includes(data.category)) {
+    return { category: data.category, source: 'ai', basedOn: null }
+  }
+  if (data?.source === 'history' && historySuggestionKeys().includes(data.category)
+    && Number.isInteger(data.based_on) && data.based_on > 0) {
     return { category: data.category, source: 'history', basedOn: data.based_on }
   }
   return null

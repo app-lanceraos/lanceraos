@@ -216,10 +216,11 @@ export default function PrivacyPolicy() {
           suggestion shown to you: it is never chosen or saved for you.
         </P>
         <P>
-          <strong>Dashboard insights (optional, off unless we switch it on).</strong> If switched on, we send Groq short plain
-          statements calculated from your own figures, for example the change in income from last month. These can include
-          amounts and currencies. They do not include names, email addresses, invoice numbers, proposal titles or business
-          names.
+          <strong>Dashboard insights.</strong> The Insights card on your Dashboard can show short observations worded by AI.
+          For that we send Groq short plain statements calculated from your own figures, for example the change in income
+          from last month. These can include amounts and currencies. They do not include names, email addresses, invoice
+          numbers, proposal titles or business names. The card says &quot;Written by AI from your own figures&quot; only
+          when AI wrote the words; otherwise it shows fixed sentences built from the same figures.
         </P>
         <P>
           <strong>Help answers (optional, off unless we switch it on).</strong> If switched on, a question you type into Help

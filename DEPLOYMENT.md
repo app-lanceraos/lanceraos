@@ -471,7 +471,7 @@ Rollback: redeploy the previous web image. Nothing is migrated, so there is noth
 are harmless rows in `core.AuditLog`.
 
 **Pre-launch gates for Help (add to the public-launch list):** **(a)** SUPERSEDED 15 November 2026: the Privacy Policy (`PrivacyPolicy.jsx`, section 6) now names Groq and says exactly what each AI feature sends (proposal job posts and notes, aggregated dashboard statements, redacted Help questions); the gate that remains is the lawyer's reading of the FULL texts, see 7p. **(b)** The support mailbox must exist before `SUPPORT_EMAIL`
-is set; since 15 November 2026 the pages also promise `privacy@lanceraos.com`, so both mailboxes are a gate (7p). **(d)** Groq Zero Data Retention must be enabled before `HELP_AI_ENABLED` or `DASHBOARD_INSIGHTS_AI_ENABLED` is turned on (7p). **(c)** The guides describe the app as it is today; re-run `check_help_library --stale` and read the list before the showcase.
+is set; since 15 November 2026 the pages also promise `privacy@lanceraos.com`, so both mailboxes are a gate (7p). **(d)** Groq Zero Data Retention must be enabled before `HELP_AI_ENABLED` or `DASHBOARD_INSIGHTS_AI_ENABLED` is turned on (7p). UPDATED 15 December 2026: DASHBOARD_INSIGHTS_AI_ENABLED now defaults to True (7y). Zero Data Retention is therefore no longer a switch-on gate for it; it still blocks a public launch and any real user's data, and until it is enabled the deployed app holds demo data only (owner's decision, 14 December 2026). **(c)** The guides describe the app as it is today; re-run `check_help_library --stale` and read the list before the showcase.
 
 ## 7n. Prompt 27 release: Skill Analyzer and Facebook sign-in removed, bug fixes (13 November 2026) **[U]**
 
@@ -508,7 +508,7 @@ Smoke tests, once both are live: **(1)** `/privacy` shows "Privacy Policy", "Las
 
 **Pre-launch gates for the legal pages (public launch is blocked until every one is done):**
 1. **Both mailboxes work.** The pages promise `privacy@lanceraos.com` and `support@lanceraos.com` and say requests are answered within 30 days. Create and monitor both. Set `SUPPORT_EMAIL=support@lanceraos.com` (Help's contact line) ONLY after the support mailbox is receiving mail; until then leave it empty. Never set a placeholder.
-2. **Groq Zero Data Retention.** Enable it in the Groq console (Data Controls) BEFORE turning on `DASHBOARD_INSIGHTS_AI_ENABLED` or `HELP_AI_ENABLED`, and before real users paste job descriptions into Proposals. The Privacy Policy says Groq's published terms do not train on this data; Zero Data Retention is what makes "keeps request content only as needed" strict. Re-read Groq's current terms the day you enable it.
+2. **Groq Zero Data Retention.** Enable it in the Groq console (Data Controls) BEFORE turning on `DASHBOARD_INSIGHTS_AI_ENABLED` or `HELP_AI_ENABLED`, and before real users paste job descriptions into Proposals. The Privacy Policy says Groq's published terms do not train on this data; Zero Data Retention is what makes "keeps request content only as needed" strict. Re-read Groq's current terms the day you enable it. UPDATED 15 December 2026: DASHBOARD_INSIGHTS_AI_ENABLED now defaults to True (7y). Zero Data Retention is therefore no longer a switch-on gate for it; it still blocks a public launch and any real user's data, and until it is enabled the deployed app holds demo data only (owner's decision, 14 December 2026).
 3. **A lawyer reads BOTH full texts** (`PrivacyPolicy.jsx` and `TermsOfService.jsx`, as rendered, version `2026-11-15`), together with `CONTRACTS_LAW.md` and `TAX_LAW.md` (the earlier gates in 7i and 7k stay). A correction from the lawyer is a text change plus a version bump (STANDARDS.md, "Legal pages stay true").
 4. **The facts the pages state about operations are true on the day.** Check: the application server and database really are in the Sydney region (Appendix D), the nightly `deploy/backup.sh` cron exists and keeps 14 dumps (Appendix D.4), Cloudflare Email Routing for `reply+<token>@lanceraos.com` forwards to the webhook, and the staff panel is limited to named people. If hosting moves to Railway, update section 7 and section 8 of the Privacy Policy in the same change.
 5. **Know the gaps the pages admit** (DECISIONS.md, 15 November 2026): anonymization does not scrub client, invoice, payment, proposal or contract records or the signature image, and old shared links keep working until the records are deleted; the audit, request and AI logs have no retention task; Google Fonts and Google's sign-in script load on every page; data requests are handled by hand. Each is a promise to handle on request until it is built; when one is built, change section 10 (or 7 and 9) of the Privacy Policy in the same change.
@@ -777,6 +777,51 @@ Smoke test:
 Rollback: set the variable to `False` as above to stop the model requests, or redeploy the previous web and frontend builds. Nothing is
 migrated.
 
+## 7y. Dashboard insights switched on (15 December 2026, Prompt AI-4B) **[U]**
+
+What ships: the Insights card on the Dashboard can now show observations worded by AI. Code still picks the facts and computes every number;
+the model only words them, and code checks the words before they are shown (a rejected text shows the fixed sentence for that fact). The card
+shows "Written by AI from your own figures. Check them against your invoices before acting." only when AI wrote at least one text. The
+Privacy Policy (section 6, the paragraph that starts "Dashboard insights.") describes it; `CURRENT_TERMS_VERSION` and the pages' version are
+unchanged (the paragraph already disclosed this data flow before, and no right or duty changes). Two Help guides changed, `your-dashboard`
+and `record-an-expense` (`LIBRARY_VERSION` `a93fac237e2c`). The expense category card also accepts a suggestion of "Other" from the person's
+own history (frontend only). **No migration, no new dependency, no new task, no new variable required.**
+
+`DASHBOARD_INSIGHTS_AI_ENABLED` now **defaults to True**. An **EMPTY** value, or `False`, in the server's environment (`deploy/.env` on the
+Appendix D stack, the service variables on Railway) switches it off. The model is the **quality** model with **no fallback**, chosen by two
+settings that can be changed without a code change: `DASHBOARD_INSIGHTS_PRIMARY_MODEL` (default `quality`; a blank or mistyped value also
+reads as `quality`, never as `fast`, because the fast model did not pass the manual read) and `DASHBOARD_INSIGHTS_MODEL_FALLBACK` (default
+`False`; an EMPTY value reads as False). A busy or unavailable model shows the fixed sentences. The quality model shares its daily allowance
+with Proposals.
+
+Deploy **the web service first, then Vercel** (the Privacy Policy). The worker and Beat never read the flags and need no restart.
+
+**What is cached, and what the switch does NOT do.** Redis holds each user's insights, key `dashboard_insights:v1:<user id>`, for 24 hours
+when AI wrote any of the text and for 15 minutes when it is only the fixed sentences. `get_insights` reads that cache **before** it reads
+the flags. So switching the flag off does **not** remove texts already cached: they are still shown for up to 24 hours. Switching it on shows
+after at most 15 minutes for a user whose cache holds only fixed sentences, and at once for one with no entry.
+
+**To clear every user's cached insights** (run on the web service; on the Appendix D stack, from `deploy/`: `docker compose exec web ...`):
+```
+python manage.py shell -c "from django.contrib.auth import get_user_model; from django.core.cache import cache; from apps.dashboard.insights import CACHE_KEY; print('deleted', sum(cache.delete(CACHE_KEY.format(user_id=u.pk)) for u in get_user_model().objects.iterator()))"
+```
+It deletes only the keys built from `CACHE_KEY`, one per user, and prints how many existed. (Its logic was tried in a Django shell on a throwaway
+key: the insights key was deleted, a `decoy:v1:` key and a `dashboard_summary:v1:` key for the same id were not.)
+
+**To switch it off AT ONCE:** set `DASHBOARD_INSIGHTS_AI_ENABLED=False`, restart the web service (`docker compose up -d web` from `deploy/`;
+`docker compose restart` does not re-read the file), then run the command above. Without the last step the card keeps showing cached AI texts
+for up to 24 hours. `AI_ENABLED=False` switches it off too, with every other AI feature, and has the same cache behaviour.
+
+Smoke test:
+1. `python manage.py shell -c "from django.conf import settings; print(settings.DASHBOARD_INSIGHTS_AI_ENABLED, settings.DASHBOARD_INSIGHTS_PRIMARY_MODEL, settings.DASHBOARD_INSIGHTS_MODEL_FALLBACK)"`
+   must print `True quality False`.
+2. `/privacy` section 6 has a paragraph that starts "Dashboard insights." and no longer says "off unless we switch it on".
+3. On the demo account with enough data (payments in two months, or 3 paid invoices) open the Dashboard: up to three tiles, and the "Written by
+   AI" footer when any text is model-written. `ai_call_logs` gets one `dashboard_insights` row with the quality model on the first load and
+   none on a reload.
+
+Rollback: switch it off as above, or redeploy the previous web and frontend builds. Nothing is migrated.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals
@@ -864,7 +909,7 @@ migrated.
     "Written by AI" footer when any text is model-written; reload, it appears at once and `ai_call_logs` gets NO new
     `dashboard_insights` row; with `DASHBOARD_INSIGHTS_AI_ENABLED` unset (or `AI_ENABLED=false`) the card still shows sentences
     (no footer) and no row is written. Before enabling it for real users: the Privacy Policy (section 6, written 15 November 2026) now says aggregated income figures are
-    processed by Groq; what remains is enabling Groq Zero Data Retention and a lawyer's reading (7p), and Groq's current data-handling terms must be re-checked (DECISIONS.md, 06 November 2026).
+    processed by Groq; what remains is enabling Groq Zero Data Retention and a lawyer's reading (7p), and Groq's current data-handling terms must be re-checked (DECISIONS.md, 06 November 2026). UPDATED 15 December 2026: DASHBOARD_INSIGHTS_AI_ENABLED now defaults to True (7y). Zero Data Retention is therefore no longer a switch-on gate for it; it still blocks a public launch and any real user's data, and until it is enabled the deployed app holds demo data only (owner's decision, 14 December 2026).
 19. **Payments page (Prompt 11):** a code-only release — **no migration, no new environment variable** (`python manage.py makemigrations
     --check --dry-run` reports none); the one new backend route, `GET /api/payments/currencies/`, is read-only. Smoke test with a real account:
     open `/payments` (the sidebar's *Payments* item no longer lands on the dashboard); the three KPI numbers equal the figures from

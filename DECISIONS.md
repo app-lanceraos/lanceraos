@@ -17534,3 +17534,70 @@ no longer exist. `test_a_prompt_version_change_regenerates` now patches version 
 **Known limit stated before any result.** B.5 reads the digit runs of a text literally: "413,000" is the runs 413 and 000, so a text that
 writes "413000" or "18.0%" is flagged by the independent check even though the guard accepts it (it is normalised there). That is
 conservative and was not changed.
+
+## Date: 15 December 2026 (Prompt AI-4B) — Dashboard insights switched on: the manual read, the quality model alone, the legal and Help text
+
+**Decision.** `DASHBOARD_INSIGHTS_AI_ENABLED` now defaults to True, with `DASHBOARD_INSIGHTS_PRIMARY_MODEL=quality` and
+`DASHBOARD_INSIGHTS_MODEL_FALLBACK=False`. This supersedes section 14's "off by default"; AI_EVALUATION.md 18c (the read and the decision) and
+18d (the switch-on) record it. No model request was made. The fingerprint of `prompts.py`, `insight_wording.py` and `insights.py` is unchanged
+(`3aea4e686c6dbf60`), and so is the expense one (`3e4d58a801669d2e`).
+
+**The manual read and where "SOFT" begins.** The architect read all 54 texts. Fast model: 1 HARD (a days-to-pay suggestion that advises
+lengthening the payment terms, the opposite of the aim) and 4 SOFT, so it fails B.7 even if the HARD text were counted as SOFT (5 against 3).
+Quality model: 0 HARD and 3 SOFT. The boundary had to be fixed while reading and is written down in 18c: a suggestion that asks the reader to
+check WHETHER a named possible cause changed is the form the prompt asks for and is not counted; a text that takes a cause or a success for
+given is counted SOFT. Read the stricter way (every suggestion naming a possible cause counted) the fast model would have 8 SOFT and the quality
+model 6, so the quality model's pass is a pass at exactly the limit, and that depends on the boundary. It is a thin pass; the footer on the card
+and the fixed sentences for any rejected text are what stand behind it.
+
+**Why the quality model alone, and why E is not available.** 18a D, fixed before any live request: both pass, fast first with quality as its
+fallback; one passes, that one and no model fallback; neither, off. Only quality passed, so the quality model is primary and nothing falls back
+to the fast model, which did not pass: a busy day shows the fixed sentences. E (the one allowed revision) applies only when no model passes B.
+The quality model shares its daily allowance with Proposals, so a busy Proposals day can make the card show fixed sentences.
+
+**Why the primary-model setting normalises.** `insights.py` (fingerprinted, so not edited) selects the quality model only when the setting
+says exactly `quality` and the fast model otherwise. Left as it was, a typo or a blank value (`DASHBOARD_INSIGHTS_PRIMARY_MODEL=`, `qualty`)
+would silently move the feature onto the model that failed the read. `config/settings.py` therefore reads the value stripped and lower-cased and
+turns anything that is not `fast` or `quality` into `quality`. Tests pin each case in a fresh process.
+
+**The kill switch does not act on a cached result (known, pinned, not fixed).** `get_insights` reads the cache BEFORE it reads `AI_ENABLED` and
+`DASHBOARD_INSIGHTS_AI_ENABLED`, so a result cached while the feature was on is still served after the flag is False, for up to 24 hours (15
+minutes when it holds only fixed sentences). A test pins it with a comment saying so. DEPLOYMENT.md 7y says it plainly and gives the command that
+clears the cache entries, tried on a throwaway key (it deleted only the insights key). **Version 3's first fix is to read the flags before the
+cache.** The docstring of `generate_insight_texts` also still says the fast model is the default primary (and that the quality model is its
+fallback); it cannot be edited without a new fingerprint, so it waits for version 3. Version-3 candidates from the read are listed in 18c (words
+that say a cause without being on the list, advice that backfires, an end marker left inside a text, "contributed" and "resulting" in harmless
+senses).
+
+**No terms-version bump.** `CURRENT_TERMS_VERSION` (`2026-12-06`) and the pages' version are unchanged. The Privacy Policy's Dashboard-insights
+paragraph already disclosed this exact data flow ("If switched on, we send Groq short plain statements ...") before the feature was switched on, so
+nobody accepted the policy without being told, and no right or duty changes. The paragraph is rewritten only because "optional, off unless we
+switch it on" is now false; it also says when the card says "Written by AI from your own figures". The drift and legal tests passed without a bump.
+Terms section 9 already lists "write insights about your figures" and says AI features may be "switched off or unavailable at any time": both
+still true, unchanged.
+
+**For the lawyer's read, before public launch.** (1) Privacy section 6, the paragraph that starts "Dashboard insights.". (2) The generated
+observation text is kept in Redis for 24 hours per user (15 minutes for fixed sentences), while section 6 says "We store only the size, timing and
+outcome of each AI request, not its text." That sentence is about the AI log (`core.AiCallLog`), and it is true of it; but the cache holds the text,
+and the figures in it, for a day. My view: the cache probably needs its own sentence (what is kept, for how long, that it is not the AI log). The
+page was NOT changed for this. Zero Data Retention at Groq is no longer a switch-on gate for this flag (DEPLOYMENT.md notes, owner's decision of 14
+December 2026); it still blocks a public launch and any real user's data.
+
+**The three expense-card follow-ups (Prompt AI-3D's card).** (1) A history suggestion of `other` (the person's own filing, which the server may
+legitimately answer) was rejected by the hook, so the card said "The suggestion could not be used" every time: `historySuggestionKeys()` now
+returns all twelve values, and `readResult` checks an `ai` answer against the eleven (the model is never asked to answer `other`, and an AI
+`other` stays unusable) and a `history` answer, which still needs a positive whole `based_on`, against the twelve. (2) The tests pinned both as
+unusable; the history case is now a usable one and an AI `other` and a history `other` without a count are the unusable ones, with a test of the
+card (shows "Suggested: Other" and the history line, "Use this category" sets the select). Two mutation checks fail two tests each. (3) The Help
+note of `record-an-expense` said "at least twice" only; the history layer needs at least two expenses with at least 80% of them in one category, so
+it now says "at least twice, mostly under one category".
+
+**Help.** `your-dashboard` now says the card says "Written by AI from your own figures" when AI has worded it (its old sentence said "With AI off,
+it shows fixed sentences", which would be wrong while it is on). `ai-features-in-lanceraos` was read and is still true. `LIBRARY_VERSION`
+`a93fac237e2c`, the offline retrieval evaluation unchanged (AI_EVALUATION.md 15g). **Landing copy:** every AI claim was re-read and is still
+true ("AI helps with words, not figures"; the FAQ lists what is sent to Groq and points to the Privacy Policy); none was changed and none added.
+
+**Alternatives considered.** Switching it on with the fast model first and quality as fallback (rejected: the fast model produced a HARD text and
+failed B.7; a fallback would still put its text in front of people when the quality model is busy). Leaving it off and asking for version 3 first
+(rejected by the owner's pre-registered rule 18a D, which was written to avoid exactly this renegotiation). Reading the flags before the cache by
+editing `insights.py` (rejected here: it would change the fingerprint and need a new pre-registration for a change that touches no wording).
