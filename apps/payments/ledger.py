@@ -15,6 +15,9 @@ import re
 import unicodedata
 from datetime import timedelta
 from decimal import Decimal
+from typing import NamedTuple
+
+from dateutil.relativedelta import relativedelta
 
 from core.money import CENT
 
@@ -47,11 +50,11 @@ def converted_total(rows, target_currency, current_snapshot):
     return total.quantize(CENT), converted, unconverted, estimated
 
 
-def income_rows(user, start=None, end=None):
+def income_rows_with_ids(user, start=None, end=None):
     """
-    The user's payments as rollup Rows, from ONE query. `start` / `end` (inclusive) filter on payment_date in
-    SQL when given. group = source, flagged = False. Every income reader builds its rows here, so the Row
-    tuple is assembled in one place.
+    The user's payments as [(payment_id, rollup Row)], from ONE query. `start` / `end` (inclusive) filter on
+    payment_date in SQL when given. group = source, flagged = False. This is the one place the column list and the
+    Row tuple are assembled; `income_rows` and every reader that needs to know WHICH payment a row is come through it.
     """
     qs = Payment.objects.filter(user=user)
     if start is not None:
@@ -59,11 +62,56 @@ def income_rows(user, start=None, end=None):
     if end is not None:
         qs = qs.filter(payment_date__lte=end)
     return [
-        rollup.Row(amount, row_currency, rate, snapshot_id, basis, payment_date, source, False)
-        for amount, row_currency, rate, snapshot_id, basis, payment_date, source in qs.values_list(
-            'amount', 'currency', 'rate_to_usd', 'exchange_rate_snapshot_id', 'rate_basis', 'payment_date', 'source',
+        (payment_id, rollup.Row(amount, row_currency, rate, snapshot_id, basis, payment_date, source, False))
+        for payment_id, amount, row_currency, rate, snapshot_id, basis, payment_date, source in qs.values_list(
+            'id', 'amount', 'currency', 'rate_to_usd', 'exchange_rate_snapshot_id', 'rate_basis', 'payment_date', 'source',
         )
     ]
+
+
+def income_rows(user, start=None, end=None):
+    """
+    The user's payments as rollup Rows, from ONE query (see `income_rows_with_ids`). Every income reader builds its
+    rows there, so the Row tuple is assembled in one place.
+    """
+    return [row for _payment_id, row in income_rows_with_ids(user, start, end)]
+
+
+class MonthReceived(NamedTuple):
+    """One calendar month of `monthly_received`."""
+    month: str              # 'YYYY-MM'
+    total: Decimal          # converted into the target currency, a sum of cent-rounded rows
+    count: int              # payments that contributed to `total`
+    unconverted_count: int  # payments of the month that could not be converted (in no total)
+
+
+def monthly_received(user, today, months, target_currency, current_snapshot):
+    """
+    The money received in each of the last `months` calendar months, oldest first, zero-filled; the last entry is the
+    calendar month of `today`. A month is the WHOLE calendar month (first day to the day before the next month's first
+    day), exactly like `rollup.summarize`: it is not cut off at `today`.
+
+    ONE query for the payments and one bulk snapshot load. Every payment converts through `rollup.convert_row` with
+    the snapshot it froze when it was recorded (historical-rate rule P4), so a month's total is the number the
+    Payments page shows for it. A payment that cannot be converted is counted in `unconverted_count` and in no total.
+    """
+    this_month_start = rollup.month_start(today)
+    first = this_month_start - relativedelta(months=months - 1)
+    last_day = this_month_start + relativedelta(months=1) - timedelta(days=1)
+    rows = income_rows(user, first, last_day)
+    snapshots = rollup.load_snapshots(rows)
+    buckets = {
+        (first + relativedelta(months=i)).strftime('%Y-%m'): [ZERO, 0, 0] for i in range(months)
+    }
+    for row in rows:
+        bucket = buckets[row.on_date.strftime('%Y-%m')]
+        value = rollup.convert_row(row, target_currency, snapshots, current_snapshot)
+        if value is None:
+            bucket[2] += 1
+            continue
+        bucket[0] += value
+        bucket[1] += 1
+    return [MonthReceived(key, total.quantize(CENT), count, unconverted) for key, (total, count, unconverted) in buckets.items()]
 
 
 _WHITESPACE_RUN = re.compile(r'\s+')

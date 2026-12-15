@@ -162,7 +162,7 @@ function KpiRow({ kpis, currency, onReload }) {
       />
       <DashboardKpiCard
         label="Paid this month" to={KPI_LINKS.paid_this_month} Icon={Wallet} tone="var(--status-green-text)"
-        value={formatMoney(paid.total, currency)} caption={`${paid.count} invoice${paid.count !== 1 ? 's' : ''}`}
+        value={formatMoney(paid.total, currency)} caption={`${paid.count} payment${paid.count !== 1 ? 's' : ''}`}
         delta={deltaView(paid.pct_change)}
         note={paid.unconverted_count > 0 ? paymentNote(paid.unconverted_count) : null}
       />

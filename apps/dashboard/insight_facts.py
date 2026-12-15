@@ -11,6 +11,10 @@ Nothing here contains a name, an email, an invoice or proposal number, a title o
 numbers. Amounts are rounded to whole currency units and percentages to whole numbers, so a small change in the data
 does not change the text (the cache fingerprint is made of these statements).
 
+Where the money comes from (PAY-1, 15 December 2026): the two money facts read the income ledger (apps/payments/ledger.py),
+so a payment typed on the Payments page counts like one recorded on an invoice; the four `make_*` constructors, and so
+every sentence the model sees, are unchanged. `days_to_pay` and `proposal_acceptance` are invoice and proposal facts.
+
 Dependency direction (STANDARDS.md): the dashboard imports models and shared helpers; nothing imports it.
 """
 import logging
@@ -21,10 +25,9 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from dateutil.relativedelta import relativedelta
 
-from apps.invoices import kpis
 from apps.invoices.models import Invoice, InvoicePartialPayment
+from apps.payments import ledger, rollup
 from apps.proposals.models import Proposal
-from core.money import unify_amounts_to_currency
 
 from . import services
 
@@ -154,55 +157,75 @@ def make_proposal_acceptance(*, accepted, decided, window_days=PROPOSAL_WINDOW_D
 
 def month_vs_previous(ctx):
     """
-    Last full calendar month vs the month before it (January wraps to the previous year), each via
-    kpis.collected_amount — the function behind the income chart's bars, so the figures match them. Skipped, never
-    guessed, when any payment could not be converted (a total that silently leaves payments out would be wrong) or
-    when the previous month collected nothing (a percentage of zero is meaningless). Last month = 0 is allowed.
+    Last full calendar month vs the month before it (January wraps to the previous year), each the money RECEIVED in
+    that month: every payment in the income ledger, linked to an invoice or not, from `ledger.monthly_received` — the
+    function behind the income chart's bars and "Paid this month", so the figures match them. Skipped, never guessed,
+    when any payment of either month could not be converted (a total that silently leaves payments out would be wrong)
+    or when the previous month received nothing (a percentage of zero is meaningless). Last month = 0 is allowed.
     """
-    first_of_this_month = ctx.today.replace(day=1)
-    last_start = first_of_this_month - relativedelta(months=1)
-    previous_start = first_of_this_month - relativedelta(months=2)
-    last_total, _count, last_unconverted = kpis.collected_amount(
-        ctx.user, last_start, first_of_this_month - timedelta(days=1), ctx.currency, ctx.snapshot)
-    previous_total, _count, previous_unconverted = kpis.collected_amount(
-        ctx.user, previous_start, last_start - timedelta(days=1), ctx.currency, ctx.snapshot)
-    if last_unconverted or previous_unconverted or previous_total <= 0:
+    previous, last, _this_month = ledger.monthly_received(ctx.user, ctx.today, 3, ctx.currency, ctx.snapshot)
+    if last.unconverted_count or previous.unconverted_count or previous.total <= 0:
         return None
+    first_of_this_month = ctx.today.replace(day=1)
     return make_month_vs_previous(
-        currency=ctx.currency, last_label=month_label(last_start), last_total=last_total,
-        previous_label=month_label(previous_start), previous_total=previous_total)
+        currency=ctx.currency, last_label=month_label(first_of_this_month - relativedelta(months=1)), last_total=last.total,
+        previous_label=month_label(first_of_this_month - relativedelta(months=2)), previous_total=previous.total)
 
 
 def client_concentration(ctx):
     """
-    One client's share of the money collected over the income chart's six-month window. Payments are grouped by client
-    in Python and converted per group. Qualifies with >= 4 payments, nothing unconverted, a positive total, a largest
-    group that is a real saved client (one-time clients have no client id, they count in the total but can never be
-    "the largest client") and a share of at least 50%.
+    One client's share of the money received over the income chart's six-month window: every payment in the income
+    ledger dated in the window. Qualifies with >= 4 LEDGER payments (a payment split across four invoices is one
+    payment), nothing unconverted, a positive total, a largest client that is a real saved client and a share of at
+    least 50%.
+
+    The denominator is the converted total of ALL payments in the window, linked to an invoice or not. A client's amount
+    is, for each payment, its converted value times the part of the payment allocated to that client's invoices
+    (allocation amount / payment amount; an allocation always has its payment's currency). Money not allocated to a
+    saved client (an unlinked payment, or an invoice of a one-time client) is in the total and can never be "the largest
+    client". If a payment's allocations add up to more than the payment (should never happen) the larger of the two is
+    the divisor, so no share can exceed 100%. Nothing is rounded until the final whole percentage. Three queries: the
+    payments, their allocations, the snapshots.
     """
     window_start = ctx.today.replace(day=1) - relativedelta(months=CONCENTRATION_WINDOW_MONTHS - 1)
-    rows = list(
-        InvoicePartialPayment.objects.filter(
-            invoice__user=ctx.user, payment_date__gte=window_start, payment_date__lte=ctx.today,
-        ).values_list('amount', 'currency', 'rate_to_usd', 'invoice__client_id')
-    )
-    if len(rows) < CONCENTRATION_MIN_PAYMENTS:
+    payments = ledger.income_rows_with_ids(ctx.user, window_start, ctx.today)
+    if len(payments) < CONCENTRATION_MIN_PAYMENTS:
         return None
-    groups = {}
-    for amount, currency, rate, client_id in rows:
-        groups.setdefault(client_id, []).append((amount, currency, rate))
-    totals = {}
-    for client_id, group_rows in groups.items():
-        total, unconverted = unify_amounts_to_currency(group_rows, ctx.currency, ctx.snapshot)
-        if unconverted:
+    snapshots = rollup.load_snapshots([row for _payment_id, row in payments])
+    values = {}
+    grand_total = Decimal('0')
+    for payment_id, row in payments:
+        value = rollup.convert_row(row, ctx.currency, snapshots, ctx.snapshot)
+        if value is None:
             return None
-        totals[client_id] = total
-    grand_total = sum(totals.values(), Decimal('0'))
+        values[payment_id] = (value, row.amount)
+        grand_total += value
     if grand_total <= 0:
         return None
-    # Deterministic on ties: highest total, then the client id as text (None sorts as '').
-    top_id = max(totals, key=lambda cid: (totals[cid], str(cid) if cid is not None else ''))
-    if top_id is None or totals[top_id] / grand_total < CONCENTRATION_MIN_SHARE:
+
+    # Every allocation of those payments (one query), one-time clients' included so that a split is never inflated.
+    allocated = {}  # payment id -> [total allocated, {saved client id: allocated to that client's invoices}]
+    for payment_id, amount, client_id in InvoicePartialPayment.objects.filter(
+        payment__user=ctx.user, payment__payment_date__gte=window_start, payment__payment_date__lte=ctx.today,
+    ).values_list('payment_id', 'amount', 'invoice__client_id'):
+        entry = allocated.setdefault(payment_id, [Decimal('0'), {}])
+        entry[0] += amount
+        if client_id is not None:
+            entry[1][client_id] = entry[1].get(client_id, Decimal('0')) + amount
+
+    totals = {}
+    for payment_id, (value, payment_amount) in values.items():
+        entry = allocated.get(payment_id)
+        if entry is None:
+            continue
+        divisor = max(payment_amount, entry[0])
+        for client_id, amount in entry[1].items():
+            totals[client_id] = totals.get(client_id, Decimal('0')) + value * amount / divisor
+    if not totals:
+        return None
+    # Deterministic on ties: highest amount, then the client id as text.
+    top_id = max(totals, key=lambda cid: (totals[cid], str(cid)))
+    if totals[top_id] / grand_total < CONCENTRATION_MIN_SHARE:
         return None
     return make_client_concentration(share_pct=whole_pct(totals[top_id], grand_total))
 

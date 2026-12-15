@@ -17601,3 +17601,58 @@ true ("AI helps with words, not figures"; the FAQ lists what is sent to Groq and
 failed B.7; a fallback would still put its text in front of people when the quality model is busy). Leaving it off and asking for version 3 first
 (rejected by the owner's pre-registered rule 18a D, which was written to avoid exactly this renegotiation). Reading the flags before the cache by
 editing `insights.py` (rejected here: it would change the fingerprint and need a new pre-registration for a change that touches no wording).
+
+## Date: 15 December 2026 (Prompt PAY-1) — The Dashboard and its Insights count every payment in the ledger
+
+**What the owner found.** In his browser on 15 December 2026: a payment added on the Payments page (no invoice) never reached the Dashboard's
+Insights. The cause was wider than the Insights. Payments, tax, health and the reports read the income ledger (`Payment`, `apps/payments/ledger.py`
+and `rollup.py`). The Dashboard read `kpis.collected_amount`, which sums `InvoicePartialPayment` only, so money not allocated to an invoice (a
+Payoneer or Wise payment typed or imported, an unlinked payment) was missing from "Paid this month" and its month-over-month figure, from the
+six-month income chart, and from two Insights facts (`month_vs_previous`, `client_concentration`).
+
+**Decision (owner, 15 December 2026).** The whole Dashboard counts every payment in the ledger, now, before the Help assistant. This supersedes
+P12 of Prompts 10/11 ("'Paid this month' stays invoice-based ... a ledger-based figure is a later product decision"), which recorded the old
+behaviour on purpose.
+
+**What changed.** (1) `rollup.change_pct`: the month-over-month percentage rule, extracted unchanged out of `rollup.summarize` (the golden masters
+and the rollup tests passed untouched), now the one implementation the Payments page and the Dashboard both call. (2) `ledger.monthly_received`:
+the last N calendar months, oldest first, zero-filled, the last being the month of today; one query plus one bulk snapshot load; every payment
+converts through `rollup.convert_row` with the snapshot saved when it was recorded. (3) `ledger.income_rows_with_ids`: the same single query as
+`income_rows`, with each payment's id (`income_rows` now calls it, so the column list and the Row tuple are still assembled in one place).
+(4) `build_kpis`: "Paid this month" (total, count of payments, unconverted count, previous month, percentage) comes from `monthly_received` and the
+shared rule. (5) `build_income_trend`: the six bars come from the same function, so the last bar is "Paid this month" by construction. (6) The two
+facts: `month_vs_previous` reads two full months of `monthly_received`; `client_concentration` takes the ledger payments of the six-month window as
+the denominator (unlinked ones included), a client's amount is each payment's converted value times the share of the payment allocated to that
+client's invoices, the minimum sample is four LEDGER payments (a payment split over four invoices is one), and every other rule (unconverted skips
+the fact, a one-time client can never be the largest, at least 50%, the tie rule, the constants) is as before. The dashboard summary now runs 31
+queries (it was 45); the count still does not grow with the data. Frontend: the card says "N payments", links to `/payments`, and the chart
+subtitle says "Money received, shown in {currency} at the rate saved with each payment". Help: `your-dashboard` and `invoice-analytics` say what
+each figure counts (AI_EVALUATION.md 15h).
+
+**What does not change.** The four `make_*` constructors keep their exact statement, observation and suggestion, so what the model sees is
+byte-identical (pinned by `TheSentencesTheModelSeesAreUnchangedTests` in `apps/dashboard/tests/test_ledger_money.py`). `days_to_pay` and
+`proposal_acceptance` are invoice and proposal facts. Outstanding, Overdue and Active clients are untouched. The Invoices page's "Collected" strip
+and Invoice analytics stay invoice-based on purpose, and `kpis.collected_amount` stays for them. "Collected" (Invoices) answers "how much of my
+invoices has been paid"; "Paid this month" (Dashboard) answers "how much money did I receive", so Collected can be lower. The chart now converts
+each payment with the rate saved when it was recorded, so a past bar no longer moves when today's rate moves (the old caption said it did).
+
+**Known limits, stated plainly.** (a) A payment typed on the Payments page AND recorded on an invoice is counted twice; only the "Possible
+duplicate" warning at entry protects against it. (b) Payments with no invoice are in the totals but cannot be attributed to a client, so a person
+whose income arrives mostly unlinked will not get the concentration insight, and one whose unlinked money is large sees a smaller share than their
+invoices alone would give (conservative, never inflated). (c) Dashboard "Paid this month" now follows the Payments page's calendar-month windows
+(the whole month, as that page does; payments cannot be dated in the future, so today and the month end give the same figure).
+
+**No AI evaluation is re-run:** the four statements are byte-identical and the fingerprint of `prompts.py`, `insight_wording.py` and `insights.py`
+is unchanged (`3aea4e686c6dbf60`). **No cache clearing is needed:** an Insights cache entry is valid only while the facts' fingerprint is unchanged
+(`insights.py` `fingerprint`), so a user whose figures change gets new text and one whose figures do not keep a text that is still true. **No
+legal-page change and no terms-version bump:** the Privacy paragraph says "calculated from your own figures, for example the change in income from
+last month", which stays true.
+
+**Alternatives considered.** Changing only the Insights (rejected: an Insights sentence would disagree with the chart bar beside it). Keeping
+everything invoice-based and wording it "from invoices" (rejected: it changes the sentence the model was evaluated on and leaves the Dashboard
+disagreeing with the Payments page). Attributing unlinked payments to a client by matching the free-text "Received from" name (rejected for now:
+wrong matches would inflate a client's share; a later, separate decision).
+
+**Notes.** The retrieval evaluation after the Help change differs from before in ONE figure: TUNE "gate open" 57/59 (was 58/59), the question
+"what do the dashboard cards mean" (t54); recorded in AI_EVALUATION.md 15h and not "fixed". CLAUDE.md also lost its sentence about the Dashboard
+"Currency convention" (frozen rate in, today's rate out) for the ledger figures, since it had become false for them.

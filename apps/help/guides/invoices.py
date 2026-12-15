@@ -127,12 +127,12 @@ GUIDES = (
         ['analytics', 'charts', 'revenue', 'top clients', 'collected', 'trend', 'kpi', 'outstanding', 'insights', 'reports'],
         [
             p('Open Invoices and press "Analytics". The page shows "Invoiced vs Collected" over time, "Top Clients" and a "Currency Breakdown". Use "Back to Invoices" to return.'),
-            p('The cards at the top of the Invoices list show "Outstanding", "Collected" and "Overdue". Outstanding is money on invoices that are sent, viewed or part paid. Collected is money received in the chosen period. A selector lets you change the period and the currency.'),
+            p('The cards at the top of the Invoices list show "Outstanding", "Collected" and "Overdue". Outstanding is money on invoices that are sent, viewed or part paid. Collected is money received on invoices in the chosen period, so it can be lower than "Paid this month" on the Dashboard, which also counts payments that are not linked to an invoice. A selector lets you change the period and the currency.'),
             link('Open Invoice analytics', '/invoices/analytics'),
         ],
         related=['your-dashboard', 'profit-and-loss', 'invoice-statuses'],
-        ui_labels=['Analytics', 'Invoiced vs Collected', 'Top Clients', 'Currency Breakdown', 'Back to Invoices', 'Outstanding', 'Collected', 'Overdue'],
-        sources=['frontend/src/pages/InvoiceAnalytics.jsx', 'frontend/src/components/InvoiceKPIStrip.jsx', 'frontend/src/pages/Invoices.jsx'], checked_on=TODAY),
+        ui_labels=['Analytics', 'Invoiced vs Collected', 'Top Clients', 'Currency Breakdown', 'Back to Invoices', 'Outstanding', 'Collected', 'Overdue', 'Paid this month'],
+        sources=['frontend/src/pages/InvoiceAnalytics.jsx', 'frontend/src/components/InvoiceKPIStrip.jsx', 'frontend/src/pages/Invoices.jsx'], checked_on='2026-12-15'),
     guide(
         'duplicate-and-delete-invoices', 'Duplicate, save as preset and delete', 'invoices',
         'Copy an invoice, save one as a preset to reuse, and delete drafts you no longer need.',

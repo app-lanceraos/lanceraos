@@ -92,8 +92,9 @@ export function compactNumber(value) {
   return compactFormat.format(Number(value || 0))
 }
 
-// "N excluded" notes. Invoice-based figures reuse the exact Clients/Analytics wording (unconvertedNote); the
-// payment-based ones (Paid this month, the chart) say "payment" because that is what was left out.
+// "N excluded" notes. Invoice-based figures (Outstanding, Overdue) reuse the exact Clients/Analytics wording
+// (unconvertedNote); the payment-based ones (Paid this month and the income chart, which count every payment received,
+// linked to an invoice or not) say "payment" because that is what was left out.
 export function invoiceNote(count) {
   return unconvertedNote(count)
 }
@@ -131,7 +132,7 @@ export function trendSummary(months, currency) {
 export const KPI_LINKS = {
   outstanding: '/invoices',
   overdue: '/invoices',
-  paid_this_month: '/invoices',
+  paid_this_month: '/payments',
   active_clients: '/clients',
 }
 

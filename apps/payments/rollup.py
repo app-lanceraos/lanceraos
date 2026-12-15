@@ -120,6 +120,18 @@ def money(value):
     return str(value.quantize(CENT))
 
 
+def change_pct(this_total, last_total, unconverted_in_change_months):
+    """
+    The month-over-month percentage, rounded to one decimal place (ROUND_HALF_EVEN, `quantize`'s default), as a float.
+    None when last month is not above zero (a percentage of zero means nothing) or when any row in either of the two
+    months could not be converted (a total that silently leaves a row out would be wrong). The ONE implementation:
+    `summarize` calls it and so does the Dashboard.
+    """
+    if last_total > 0 and unconverted_in_change_months == 0:
+        return float(((this_total - last_total) / last_total * 100).quantize(Decimal('0.1')))
+    return None
+
+
 def summarize(rows, target_currency, today, current_snapshot):
     """
     Rolls `rows` (a list of Row) up for the reporting currency `target_currency`.
@@ -180,11 +192,7 @@ def summarize(rows, target_currency, today, current_snapshot):
         if key in monthly:
             monthly[key] += value
 
-    this_total, last_total = periods['this_month'][0], periods['last_month'][0]
-    if last_total > 0 and unconverted_in_change_months == 0:
-        month_change_pct = float(((this_total - last_total) / last_total * 100).quantize(Decimal('0.1')))
-    else:
-        month_change_pct = None
+    month_change_pct = change_pct(periods['this_month'][0], periods['last_month'][0], unconverted_in_change_months)
 
     return Rollup(
         periods={name: Window(total, count, flagged) for name, (total, count, flagged) in periods.items()},

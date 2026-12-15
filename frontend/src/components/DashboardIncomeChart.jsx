@@ -23,7 +23,7 @@ export default function DashboardIncomeChart({ trend, currency, onReload, classN
   const color = COLLECTED_BAR_COLORS[isDark ? 'dark' : 'light']
 
   return (
-    <DashboardCard id="income" title="Income, last 6 months" subtitle={`Money collected, shown in ${currency} at today's exchange rate`} className={className}>
+    <DashboardCard id="income" title="Income, last 6 months" subtitle={`Money received, shown in ${currency} at the rate saved with each payment`} className={className}>
       {!trend?.available ? (
         <DashboardUnavailable onReload={onReload} />
       ) : !trendHasData(trend.months) ? (

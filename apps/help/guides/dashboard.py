@@ -10,7 +10,7 @@ GUIDES = (
         'What each card on the Dashboard shows, from your key figures to what needs your attention.',
         ['home', 'landing page', 'overview', 'kpi', 'cards', 'needs attention', 'insights', 'summary', 'outstanding', 'unread'],
         [
-            p('The Dashboard is the page you land on after you sign in. At the top are four cards: "Outstanding", "Overdue", "Paid this month" and "Active clients". Outstanding is everything still owed to you today. Paid this month is the money received this month, and it shows how it compares with last month when there is one.'),
+            p('The Dashboard is the page you land on after you sign in. At the top are four cards: "Outstanding", "Overdue", "Paid this month" and "Active clients". Outstanding is everything still owed to you today. Paid this month is every payment you received this month, including payments you added on the Payments page that are not linked to an invoice, and it shows how it compares with last month when there is one.'),
             p('Below them is a bar chart of the income you received over the last few months. "Needs your attention" lists overdue invoices, unread messages and proposals awaiting an answer. "Upcoming recurring invoices" lists the ones due in the next few days, and "Recent activity" shows what happened lately.'),
             p('"Exchange rates" shows the latest saved rates, and "Financial health" shows your health score with the best next step. "Insights" gives a few short observations about your own numbers. When AI has worded them, the card says "Written by AI from your own figures". Otherwise it shows fixed sentences built from the same figures.'),
             note('Each card loads on its own. If one cannot load, it says so and you can press "Retry" without losing the others. Times are shown in Pakistan time.'),
@@ -19,7 +19,7 @@ GUIDES = (
         related=['invoice-analytics', 'health-score', 'exchange-rates-and-converted-amounts', 'ai-features-in-lanceraos'],
         ui_labels=['Outstanding', 'Overdue', 'Paid this month', 'Active clients', 'Needs your attention', 'Upcoming recurring invoices', 'Recent activity',
                    'Exchange rates', 'Financial health', 'Insights', 'Written by AI from your own figures', 'Retry'],
-        sources=['frontend/src/pages/Dashboard.jsx', 'frontend/src/pages/dashboardHelpers.js', 'frontend/src/components/DashboardAttentionCard.jsx', 'frontend/src/components/DashboardInsightsCard.jsx'],
+        sources=['frontend/src/pages/Dashboard.jsx', 'apps/dashboard/services.py', 'frontend/src/pages/dashboardHelpers.js', 'frontend/src/components/DashboardAttentionCard.jsx', 'frontend/src/components/DashboardInsightsCard.jsx'],
         checked_on='2026-12-15'),
     guide(
         'notifications', 'Notifications', 'dashboard',

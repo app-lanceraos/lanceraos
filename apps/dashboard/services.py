@@ -22,13 +22,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 
-from dateutil.relativedelta import relativedelta
 from django.db.models import Count, Max
 from django.utils import timezone
 
 from apps.clients.models import Client
 from apps.invoices import kpis
 from apps.invoices.models import Invoice, InvoiceComment, InvoicePartialPayment, InvoiceViewEvent
+from apps.payments import ledger, rollup
 from apps.payments.models import ExchangeRateSnapshot
 from apps.proposals.models import AWAITING_RESPONSE_STATUSES, Proposal
 
@@ -85,28 +85,27 @@ def iso(value):
 def build_kpis(ctx):
     """
     Outstanding is everything owed TODAY (no issue-date window — the Invoices page's
-    default `this_month` period would answer a different question). Refunds are not
-    netted from "paid this month": a refund has no per-transaction date in the data
-    model (documented gap, same as the Invoices KPI strip).
+    default `this_month` period would answer a different question). "Paid this month" is
+    every payment RECEIVED this calendar month, linked to an invoice or not (the income
+    ledger, the same figure as the Payments page's "This month"); its comparison with last
+    month uses the one shared percentage rule (`rollup.change_pct`). Refunds are not in the
+    ledger (it is gross receipts).
     """
     outstanding_qs = kpis.outstanding_invoices(ctx.user)
     outstanding_total, outstanding_unconverted = kpis.sum_outstanding_amount(outstanding_qs, ctx.currency, ctx.snapshot)
     overdue_qs = kpis.overdue_narrowing(outstanding_qs, ctx.today)
     overdue_total, overdue_unconverted = kpis.sum_outstanding_amount(overdue_qs, ctx.currency, ctx.snapshot)
 
-    month_start = ctx.today.replace(day=1)
-    paid_total, paid_count, paid_unconverted = kpis.collected_amount(
-        ctx.user, month_start, ctx.today, ctx.currency, ctx.snapshot,
-    )
-    _current, previous_total, pct_change = kpis.month_over_month_collected(
-        ctx.user, ctx.today, ctx.currency, ctx.snapshot,
+    last_month, this_month = ledger.monthly_received(ctx.user, ctx.today, 2, ctx.currency, ctx.snapshot)
+    pct_change = rollup.change_pct(
+        this_month.total, last_month.total, this_month.unconverted_count + last_month.unconverted_count,
     )
     return {
         'outstanding': {'total': money(outstanding_total), 'count': outstanding_qs.count(), 'unconverted_count': outstanding_unconverted},
         'overdue': {'total': money(overdue_total), 'count': overdue_qs.count(), 'unconverted_count': overdue_unconverted},
         'paid_this_month': {
-            'total': money(paid_total), 'count': paid_count, 'unconverted_count': paid_unconverted,
-            'previous_month_total': money(previous_total), 'pct_change': pct_change,
+            'total': money(this_month.total), 'count': this_month.count, 'unconverted_count': this_month.unconverted_count,
+            'previous_month_total': money(last_month.total), 'pct_change': pct_change,
         },
         'active_clients': {'count': Client.objects.filter(user=ctx.user, is_active=True).count()},
     }
@@ -118,25 +117,17 @@ def build_kpis(ctx):
 
 def build_income_trend(ctx):
     """
-    Six calendar months ending with the current one, each collected_amount() over
-    [first day, min(last day, today)]. Amounts use today's rate out of USD (the app's
-    convention), so for a user who invoices in USD and displays PKR, past months move
-    with today's rate — the "historical rate" decision belongs to the Payments module.
+    Six calendar months ending with the current one, each the money RECEIVED in that month (every payment in the
+    income ledger, linked to an invoice or not). Each payment converts with the exchange rate saved when it was
+    recorded, so a past bar does not move when today's rate moves. The last bar is "Paid this month" by construction:
+    both come from `ledger.monthly_received`.
     """
-    first_of_this_month = ctx.today.replace(day=1)
-    months = []
-    grand_total = Decimal('0')
-    unconverted = 0
-    for back in range(TREND_MONTHS - 1, -1, -1):
-        start = first_of_this_month - relativedelta(months=back)
-        last_day = start + relativedelta(months=1) - timedelta(days=1)
-        total, _count, month_unconverted = kpis.collected_amount(
-            ctx.user, start, min(last_day, ctx.today), ctx.currency, ctx.snapshot,
-        )
-        grand_total += total
-        unconverted += month_unconverted
-        months.append({'month': start.strftime('%Y-%m'), 'collected': money(total)})
-    return {'months': months, 'total': money(grand_total), 'unconverted_count': unconverted}
+    received = ledger.monthly_received(ctx.user, ctx.today, TREND_MONTHS, ctx.currency, ctx.snapshot)
+    return {
+        'months': [{'month': entry.month, 'collected': money(entry.total)} for entry in received],
+        'total': money(sum((entry.total for entry in received), Decimal('0'))),
+        'unconverted_count': sum(entry.unconverted_count for entry in received),
+    }
 
 
 # ══════════════════════════════════════════════════════════════════

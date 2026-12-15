@@ -119,8 +119,8 @@ Every module must follow them exactly.
    inside transaction.atomic() or while holding select_for_update() locks.
    A feature that asks again when a reply breaks a rule goes through core/ai_guarded.run_guarded (05 December 2026:
    ONE retry/deadline/selection implementation, never a second copy); its checks are pure guards, and number checks
-   start from core/ai_guards.py (digits and spelled-out numbers). The Dashboard insights keep their own copy of the
-   number check until their own step migrates them.
+   start from core/ai_guards.py (digits and spelled-out numbers). The Dashboard insights import it too (since
+   Prompt AI-4A, 14 December 2026).
    run_ai_task takes an optional fallback_model: if the first model is rate_limited or
    model_unavailable (only those two) it retries once on the smaller model inside the same
    time budget, one AiCallLog row per model call. There is deliberately NO second API key
@@ -3078,7 +3078,7 @@ The ledger rules (DECISIONS.md, 07 November 2026, "Payments core: the income led
 `Payment`; an invoice only ALLOCATES part or all of it (`InvoicePartialPayment.payment`); a payment with any allocation can change only
 its counterparty and notes; deletion is a hard delete plus a full-snapshot `AuditLog` row; a payment recorded on an invoice is removed only
 through that invoice's Undo payment; the payment's currency must equal the invoice's to link; unmatched is a normal state (no nag);
-refunds are NOT in the ledger (it is gross receipts); the Dashboard's "Paid this month" is untouched and stays invoice-based.
+refunds are NOT in the ledger (it is gross receipts); the Dashboard's "Paid this month", its income chart and its two money Insights facts read this ledger (since 15 December 2026, Prompt PAY-1); the Invoices page's "Collected" stays invoice-based.
 
 Income tracking:
 Manual payment entry with amount, currency, source, date, notes.
@@ -3675,11 +3675,15 @@ Each section is built by its own function; an unexpected exception in one is log
 `upcoming_recurring`, `recent_activity`, `exchange_rates`. Measured cost: 45 queries per request, identical with 1 and
 with 25 rows of every kind (a test pins that they do not grow).
 
-No second copy of any invoice rule: the money figures come from `apps/invoices/kpis.py` — the functions `invoice_summary`
+No second copy of any rule: Outstanding and Overdue come from `apps/invoices/kpis.py` — the functions `invoice_summary`
 calls. Trap avoided on purpose: the Invoices page's default `period=this_month` scopes Outstanding/Overdue to invoices
-ISSUED in that window; the Dashboard's Outstanding is everything outstanding today (no window), and "Paid this month" is
-the payment-date-windowed Collected figure. The income trend is `collected_amount()` once per calendar month, so the last
-bar equals "Paid this month" by construction (a test pins it, including across a year boundary).
+ISSUED in that window; the Dashboard's Outstanding is everything outstanding today (no window). Since 15 December 2026
+(Prompt PAY-1) "Paid this month", the six-month income chart and the two money Insights facts (`month_vs_previous`,
+`client_concentration`) read the income ledger, `apps/payments/ledger.py` (`monthly_received`, `income_rows_with_ids`,
+and `rollup.change_pct` for the month-over-month percentage): every payment counts, linked to an invoice or not, so the
+card equals the Payments page's "This month". The chart is `monthly_received()` for six months, so its last bar equals
+"Paid this month" by construction (a test pins it). The Invoices page's "Collected" and Invoice analytics stay invoice-based
+(`kpis.collected_amount`), so "Collected" can be lower than "Paid this month".
 
 Widgets built: time-aware greeting (the one thing that uses the device clock: 05:00-11:59 morning, 12:00-16:59 afternoon,
 otherwise evening); 4 KPI cards (Outstanding, Overdue, Paid this month with an arrow + percent only when there is a previous
@@ -3690,9 +3694,9 @@ DAILY snapshot labelled "Daily rate · updated <date>", never "live"). Times are
 PKT label; there are no relative times. Signed-in home: `/` and `PublicRoute` send a signed-in person to `/dashboard` (since 12 December 2026 `/` shows a signed-out
 visitor the public landing page instead, DESIGN.md Section 15).
 
-Currency convention (the app's existing one): the user's `default_currency`; frozen rate into USD, TODAY's rate out. So for
-a user who invoices in USD and displays PKR, past months' bars move with today's rate — the "historical rate" decision
-belongs to the Payments module. Anything that cannot be honestly converted is counted in `unconverted_count`, never
+Currency convention: the user's `default_currency`. Invoice figures (Outstanding, Overdue) use the invoice's frozen rate into USD
+and TODAY's rate out; the ledger figures (Paid this month, the chart, the money Insights facts) convert each payment with the
+snapshot saved when it was recorded, so a past bar does not move with today's rate. Anything that cannot be honestly converted is counted in `unconverted_count`, never
 guessed and never dropped silently. Known gaps, stated: refunds are not netted from "Paid this month" (a refund has no
 per-transaction date), AI insights ON by default with the quality model (see the Insights card below).
 

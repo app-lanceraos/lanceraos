@@ -92,8 +92,10 @@ def collected_amount(user, start, end, target_currency, snapshot):
     InvoicePartialPayment rows (never Invoice.amount_paid, a cumulative
     field with no per-payment date) whose payment_date falls in [start,
     end]. Every real payment-recording call site (add-payment, mark-paid,
-    claim-confirm) creates one of these rows, so this is a real,
-    complete ledger, not an approximation. Returns (total, count,
+    claim-confirm) creates one of these rows, so this is the complete record of money
+    recorded ON INVOICES. The Dashboard no longer uses it: the income ledger
+    (apps/payments/ledger.py) also holds payments with no invoice, and the Dashboard
+    counts those too. Returns (total, count,
     unconverted_count) — count is the number of DISTINCT invoices with a
     qualifying payment in-window, matching the KPI card's existing
     "N invoices" sub-label wording.

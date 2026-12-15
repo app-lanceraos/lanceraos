@@ -34,7 +34,7 @@
       "topic": "payments"
     }
   ],
-  "library_version": "a93fac237e2c",
+  "library_version": "f1e4ad2b584f",
   "notice": "The AI service took too long to respond. Please try again. These guides match your question.",
   "outcome": "guides_only",
   "reason": "ai_unavailable",
