@@ -17656,3 +17656,46 @@ wrong matches would inflate a client's share; a later, separate decision).
 **Notes.** The retrieval evaluation after the Help change differs from before in ONE figure: TUNE "gate open" 57/59 (was 58/59), the question
 "what do the dashboard cards mean" (t54); recorded in AI_EVALUATION.md 15h and not "fixed". CLAUDE.md also lost its sentence about the Dashboard
 "Currency convention" (frozen rate in, today's rate out) for the ledger figures, since it had become false for them.
+
+## Date: 15 December 2026 (Prompt HELP-1) — Every Help guide was audited against the code
+
+**Why.** The Help library (48 guides) was written on 11 November 2026 and patched piecemeal since. The git history before 15 November is ONE
+squashed commit (`8f1115d`), so `check_help_library --stale` can only say "not changed since the squash", never what changed between 11 and 15
+November; its list named 16 guides whose sources changed after the squash and after their `checked_on`, but the other 32 could not be cleared
+that way. The next Help feature points a question at these guides, and a guide that describes a screen wrongly is a product defect with or
+without AI.
+
+**Method.** All 48 guides, the sixteen first. For each: the guide, every file in its `sources`, and whatever else a claim rested on (the page's
+component, the helper, the serializer or service behind a number, `config/settings.py` for a switch) were read; every sentence, step and note
+(532 in all) was checked for a wrong label or place, a wrong order or missing step, a wrong limit or default, a feature that exists or no longer
+exists, and a wrong "when" or "who can". Only `blocks`, `ui_labels`, `sources` and `checked_on` were edited. Titles, summaries, keywords, related
+guides, slugs and topics are byte-identical to `HEAD` (a script compared all 48). No keyword, synonym or threshold, no search or Help-page file
+changed.
+
+**Result.** 16 claims were wrong and are fixed (8 label or place, 3 condition, 5 missing step or item); 3 could not be verified and were left
+alone (AI_EVALUATION.md 15i lists them and why). Fixed: `create-an-invoice` ("Start from Preset" is "From Preset" in the More menu; "Change
+Due Date" works while Finalised), `invoice-statuses` (Overdue only for a sent, not fully paid invoice), `payment-reminders-and-formal-notice` (the
+card is "Write a reminder message", its button "Write a reminder", with Tone, Channel and Kind of message), `recurring-invoices` ("Auto-send
+copies"), `invoice-analytics` (the back button is an icon), `duplicate-and-delete-invoices` (Duplicate is in the footer or the More menu;
+"From Preset"), `import-payments-from-a-file` ("Check the file"; the Import button says how many payments), `write-a-proposal-with-ai`
+("Regenerate with AI" asks "Regenerate the proposal text?"), `proposal-score-and-tips` (Tips only for an AI draft), `ai-features-in-lanceraos`
+(a card, not a button), `first-steps` and `sign-up-and-verify-your-email` (the agreement to the Terms and Privacy Policy), `find-your-way-around`
+(Help in the profile menu). `LIBRARY_VERSION` is `68c83cacb7f4`; the tracked Help fixtures were regenerated and the one test that pinned
+their `checked_on` ("Last checked on 11 Nov 2026" in `Help.test.jsx`, a gitignored file) now reads 15 Dec 2026. The offline retrieval evaluation
+is identical line for line apart from the version; no model request was made (`core.AiCallLog` 610 rows before and after).
+
+**The rule going forward.** A guide is true, or it is fixed, or it is listed as not verified. A `checked_on` means the WHOLE guide was read
+against its sources on that day, not that a file it lists was touched; a session that edits one sentence of a guide without reading the rest
+leaves the old date. `check_help_library --stale` remains the cheap signal; this audit is what makes its dates mean something.
+
+**Reported, not changed (frozen fields and anything outside the guides).** `proposal-score-and-tips`' summary says the tips help improve any
+draft, but tips exist only for an AI draft. `link-payments-to-invoices` does not say that a payment links only to an invoice in the same
+currency (omission, not an error). `record-a-payment-on-an-invoice` calls Refund "money you gave back"; the code makes it final and the invoice
+becomes Refunded (not repeatable). `profit-and-loss` names "Net profit"; the card says "Net loss" when it is negative. CLAUDE.md still shows
+`LIBRARY_VERSION cfdeb924d63b` in its Prompt 27 paragraph (older than five later changes). `InvoiceDetailPanel.jsx` still has a draft footer
+(Finalise, Mark as Sent, Delete) that a draft never reaches, because drafts open in the wizard. The prompt's mention of the guide
+`not-available-yet` is out of date: it was deleted in Prompt 27.
+
+**Alternatives considered.** Trusting the stale list and auditing only the sixteen (rejected: it cannot see 11 to 15 November). Adding a test
+per sentence (rejected: it would copy the text and fail on every wording change). Changing a frozen summary or keyword to match a fixed guide
+(rejected by the brief: the next step and the pre-registered retrieval evaluation depend on them).

@@ -2,7 +2,7 @@
 """Guides: invoices (create, statuses, send, reminders, payments on an invoice, recurring, templates, messages, analytics)."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -17,16 +17,17 @@ GUIDES = (
                 'In "Options", add "Notes for Client" and "Payment Terms". You can also switch on a late fee or make the invoice recurring.',
                 'Press "Preview PDF" to see it, then "Finalise" when it is right.',
             ),
-            note('Finalising gives the invoice its number and freezes its PDF. A draft has no number yet and you can still change it. After that you can no longer edit the invoice.'),
-            note('"Start from Preset" on the Invoices page fills a new invoice from one you saved earlier.'),
+            note('Finalising gives the invoice its number and freezes its PDF. A draft has no number yet and you can still change it. After that you can no longer edit it, except that "Change Due Date" in the More menu works while it is still Finalised.'),
+            note('"From Preset" in the More menu of the Invoices page fills a new invoice from one you saved earlier.'),
             link('Open Invoices', '/invoices'),
         ],
         related=['send-an-invoice', 'invoice-statuses', 'recurring-invoices', 'duplicate-and-delete-invoices'],
         ui_labels=['New Invoice', 'Client & Dates', 'Line Items', 'Options', 'Draft saved', 'Save this as a new client', 'Issue Date', 'Due Date',
                    'Add Line Item', 'Currency', 'Tax Rate (%)', 'Discount', 'Notes for Client', 'Payment Terms', 'Preview PDF', 'Finalise',
-                   'Start from Preset'],
-        sources=['frontend/src/components/NewInvoiceWizard.jsx', 'frontend/src/components/InvoiceFormFields.jsx', 'frontend/src/pages/Invoices.jsx'],
-        checked_on=TODAY),
+                   'Change Due Date', 'From Preset'],
+        sources=['frontend/src/components/NewInvoiceWizard.jsx', 'frontend/src/components/InvoiceFormFields.jsx', 'frontend/src/pages/Invoices.jsx',
+                 'frontend/src/components/InvoiceDetailPanel.jsx'],
+        checked_on=NOW),
     guide(
         'invoice-statuses', 'What each invoice status means', 'invoices',
         'Every status an invoice can show, what moves it forward, and why Overdue is a warning and not a status.',
@@ -34,12 +35,12 @@ GUIDES = (
         [
             p('"Draft" means you are still working on it. "Finalised" means it has a number and a fixed PDF but has not been sent. "Sent" means it has gone to the client, and "Viewed" means the client opened it. "Partially Paid" and "Paid" follow as you record payments.'),
             p('Three statuses end the story of an invoice. "Cancelled" is for an invoice you no longer want. "Refunded" is for money you gave back. "Bad Debt" is for money you do not expect to receive. Payments no longer change an invoice in these states.'),
-            p('"Overdue" is a red badge shown on top of a status when the due date has passed and the invoice is not settled. It is not a status of its own, so the real status underneath stays visible. You can filter the Invoices list by status, or by "Overdue".'),
+            p('"Overdue" is a red badge shown on top of a status when the invoice has been sent, is not fully paid and its due date has passed. It is not a status of its own, so the real status underneath stays visible. You can filter the Invoices list by status, or by "Overdue".'),
             note('A view only counts when the client opens the invoice. When you open your own invoice link while signed in, it does not turn the invoice into Viewed.'),
         ],
         related=['create-an-invoice', 'send-an-invoice', 'record-a-payment-on-an-invoice', 'client-reliability-score'],
         ui_labels=['Draft', 'Finalised', 'Sent', 'Viewed', 'Partially Paid', 'Paid', 'Cancelled', 'Refunded', 'Bad Debt', 'Overdue'],
-        sources=['frontend/src/pages/invoiceHelpers.js', 'frontend/src/components/InvoiceDetailPanel.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/invoiceHelpers.js', 'frontend/src/components/InvoiceDetailPanel.jsx', 'apps/invoices/models.py'], checked_on=NOW),
     guide(
         'send-an-invoice', 'Send an invoice', 'invoices',
         'Email a finalised invoice to your client from LanceraOS, or record that you sent it yourself.',
@@ -54,7 +55,7 @@ GUIDES = (
         ],
         related=['payment-reminders-and-formal-notice', 'send-emails-from-your-own-address', 'the-client-portal', 'invoice-statuses'],
         ui_labels=['Send', 'Send Invoice', 'Finalise & Send', 'Mark as Sent', 'Copy Invoice Link', 'Resend Invoice', 'Custom Email'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/components/NewInvoiceWizard.jsx'], checked_on=TODAY),
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/components/NewInvoiceWizard.jsx', 'apps/invoices/views.py'], checked_on=NOW),
     guide(
         'payment-reminders-and-formal-notice', 'Payment reminders and formal notice', 'invoices',
         'Switch automatic reminders on, send a reminder yourself, and send a formal notice for a severely overdue invoice.',
@@ -62,13 +63,15 @@ GUIDES = (
         [
             p('When reminders are on, LanceraOS emails the client as an unpaid invoice stays overdue, with firmer wording each time. They go out for invoices you sent through LanceraOS. If an invoice shows "Reminders are off", press "Turn on" to start them.'),
             p('On an overdue invoice you can also press "Send Reminder" yourself, which sends the next reminder in the schedule straight away.'),
-            p('To write a message of your own, open the Details tab of an overdue invoice and press "Write a reminder message". It writes a short WhatsApp or email text for you to read, change and copy. LanceraOS does not send it, and it is separate from the automatic reminders.'),
+            p('To write a message of your own, open the Details tab of an overdue invoice. In the "Write a reminder message" card, choose a "Tone", a "Channel" and a "Kind of message", then press "Write a reminder". It writes a short WhatsApp or email text for you to read, change and copy with "Copy message". LanceraOS does not send it, and it is separate from the automatic reminders.'),
             p('When an invoice is severely overdue and has gone through the full reminder schedule, a banner says so. You can press "Dismiss" to hide it, or "Send Formal Notice" to send a firmer, manual email. "Formal Notice" is also in the More menu.'),
             note('A formal notice is never sent automatically. You can switch the action off in Settings under "Business" with the box "Allow sending Formal Notice emails". The box turns the button off and does not change the invoice.'),
         ],
         related=['send-an-invoice', 'business-details-and-payment-methods', 'invoice-statuses', 'notification-settings'],
-        ui_labels=['Reminders are off', 'Turn on', 'Send Reminder', 'Write a reminder message', 'Dismiss', 'Send Formal Notice', 'Formal Notice', 'Business', 'Allow sending Formal Notice emails'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'apps/invoices/tasks.py', 'frontend/src/components/ReminderDraftCard.jsx'], checked_on='2026-12-13'),
+        ui_labels=['Reminders are off', 'Turn on', 'Send Reminder', 'Write a reminder message', 'Tone', 'Channel', 'Kind of message', 'Write a reminder', 'Copy message', 'Dismiss', 'Send Formal Notice', 'Formal Notice', 'Business', 'Allow sending Formal Notice emails'],
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'apps/invoices/tasks.py', 'frontend/src/components/ReminderDraftCard.jsx',
+                 'frontend/src/components/AiMessageCard.jsx', 'frontend/src/pages/settings/BusinessSection.jsx', 'apps/invoices/reminder_draft.py'],
+        checked_on=NOW),
     guide(
         'record-a-payment-on-an-invoice', 'Record a payment on an invoice', 'invoices',
         'Mark an invoice paid in full, add a part payment, undo the last payment or record a refund.',
@@ -81,21 +84,21 @@ GUIDES = (
         ],
         related=['invoice-messages-and-payment-claims', 'link-payments-to-invoices', 'record-a-payment', 'invoice-statuses'],
         ui_labels=['Add Payment', 'Mark Fully Paid', 'Add a Partial Amount', 'Use a Payment I Already Recorded', 'Partially Paid', 'Paid', 'Undo Payment', 'Refund', 'Claims'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/invoiceHelpers.js'], checked_on=TODAY),
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/invoiceHelpers.js', 'apps/invoices/serializers.py'], checked_on=NOW),
     guide(
         'recurring-invoices', 'Recurring invoices', 'invoices',
         'Make an invoice repeat on a schedule, send each copy automatically or review it first, and pause the series.',
         ['repeat invoice', 'monthly invoice', 'retainer', 'weekly', 'quarterly', 'annual', 'auto send', 'schedule', 'series', 'automatic', 'automatically'],
         [
-            p('In the "Options" stage of a new invoice, switch on "Recurring invoice" and choose an "Interval". The choices run from "Weekly" and "Bi-weekly" through "Monthly" and every other month to "Quarterly" and "Annually". A scheduled task creates the next invoice for you once a day when it is due.'),
+            p('In the "Options" stage of a new invoice, switch on "Recurring invoice", choose an "Interval" and decide whether to tick "Auto-send copies". The choices run from "Weekly" and "Bi-weekly" through "Monthly" and every other month to "Quarterly" and "Annually". A scheduled task creates the next invoice for you once a day when it is due.'),
             p('On the invoice, a line shows "Recurring" with the next date. Press "Pause" to stop new copies and "Resume" to continue. "Edit Series" changes how often it repeats and whether copies are sent automatically.'),
             p('With automatic sending off, each new copy is left as a draft for you to review first. With it on, each copy is finalised and sent.'),
             note('If creating a copy keeps failing, the series pauses and you are told. Invoices coming up in the next days are listed on the Dashboard under "Upcoming recurring invoices".'),
         ],
         related=['create-an-invoice', 'send-an-invoice', 'your-dashboard', 'notification-settings'],
-        ui_labels=['Options', 'Recurring invoice', 'Interval', 'Weekly', 'Bi-weekly', 'Monthly', 'Quarterly', 'Annually', 'Recurring', 'Pause', 'Resume', 'Edit Series', 'Upcoming recurring invoices'],
+        ui_labels=['Options', 'Recurring invoice', 'Interval', 'Weekly', 'Bi-weekly', 'Monthly', 'Quarterly', 'Annually', 'Auto-send copies', 'Recurring', 'Pause', 'Resume', 'Edit Series', 'Upcoming recurring invoices'],
         sources=['frontend/src/components/InvoiceFormFields.jsx', 'frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/invoiceHelpers.js', 'apps/invoices/tasks.py'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'invoice-templates-and-design', 'Invoice templates and design', 'invoices',
         'Pick the look of your invoices from the Template Gallery and choose whether the LanceraOS footer line shows.',
@@ -108,7 +111,7 @@ GUIDES = (
         ],
         related=['create-an-invoice', 'send-an-invoice', 'first-steps'],
         ui_labels=['Template Gallery', 'Use this template', 'Active', 'Generated by LanceraOS'],
-        sources=['frontend/src/pages/TemplateGallery.jsx', 'frontend/src/pages/Invoices.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/TemplateGallery.jsx', 'frontend/src/pages/Invoices.jsx'], checked_on=NOW),
     guide(
         'invoice-messages-and-payment-claims', 'Messages and payment claims', 'invoices',
         'Talk to a client about an invoice, and confirm or reject a payment they say they made.',
@@ -120,29 +123,29 @@ GUIDES = (
         ],
         related=['the-client-portal', 'record-a-payment-on-an-invoice', 'notification-settings'],
         ui_labels=['Comments', 'Claims', 'Pending', 'Confirmed', 'Rejected', 'Confirm', 'Reject', 'Reason', 'Notifications'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/components/CommentThread.jsx'], checked_on=TODAY),
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/components/CommentThread.jsx'], checked_on=NOW),
     guide(
         'invoice-analytics', 'Invoice analytics', 'invoices',
         'See how much you invoiced and collected, which clients bring the most, and totals by currency.',
         ['analytics', 'charts', 'revenue', 'top clients', 'collected', 'trend', 'kpi', 'outstanding', 'insights', 'reports'],
         [
-            p('Open Invoices and press "Analytics". The page shows "Invoiced vs Collected" over time, "Top Clients" and a "Currency Breakdown". Use "Back to Invoices" to return.'),
+            p('Open Invoices and press "Analytics". The page shows "Invoiced vs Collected" over time, "Top Clients" and a "Currency Breakdown". Use the back arrow at the top to return.'),
             p('The cards at the top of the Invoices list show "Outstanding", "Collected" and "Overdue". Outstanding is money on invoices that are sent, viewed or part paid. Collected is money received on invoices in the chosen period, so it can be lower than "Paid this month" on the Dashboard, which also counts payments that are not linked to an invoice. A selector lets you change the period and the currency.'),
             link('Open Invoice analytics', '/invoices/analytics'),
         ],
         related=['your-dashboard', 'profit-and-loss', 'invoice-statuses'],
-        ui_labels=['Analytics', 'Invoiced vs Collected', 'Top Clients', 'Currency Breakdown', 'Back to Invoices', 'Outstanding', 'Collected', 'Overdue', 'Paid this month'],
-        sources=['frontend/src/pages/InvoiceAnalytics.jsx', 'frontend/src/components/InvoiceKPIStrip.jsx', 'frontend/src/pages/Invoices.jsx'], checked_on='2026-12-15'),
+        ui_labels=['Analytics', 'Invoiced vs Collected', 'Top Clients', 'Currency Breakdown', 'Outstanding', 'Collected', 'Overdue', 'Paid this month'],
+        sources=['frontend/src/pages/InvoiceAnalytics.jsx', 'frontend/src/components/InvoiceKPIStrip.jsx', 'frontend/src/pages/Invoices.jsx'], checked_on=NOW),
     guide(
         'duplicate-and-delete-invoices', 'Duplicate, save as preset and delete', 'invoices',
         'Copy an invoice, save one as a preset to reuse, and delete drafts you no longer need.',
         ['copy invoice', 'clone', 'template', 'preset', 'remove invoice', 'bulk delete', 'cancel invoice', 'reuse'],
         [
-            p('In an invoice\'s More menu, "Duplicate" makes a new draft copy and "Save as Preset" keeps the invoice\'s details so you can start from it later. On the Invoices page, "Start from Preset" lists your presets.'),
+            p('On any invoice that is no longer a draft, "Duplicate" makes a new draft copy. It sits in the footer or the More menu, depending on the status. "Save as Preset", in the More menu, keeps the invoice\'s details so you can start from it later. On the Invoices page, "From Preset" in the More menu lists your presets.'),
             p('"Delete" appears only for invoices that are still a draft or finalised. To delete several at once, tick their boxes in the list and use "Delete" in the bar that appears. A box shows only on invoices that can be deleted.'),
             note('An invoice that has been sent cannot be deleted. If you no longer want it, use "Cancel" from the More menu so the record stays.'),
         ],
         related=['create-an-invoice', 'invoice-statuses', 'recurring-invoices'],
-        ui_labels=['Duplicate', 'Save as Preset', 'Start from Preset', 'Delete', 'Cancel'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/Invoices.jsx', 'frontend/src/pages/invoiceHelpers.js'], checked_on=TODAY),
+        ui_labels=['Duplicate', 'Save as Preset', 'From Preset', 'Delete', 'Cancel'],
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/Invoices.jsx', 'frontend/src/pages/invoiceHelpers.js'], checked_on=NOW),
 )

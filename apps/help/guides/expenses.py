@@ -2,7 +2,7 @@
 """Guides: expenses."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -28,5 +28,5 @@ GUIDES = (
         related=['profit-and-loss', 'record-a-payment', 'exchange-rates-and-converted-amounts', 'the-tax-page'],
         ui_labels=['Add expense', 'Amount', 'Currency', 'Date spent', 'Category', 'Paid to', 'What it was for', 'Deductible business cost', 'Edit', 'Duplicate', 'Delete', 'Possible duplicate', 'Suggest a category', 'Use this category'],
         sources=['frontend/src/pages/Expenses.jsx', 'frontend/src/components/ExpenseFormModal.jsx', 'frontend/src/components/ExpenseTable.jsx', 'frontend/src/pages/expensesHelpers.js', 'frontend/src/components/ExpenseCategorySuggestion.jsx'],
-        checked_on='2026-12-15'),
+        checked_on=NOW),
 )

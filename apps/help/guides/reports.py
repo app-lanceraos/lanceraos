@@ -2,7 +2,7 @@
 """Guides: reports and scores (profit and loss, the income statement, the health score)."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -19,7 +19,7 @@ GUIDES = (
         related=['record-a-payment', 'record-an-expense', 'income-statement', 'exchange-rates-and-converted-amounts'],
         ui_labels=['Period', 'Show amounts in', 'Income received', 'Expenses', 'Net profit', 'Month by month', 'Income by source', 'Expenses by category', 'Download PDF', 'Marked deductible'],
         sources=['frontend/src/pages/ProfitAndLoss.jsx', 'frontend/src/pages/reportsHelpers.js', 'frontend/src/components/PnlKpiStrip.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'income-statement', 'Your income statement', 'reports',
         'Make a printable statement of the payments you received, to give to a bank, a visa office or PSEB.',
@@ -41,7 +41,7 @@ GUIDES = (
         ui_labels=['Set up your statement', 'Purpose', 'Addressed to (optional)', 'Show my CNIC on the statement', 'Show my NTN on the statement',
                    'Download statement (PDF)', 'What the statement will show', 'Details printed on the statement', 'Tax & PSEB'],
         sources=['frontend/src/pages/IncomeStatement.jsx', 'frontend/src/components/StatementOptions.jsx', 'frontend/src/components/StatementIdentityCard.jsx', 'frontend/src/components/StatementPreview.jsx', 'frontend/src/pages/reportsHelpers.js'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'health-score', 'Your health score', 'reports',
         'A score out of one hundred for how your freelance business looks, worked out from your own records.',
@@ -57,5 +57,5 @@ GUIDES = (
         related=['your-dashboard', 'record-a-payment', 'record-an-expense', 'tax-and-pseb-details'],
         ui_labels=['Your health score', 'Where to start', 'Months to look at', 'How this is scored', 'Not scored', 'No score yet'],
         sources=['frontend/src/pages/HealthScore.jsx', 'frontend/src/pages/healthHelpers.js', 'apps/health/copy.py'],
-        checked_on=TODAY),
+        checked_on=NOW),
 )

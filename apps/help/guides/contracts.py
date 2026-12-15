@@ -2,7 +2,7 @@
 """Guides: contracts (create, send and sign, signed copies). They explain the screens and make no claim about legal effect."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -19,7 +19,7 @@ GUIDES = (
         related=['send-and-sign-a-contract', 'turn-a-proposal-into-an-invoice', 'signed-contracts-and-the-pdf'],
         ui_labels=['New contract', 'Create draft', 'Create contract', 'Sections', 'Blanks to fill', 'Key terms', 'Fee', 'Currency', 'Payment terms', 'Start date', 'End date', 'Sign by', 'Preview'],
         sources=['frontend/src/pages/ContractNew.jsx', 'frontend/src/pages/ContractEditor.jsx', 'frontend/src/pages/contractCopy.js', 'apps/contracts/clauses.py'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'send-and-sign-a-contract', 'Send a contract and get it signed', 'contracts',
         'Sign and send a contract by email or link, and see how your client signs or declines.',
@@ -34,7 +34,7 @@ GUIDES = (
         ui_labels=['Send', 'Send this contract', 'Before sending', 'Create the link only', 'Sign as the freelancer', 'Sign and send', 'Sign and create link',
                    'Review and sign', 'Sign contract', 'Decline', 'Sign by', 'Withdraw'],
         sources=['frontend/src/components/SendContractDialog.jsx', 'frontend/src/pages/ContractPublic.jsx', 'frontend/src/pages/contractCopy.js'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'signed-contracts-and-the-pdf', 'Signed contracts and the PDF', 'contracts',
         'What the signature record shows, how to get the signed PDF, and what the fingerprint means.',
@@ -48,5 +48,5 @@ GUIDES = (
         related=['send-and-sign-a-contract', 'create-a-contract'],
         ui_labels=['Signature record', 'The two fingerprints are the same', 'Download PDF', 'Download signed copy (PDF)'],
         sources=['frontend/src/pages/contractCopy.js', 'frontend/src/components/ContractSignatureCard.jsx', 'apps/contracts/integrity.py', 'CONTRACTS_LAW.md'],
-        checked_on=TODAY),
+        checked_on=NOW),
 )

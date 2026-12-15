@@ -2,7 +2,7 @@
 """Guides: your account and sign-in (sign-up, passwords, two-factor, devices, email and username, deletion)."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -10,7 +10,7 @@ GUIDES = (
         'Create an account with your email or with Google, and confirm your email address.',
         ['register', 'create account', 'signup', 'verify', 'verification email', 'confirm email', 'google', 'login', 'sign in', 'log in', 'spam'],
         [
-            p('You can sign up with your email, or continue with Google. With your email, you go through a short form: your name and date of birth, then your email address and username, then a password.'),
+            p('You can sign up with your email, or continue with Google. With your email, you go through a short form: your name and date of birth, then your email address and username, then a password and your agreement to the Terms of Service and Privacy Policy.'),
             p('Before the form is sent, LanceraOS asks you to confirm the email address, so a typing mistake does not send your link to the wrong place. Choose "Edit email" to fix it, or "Yes, that\'s correct" to go on.'),
             steps(
                 'Open the sign-up page and fill in the three parts of the form.',
@@ -23,7 +23,7 @@ GUIDES = (
         related=['reset-or-change-your-password', 'first-steps', 'two-factor-sign-in'],
         ui_labels=['Edit email', "Yes, that's correct", 'Resend Verification Email'],
         sources=['frontend/src/pages/Register.jsx', 'frontend/src/pages/Login.jsx', 'frontend/src/pages/EmailVerificationPending.jsx', 'frontend/src/pages/VerifyEmail.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'reset-or-change-your-password', 'Reset or change your password', 'account',
         'Reset a forgotten password, change your password while signed in, or add a password to a Google account.',
@@ -38,7 +38,7 @@ GUIDES = (
         related=['two-factor-sign-in', 'your-devices-and-sessions', 'sign-up-and-verify-your-email'],
         ui_labels=['Security', 'Change Password', 'Email Me a Reset Link', 'Add a Password'],
         sources=['frontend/src/pages/ForgotPassword.jsx', 'frontend/src/pages/ResetPassword.jsx', 'frontend/src/pages/settings/SecuritySection.jsx', 'frontend/src/pages/AddPassword.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'two-factor-sign-in', 'Two-factor sign-in', 'account',
         'Turn on a code sent to your email each time you sign in, and turn it off again.',
@@ -57,7 +57,7 @@ GUIDES = (
         ],
         related=['reset-or-change-your-password', 'your-devices-and-sessions'],
         ui_labels=['Security', 'Two-Factor Authentication', 'Enable', 'Disable', 'Verify and Disable', 'Do not ask again on this device'],
-        sources=['frontend/src/pages/settings/SecuritySection.jsx', 'frontend/src/pages/TwoFAVerify.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/SecuritySection.jsx', 'frontend/src/pages/TwoFAVerify.jsx'], checked_on=NOW),
     guide(
         'your-devices-and-sessions', 'Your devices and sessions', 'account',
         'See where you are signed in, rename a device and sign other devices out.',
@@ -75,7 +75,7 @@ GUIDES = (
         ],
         related=['two-factor-sign-in', 'reset-or-change-your-password'],
         ui_labels=['Sessions', 'Active Sessions', 'This device', 'Sign Out', 'Rename this device'],
-        sources=['frontend/src/pages/settings/SessionsSection.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/SessionsSection.jsx'], checked_on=NOW),
     guide(
         'change-your-email-or-username', 'Change your email or username', 'account',
         'Change your name and username in Settings, and change your email through a confirmation link.',
@@ -90,7 +90,7 @@ GUIDES = (
         related=['reset-or-change-your-password', 'delete-your-account'],
         ui_labels=['Account', 'Personal Information', 'Email Address', 'Change Email Address', 'Cancel Email Change'],
         sources=['frontend/src/pages/settings/AccountSection.jsx', 'frontend/src/pages/ChangeEmail.jsx', 'frontend/src/pages/ActivateEmail.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'delete-your-account', 'Delete your account', 'account',
         'Delete your account from Settings, and cancel it by signing in again before it is final.',
@@ -108,5 +108,5 @@ GUIDES = (
         ],
         related=['reset-or-change-your-password', 'change-your-email-or-username'],
         ui_labels=['Security', 'Danger Zone', 'Send Verification Code', 'Verify and Continue', 'Yes, Delete My Account', 'Cancel — Keep My Account'],
-        sources=['frontend/src/pages/settings/SecuritySection.jsx', 'frontend/src/pages/DeletionReview.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/SecuritySection.jsx', 'frontend/src/pages/DeletionReview.jsx'], checked_on=NOW),
 )

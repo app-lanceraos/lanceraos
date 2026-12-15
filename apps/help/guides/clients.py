@@ -2,7 +2,7 @@
 """Guides: clients (records, reliability score, statements, the client portal)."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -19,7 +19,7 @@ GUIDES = (
         ui_labels=['Add Client', 'Full Name', 'Email', 'Company', 'Phone', 'Address', 'Country', 'Default Currency', 'Payment Terms',
                    'Active', 'Flagged', 'Archived', 'Has Overdue', 'New This Month', 'Name A → Z', 'Recently Added', 'Highest Value',
                    'Most Overdue', 'Invoices', 'Analytics', 'Notes', 'Requests', 'Edit', 'Flag', 'Archive', 'Restore'],
-        sources=['frontend/src/pages/Clients.jsx', 'frontend/src/components/ClientDetailPanel.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/Clients.jsx', 'frontend/src/components/ClientDetailPanel.jsx'], checked_on=NOW),
     guide(
         'client-reliability-score', 'The client reliability score', 'clients',
         'A badge that tells you how reliably a client has paid, based on the invoices already settled.',
@@ -33,7 +33,7 @@ GUIDES = (
         related=['add-and-manage-clients', 'invoice-statuses', 'payment-reminders-and-formal-notice'],
         ui_labels=['Reliable', 'Mixed', 'Unreliable', 'No data yet', 'Payment Outcome Breakdown'],
         sources=['frontend/src/pages/clientHelpers.js', 'frontend/src/components/ClientDetailPanel.jsx', 'apps/clients/scoring.py'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'client-statement', 'Create a client statement', 'clients',
         'Download a PDF statement of account for one client over the dates you choose.',
@@ -52,7 +52,7 @@ GUIDES = (
         related=['add-and-manage-clients', 'invoice-statuses', 'exchange-rates-and-converted-amounts'],
         ui_labels=['Statement', 'Generate Statement', 'Start Date', 'End Date', 'Download PDF'],
         sources=['frontend/src/components/ClientDetailPanel.jsx', 'apps/invoices/templates/invoices/statement.html'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'the-client-portal', 'What your client sees in the portal', 'clients',
         'The private page where a client can view invoices, message you, report a payment and ask for a change.',
@@ -67,5 +67,5 @@ GUIDES = (
         related=['invoice-messages-and-payment-claims', 'send-an-invoice', 'add-and-manage-clients'],
         ui_labels=['Overview', 'Invoices', 'Payments', 'My Details', 'Requests'],
         sources=['frontend/src/pages/portal/PortalShell.jsx', 'frontend/src/pages/portal/ClientPortal.jsx', 'frontend/src/pages/portal/PortalMyDetails.jsx', 'frontend/src/pages/portal/PortalPayments.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
 )

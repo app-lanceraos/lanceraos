@@ -14,11 +14,11 @@
       "type": "steps"
     },
     {
-      "text": "Finalising gives the invoice its number and freezes its PDF. A draft has no number yet and you can still change it. After that you can no longer edit the invoice.",
+      "text": "Finalising gives the invoice its number and freezes its PDF. A draft has no number yet and you can still change it. After that you can no longer edit it, except that \"Change Due Date\" in the More menu works while it is still Finalised.",
       "type": "note"
     },
     {
-      "text": "\"Start from Preset\" on the Invoices page fills a new invoice from one you saved earlier.",
+      "text": "\"From Preset\" in the More menu of the Invoices page fills a new invoice from one you saved earlier.",
       "type": "note"
     },
     {
@@ -27,8 +27,8 @@
       "type": "link"
     }
   ],
-  "checked_on": "2026-11-11",
-  "library_version": "f1e4ad2b584f",
+  "checked_on": "2026-12-15",
+  "library_version": "68c83cacb7f4",
   "related": [
     {
       "slug": "send-an-invoice",

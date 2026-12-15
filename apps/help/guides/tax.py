@@ -2,7 +2,7 @@
 """Guides: the Tax page, the tax calculator and the tax summary PDF. They explain the screens and never state a rate or a rule."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -19,7 +19,7 @@ GUIDES = (
         related=['the-tax-calculator', 'the-tax-summary-pdf', 'tax-and-pseb-details', 'record-a-payment'],
         ui_labels=['Estimate', 'Calculator', 'How this works', 'Tax year', 'Month by month', 'Rate used in this estimate', 'What to do next', 'What this estimate does not cover'],
         sources=['frontend/src/pages/Tax.jsx', 'frontend/src/pages/taxHelpers.js', 'frontend/src/components/TaxEstimate.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'the-tax-calculator', 'The tax calculator', 'tax',
         'Type a taxable income and see the tax at the normal rates, band by band, as an estimate.',
@@ -38,7 +38,7 @@ GUIDES = (
         related=['the-tax-page', 'the-tax-summary-pdf', 'tax-and-pseb-details'],
         ui_labels=['Calculator', 'Estimate', 'Taxable income (PKR)', 'Calculate tax', 'How it adds up'],
         sources=['frontend/src/pages/Tax.jsx', 'frontend/src/pages/taxHelpers.js', 'frontend/src/components/TaxCalculator.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'the-tax-summary-pdf', 'The tax summary document', 'tax',
         'Download a one-page PDF of your tax estimate to give to your accountant.',
@@ -56,5 +56,5 @@ GUIDES = (
         related=['the-tax-page', 'tax-and-pseb-details', 'income-statement'],
         ui_labels=['Tax summary for your accountant', 'Show my NTN on the summary', 'Download tax summary (PDF)', 'Tax & PSEB'],
         sources=['frontend/src/components/TaxDownloadCard.jsx', 'frontend/src/pages/taxHelpers.js'],
-        checked_on=TODAY),
+        checked_on=NOW),
 )

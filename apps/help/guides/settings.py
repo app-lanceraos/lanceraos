@@ -2,7 +2,7 @@
 """Guides: Settings (business details, tax and PSEB details, notifications, email sending)."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -18,7 +18,7 @@ GUIDES = (
         ],
         related=['tax-and-pseb-details', 'payment-reminders-and-formal-notice', 'create-an-invoice'],
         ui_labels=['Business', 'Business Address', 'Invoicing Defaults', 'Payment Methods', 'Allow sending Formal Notice emails'],
-        sources=['frontend/src/pages/settings/BusinessSection.jsx'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/BusinessSection.jsx'], checked_on=NOW),
     guide(
         'tax-and-pseb-details', 'Tax and PSEB details', 'settings',
         'Save your CNIC, NTN and PSEB registration number, and see where each one is used.',
@@ -31,7 +31,7 @@ GUIDES = (
         ],
         related=['the-tax-page', 'income-statement', 'the-tax-summary-pdf'],
         ui_labels=['Tax & PSEB', 'Tax Identity', 'NTN (National Tax Number)', 'I am registered with PSEB'],
-        sources=['frontend/src/pages/settings/TaxSection.jsx', 'frontend/src/pages/taxHelpers.js'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/TaxSection.jsx', 'frontend/src/pages/taxHelpers.js'], checked_on=NOW),
     guide(
         'notification-settings', 'Notification settings', 'settings',
         'Choose which kinds of events you are told about, and know which alerts always stay on.',
@@ -43,7 +43,7 @@ GUIDES = (
         ],
         related=['notifications', 'payment-reminders-and-formal-notice', 'invoice-messages-and-payment-claims'],
         ui_labels=['Notifications', 'Email Notifications', 'Invoice Events', 'Client Messages', 'Payments', 'Security Alerts', 'Always On'],
-        sources=['frontend/src/pages/settings/NotificationsSection.jsx', 'apps/invoices/notifications.py'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/NotificationsSection.jsx', 'apps/invoices/notifications.py'], checked_on=NOW),
     guide(
         'send-emails-from-your-own-address', 'Send emails from your own address', 'settings',
         'Connect your own mailbox so emails to your clients come from your address.',
@@ -63,5 +63,5 @@ GUIDES = (
         ],
         related=['send-an-invoice', 'payment-reminders-and-formal-notice'],
         ui_labels=['Custom Email', 'Test & Save', 'Disable'],
-        sources=['frontend/src/pages/settings/SmtpSection.jsx', 'apps/users/views/smtp.py'], checked_on=TODAY),
+        sources=['frontend/src/pages/settings/SmtpSection.jsx', 'apps/users/views/smtp.py'], checked_on=NOW),
 )

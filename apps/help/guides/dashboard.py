@@ -2,7 +2,7 @@
 """Guides: the dashboard and notifications."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -20,7 +20,7 @@ GUIDES = (
         ui_labels=['Outstanding', 'Overdue', 'Paid this month', 'Active clients', 'Needs your attention', 'Upcoming recurring invoices', 'Recent activity',
                    'Exchange rates', 'Financial health', 'Insights', 'Written by AI from your own figures', 'Retry'],
         sources=['frontend/src/pages/Dashboard.jsx', 'apps/dashboard/services.py', 'frontend/src/pages/dashboardHelpers.js', 'frontend/src/components/DashboardAttentionCard.jsx', 'frontend/src/components/DashboardInsightsCard.jsx'],
-        checked_on='2026-12-15'),
+        checked_on=NOW),
     guide(
         'notifications', 'Notifications', 'dashboard',
         'Use the bell to see what has happened, mark things read, and control what you are told about.',
@@ -38,5 +38,5 @@ GUIDES = (
         ],
         related=['notification-settings', 'find-your-way-around', 'invoice-messages-and-payment-claims'],
         ui_labels=['Notifications', 'Mark all read', 'Select', 'Select All', 'Mark selected as read', 'Delete selected', 'No notifications yet'],
-        sources=['frontend/src/components/AppShell.jsx', 'frontend/src/pages/settings/NotificationsSection.jsx'], checked_on=TODAY),
+        sources=['frontend/src/components/AppShell.jsx', 'frontend/src/pages/settings/NotificationsSection.jsx'], checked_on=NOW),
 )

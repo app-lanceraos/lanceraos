@@ -2,7 +2,7 @@
 """Guides: payments (record, link to invoices, import from a file, exchange rates and converted amounts)."""
 from . import guide, link, note, p, steps
 
-TODAY = '2026-11-11'
+NOW = '2026-12-15'
 
 GUIDES = (
     guide(
@@ -25,7 +25,7 @@ GUIDES = (
         related=['link-payments-to-invoices', 'import-payments-from-a-file', 'exchange-rates-and-converted-amounts', 'record-a-payment-on-an-invoice'],
         ui_labels=['Add payment', 'Amount', 'Currency', 'Date received', 'Source', 'Received from', 'Notes', 'Possible duplicate'],
         sources=['frontend/src/pages/Payments.jsx', 'frontend/src/components/PaymentFormModal.jsx', 'frontend/src/pages/paymentsHelpers.js', 'frontend/src/pages/invoiceHelpers.js'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'link-payments-to-invoices', 'Link a payment to an invoice', 'payments',
         'Match a payment you recorded to the invoice it paid, or split it across several invoices.',
@@ -45,7 +45,7 @@ GUIDES = (
         related=['record-a-payment', 'record-a-payment-on-an-invoice', 'invoice-statuses'],
         ui_labels=['Not linked', 'Partly linked', 'Linked', 'Link to invoice', 'Exact match', 'Add Payment', 'Use a Payment I Already Recorded', 'Unlink', 'Undo Payment'],
         sources=['frontend/src/components/PaymentDetailPanel.jsx', 'frontend/src/components/PaymentLinkModal.jsx', 'frontend/src/pages/paymentsHelpers.js', 'frontend/src/components/InvoiceDetailPanel.jsx'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'import-payments-from-a-file', 'Import payments from a file', 'payments',
         'Bring many payments in at once from a Wise, Payoneer or bank statement saved as a CSV file.',
@@ -53,19 +53,19 @@ GUIDES = (
         [
             p('On the Payments page, press "Import" and choose a CSV file. You see every row before anything is added, and nothing changes until you confirm.'),
             steps(
-                'Choose your file and say where the money arrived, such as Wise or Payoneer. Duplicates are checked within one source.',
+                'Choose your file and say where the money arrived, such as Wise or Payoneer, then press "Check the file". Duplicates are checked within one source.',
                 'If LanceraOS cannot tell which column is which, check the columns: the date, the amount, the currency and who paid.',
                 'Review every row. A row can be "Ready", "Check", "May already be there", "Already imported", "Not income" or "Can\'t read".',
-                'Select the rows to add and press "Import".',
+                'Select the rows to add and press the Import button, which says how many payments it will add.',
             ),
             p('Only money you received is imported. Currency conversions, top-ups, fees, refunds and money going out show as "Not income" and are never added. Rows already imported are never added twice.'),
             p('"Past imports" lists earlier imports. Press "Undo" to remove one. Payments from it that you have linked to an invoice are kept.'),
             link('Open Payments', '/payments'),
         ],
         related=['record-a-payment', 'link-payments-to-invoices', 'exchange-rates-and-converted-amounts'],
-        ui_labels=['Import', 'Ready', 'Check', 'May already be there', 'Already imported', 'Not income', "Can't read", 'Past imports', 'Undo'],
+        ui_labels=['Import', 'Check the file', 'Ready', 'Check', 'May already be there', 'Already imported', 'Not income', "Can't read", 'Past imports', 'Undo'],
         sources=['frontend/src/components/PaymentImportDialog.jsx', 'frontend/src/components/PaymentImportFileStep.jsx', 'frontend/src/components/PaymentImportReview.jsx', 'frontend/src/pages/paymentImportHelpers.js', 'apps/payments/importing/classify.py'],
-        checked_on=TODAY),
+        checked_on=NOW),
     guide(
         'exchange-rates-and-converted-amounts', 'Exchange rates and converted amounts', 'payments',
         'How LanceraOS converts amounts to your currency, and what an estimated rate means.',
@@ -80,5 +80,5 @@ GUIDES = (
         related=['record-a-payment', 'record-an-expense', 'your-dashboard', 'profit-and-loss'],
         ui_labels=['Exchange rates'],
         sources=['frontend/src/pages/paymentsHelpers.js', 'frontend/src/components/DashboardRatesCard.jsx', 'apps/payments/rates.py'],
-        checked_on=TODAY),
+        checked_on=NOW),
 )
