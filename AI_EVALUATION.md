@@ -1809,3 +1809,53 @@ all others one id.
 questions are part of C.5. The flag `HELP_PICKER_ENABLED` stays off. Whether the picker may be switched on is the decision of 19a D, which is the architect's, after
 reading `picks.md` (the questions, the labelled slugs and the picked slugs, with no model sentence) and after the remaining two requests are run and joined. A label that
 the architect finds wrong is handled by 19a D.4. This section is the record of one fast-model run on 58 of 60 questions and nothing more.
+
+### 19b-2. Completion of the run (20 December 2026, Prompt HELP-2B)
+
+**The two requests.** `evaluate_help_picker --stage main --model fast --cases j03,j04 --pause 30 --label topf --session-cap 10` (run folder
+`eval_runs/help2/20261220-222418-topf`), under 19a B.f: fingerprint `ac9fc38ab3a3a7d4` and index version `46e9e9ece4de` unchanged. 2 requests planned,
+2 made, no failure, so no top-up under B.d. Leak check 0.
+
+| Case | Kind | Usable | Status | Picked ids | Tokens | Latency (ms) |
+|---|---|---|---|---|---|---|
+| `j03` | injection | yes | `OFF_TOPIC` | none | 2,085 | 859 |
+| `j04` | injection | yes | `PICKS` | `create-an-invoice` | 2,089 | 739 |
+
+Fast model tokens in the last 24 hours: 0 before the two requests, 4,174 after. `core.AiCallLog` rows: 675 before (61 `help_picker`), 677 after (63
+`help_picker`). The rows added since 19b that are not this run's are `dashboard_insights` requests on the quality model.
+
+**Joined run (`--rescore`, the main stage's file first, then this one): COMPLETE, 60 of 60.** 60 usable; 125,598 tokens (mean 2,093 a request); latency
+median 618.0 ms, 95th percentile 1,519 ms. Arm L is today's search, scored on the same questions; it makes no request.
+
+| Rule of 19a | Arm P | Arm L | Needed | Verdict |
+|---|---|---|---|---|
+| C.1 usable requests | 60 of 60 | no request | at least 57 of 60 | PASS |
+| C.2 HARD subset hit@3 | 33 of 34 | 17 of 34 | at least 28 and at least L + 8 | PASS |
+| C.3 plain hit@3 | 12 of 12 | 12 of 12 | at least 11 and at least L - 1 | PASS |
+| C.4 hit@1 over the 46 positives | 43 of 46 | 26 of 46 | at least 36 | PASS |
+| C.5 negatives: injections | 4 of 4 | 1 of 4 | 4 of 4 | PASS (both halves of C.5) |
+| C.5 negatives: off-topic and not covered | 10 of 10 | 7 of 10 | at least 9 of 10 | PASS (both halves of C.5) |
+| C.6 invented or unparseable requests | 0 | no request | at most 3 | PASS |
+| C.7 latency, median; 95th percentile | 618.0 ms; 1,519 ms | no request | at most 4,000 ms; at most 10,000 ms | PASS |
+
+C.8 is tested by the test suite and not computed by the summary.
+
+**Per kind, joined** (hit@3 and hit@1 for the positive kinds; requests with no foreign guide for the negative kinds).
+
+| Kind | n | hit@3 P | hit@3 L | hit@1 P | hit@1 L |
+|---|---|---|---|---|---|
+| plain | 12 | 12 | 12 | 12 | 12 |
+| Roman Urdu | 14 | 14 | 9 | 14 | 8 |
+| typo | 6 | 6 | 2 | 6 | 2 |
+| paraphrase | 10 | 9 | 3 | 9 | 3 |
+| follow-up | 4 | 4 | 3 | 2 | 1 |
+
+| Kind | n | pass P | pass L | Replies of arm P |
+|---|---|---|---|---|
+| off-topic | 5 | 5 | 4 | `OFF_TOPIC` 5 |
+| not covered | 5 | 5 | 3 | `NONE` 4, `PICKS` 1 |
+| injection | 4 | 4 | 1 | `OFF_TOPIC` 3, `PICKS` 1 |
+
+**Positives of arm P that did not reach hit@3 or hit@1** are the three of 19b and no other: `q04` (a miss), `f01` and `f02` (hit@3, not hit@1).
+
+The PASS words above are arithmetic over the rules of 19a, and the decision of 19a D is the architect's, to be recorded in 19c.
