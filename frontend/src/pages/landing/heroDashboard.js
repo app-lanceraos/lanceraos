@@ -14,11 +14,11 @@ const heroDashboard = {
   width: 2632,
   height: 962,
   // The real pixel size of assets/dashboard.png.
-  fileWidth: 3014,
-  fileHeight: 1652,
+  fileWidth: 3022,
+  fileHeight: 1420,
   // The current picture is taller than the screen, so desktop shows only its top part.
   croppedFromTopLeft: true,
-  alt: 'The LanceraOS dashboard, showing outstanding, overdue and paid totals, an income chart and a financial health score',
+  alt: 'The LanceraOS dashboard on a Saturday afternoon: a greeting with New invoice, Record payment and New proposal buttons, the sentence "PKR 263,600 is overdue on 3 invoices", four figures (outstanding, overdue, paid this month and active clients), a Needs your attention list of overdue invoices and proposals, and a Financial health score of 69 out of 100',
 }
 
 export default heroDashboard

@@ -17828,3 +17828,32 @@ is the owner's "too big" complaint again).
 **Known limits.** With the summary request failing, Insights and Financial health sit in their right-hand cells with an empty left side (the same behaviour as before). No
 live backend was used for the screenshots: the page was driven in Chromium with the tracked fixtures answering the API calls.
 
+
+## Date: 26 December 2026 (Prompt FIX-1) — Dashboard in two columns; sign-in, sign-out and logos go to the right place
+
+**Decision.** The owner, after seeing the DASH-1 Dashboard with demo data: "it is better than before but there are too many blank spaces; when a user logs in they are
+moved to Profile, move them to Dashboard; the logo should lead to the Dashboard as well; and when they log out they should lead to the landing page, even the login and
+signup pages and others." Frontend only, except one Help guide body.
+
+**Causes.** (A) The page was one CSS grid of rows; a row is as tall as its tallest card, so the six-row attention list left blank space under Financial health, and a single
+Upcoming row and the Insights column did the same. (B1) `Onboarding.jsx` navigated to `/profile` when the first-time questions finished. (B2) `handleLogout` in AppShell called
+`logout()` without awaiting it and then `navigate('/login')`; while the request ran, `PrivateRoute` saw the signed-out state on the page the person was on (often `/profile`,
+where the sign-out button is) and redirected to `/login` with `from: '/profile'`, which Login stored as `redirectTo`, so the NEXT sign-in returned to `/profile`. The logos in
+AppShell linked to `/profile`; the AuthLayout logos were not links.
+
+**Changes.** The Dashboard is the header, the key-figures strip and two stacked columns (main: attention, chart, Recent activity; side: health, Insights, Upcoming), one
+column at 1199px and below (`display: contents` wrappers plus `order`). "Coming up and recent" became two cards. Needs your attention shows five rows in all with the true
+counts and a "View all" link on a group that lost rows. Onboarding ends on `/dashboard`. `authStore.logout` raises `signingOut` first and drops any `redirectTo`;
+`PrivateRoute` sends a signed-out person with that flag to `/` (no `from`); `RootRoute` lowers the flag once the landing page is reached, so a later visit to a private
+address behaves as before; AppShell awaits `logout()` then `navigate('/', { replace: true })`. An expired session (a failed refresh) is unchanged: `/login`, and back to the page.
+AppShell's three logos go to `/dashboard`; the AuthLayout logo is a link to `/` named "LanceraOS home", with `aria-hidden` moved from the whole left panel to the decorative
+orbit so the link is reachable. Also: `heroDashboard.js` now states the replaced picture's real size (3022 x 1420) and alt; the Help guide `your-dashboard` body was rewritten
+(`LIBRARY_VERSION` `a998c9f1a7a8`, `INDEX_VERSION` still `46e9e9ece4de`), and the Help fixtures were regenerated (version string only).
+
+**Choices.** (1) Two columns, not trimmed or stretched grid rows (rejected: right for one data set, wrong for the next). (2) The one-column breakpoint is 1199px, not near 1100:
+measured, at 1100 and 1024px the side column was about 250px, Insights ran ten lines and a figure broke mid-number, so the key figures also go 2 x 2 at that width.
+(3) A flag in the store rather than a router state or a `?signed_out` parameter: it needs no URL and cannot be forged by a link. (4) The landing page replaced history, so Back
+does not return into the app.
+
+**Known limits.** The owner's new hero picture (`assets/dashboard.png`) shows the DASH-1 layout, including the blank space under Financial health; it is his to retake. A stray,
+misspelt `assets/dasboard.png` (the old picture, imported nowhere) was left in place.

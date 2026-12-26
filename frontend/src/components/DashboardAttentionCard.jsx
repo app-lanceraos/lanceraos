@@ -1,9 +1,10 @@
 // src/components/DashboardAttentionCard.jsx
 //
 // The hero of the page: what needs action NOW. Overdue invoices, unread client messages and proposals still waiting for an
-// answer, up to five rows per group (the server already capped and ordered them). Each row reads as an action: a severity
-// icon, what it is, why it needs you, the amount when there is one, and a chevron; the whole row is a real link to the record.
-// A group longer than its list says "and N more" and links to the full list page. A count badge sits in the header, and the
+// answer, at most FIVE rows in all (dashboardHelpers.capAttentionRows; FIX-1: a longer card left blank space under its
+// neighbours). Each row reads as an action: a severity icon, what it is, why it needs you, the amount when there is one, and a
+// chevron; the whole row is a real link to the record. A group that lost rows (to the server's cap or to the five-row cap) keeps
+// its TRUE count in its heading and ends with one "View all" link to the full list page. A count badge sits in the header, and the
 // card carries an accent edge while the count is above zero (red when an invoice is overdue, the accent otherwise). Every group
 // empty is one calm line.
 import { Link } from 'react-router-dom'
@@ -12,7 +13,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, FileText, MessageSquare } fr
 import { formatMoney } from '@/pages/invoiceHelpers'
 import { formatTimestampPkt } from '@/pages/proposalHelpers'
 import {
-  attentionTotal, messageLink, moreCount, nothingNeedsAttention, overdueLink, proposalLink,
+  attentionTotal, capAttentionRows, messageLink, moreCount, nothingNeedsAttention, overdueLink, proposalLink,
 } from '@/pages/dashboardHelpers'
 import DashboardCard from './DashboardCard'
 import DashboardUnavailable from './DashboardUnavailable'
@@ -26,6 +27,7 @@ const SEVERITY = {
 export default function DashboardAttentionCard({ attention, onReload, className }) {
   const usable = Boolean(attention?.available)
   const total = usable ? attentionTotal(attention) : 0
+  const rows = usable ? capAttentionRows(attention) : null
   const edge = usable && total > 0 ? (attention.overdue_invoices.total_count > 0 ? 'var(--status-red)' : 'var(--accent)') : undefined
   const badge = usable && total > 0 ? (
     <span
@@ -47,24 +49,24 @@ export default function DashboardAttentionCard({ attention, onReload, className 
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <Group title="Overdue invoices" total={attention.overdue_invoices.total_count} shown={attention.overdue_invoices.items.length} moreTo="/invoices" moreLabel="overdue invoices">
-            {attention.overdue_invoices.items.map((item) => (
+          <Group title="Overdue invoices" total={attention.overdue_invoices.total_count} shown={rows.overdue.length} moreTo="/invoices" moreLabel="overdue invoices">
+            {rows.overdue.map((item) => (
               <Row key={item.id} to={overdueLink(item)} Icon={AlertTriangle} severity="high"
                 primary={`${item.invoice_number} · ${item.client_name}`}
                 secondary={`${item.days_overdue} day${item.days_overdue !== 1 ? 's' : ''} overdue`}
                 trailing={formatMoney(item.outstanding, item.currency)} danger />
             ))}
           </Group>
-          <Group title="Unread messages" total={attention.unread_messages.invoice_count} shown={attention.unread_messages.items.length} moreTo="/invoices" moreLabel="invoices with unread messages">
-            {attention.unread_messages.items.map((item) => (
+          <Group title="Unread messages" total={attention.unread_messages.invoice_count} shown={rows.messages.length} moreTo="/invoices" moreLabel="invoices with unread messages">
+            {rows.messages.map((item) => (
               <Row key={item.invoice_id} to={messageLink(item)} Icon={MessageSquare} severity="info"
                 primary={`${item.invoice_number} · ${item.client_name}`}
                 secondary={`Latest ${formatTimestampPkt(item.latest_at)}`}
                 trailing={`${item.unread_count} unread`} />
             ))}
           </Group>
-          <Group title="Proposals awaiting an answer" total={attention.proposals_awaiting.total_count} shown={attention.proposals_awaiting.items.length} moreTo="/proposals" moreLabel="proposals">
-            {attention.proposals_awaiting.items.map((item) => (
+          <Group title="Proposals awaiting an answer" total={attention.proposals_awaiting.total_count} shown={rows.proposals.length} moreTo="/proposals" moreLabel="proposals">
+            {rows.proposals.map((item) => (
               <Row key={item.id} to={proposalLink(item)} Icon={FileText} severity={item.is_expired ? 'high' : 'medium'}
                 primary={`${item.title}${item.client_name ? ` · ${item.client_name}` : ''}`}
                 secondary={`${item.status === 'viewed' ? 'Viewed' : 'Sent'} ${formatTimestampPkt(item.sent_at)}`}
@@ -86,10 +88,10 @@ function Group({ title, total, shown, moreTo, moreLabel, children }) {
         {title}
         <span style={{ background: 'var(--bg-surface-3)', color: 'var(--text-secondary)', borderRadius: 'var(--radius-full)', padding: '1px 8px', fontSize: '0.7rem' }}>{total}</span>
       </h3>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{children}</ul>
+      {shown > 0 && <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{children}</ul>}
       {more > 0 && (
-        <Link to={moreTo} className="dash-link" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 6px', fontSize: '0.8rem', color: 'var(--accent-text, var(--accent))', textDecoration: 'none', borderRadius: 4 }}>
-          and {more} more {moreLabel}
+        <Link to={moreTo} aria-label={`View all ${total} ${moreLabel}`} className="dash-link" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 6px', fontSize: '0.8rem', color: 'var(--accent-text, var(--accent))', textDecoration: 'none', borderRadius: 4 }}>
+          View all
         </Link>
       )}
     </div>

@@ -15,6 +15,7 @@
 // measurement, the rotor/slot/counter/unspin structure, the exact orbit
 // icon paths — is verbatim from v1.
 import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import { LogoSVG, WordmarkSVG } from './Brand'
 
 // Auth-specific palette — fixed per DESIGN.md section 9, deliberately NOT
@@ -66,17 +67,20 @@ export default function AuthLayout({ children, formMaxWidth = '22.5rem' }) {
       <div className="orbit-stars" ref={starsRef} aria-hidden="true" />
 
       {/* ===================== LEFT : ORBIT ===================== */}
-      <section className="orbit-left" aria-hidden="true">
-        <div className="orbit-brand">
+      <section className="orbit-left">
+        {/* The brand is a real link to the landing page "/" (FIX-1: a signed-out person on any auth page can always get
+            back to it; a signed-in one is sent on to /dashboard by RootRoute). It sits OUTSIDE the decorative orbit, which
+            alone is hidden from assistive technology, so the link is reachable and named. */}
+        <Link to="/" className="orbit-brand orbit-home" aria-label="LanceraOS home">
           <div className="orbit-brand__logo">
             <LogoSVG size={36} />
           </div>
           <div className="orbit-brand__wordmark">
             <WordmarkSVG width={117} height={18} />
           </div>
-        </div>
+        </Link>
 
-        <div className="orbit-wrap">
+        <div className="orbit-wrap" aria-hidden="true">
           <div className="orbit-system">
 
             <div className="orbit-ring ring-outer" />
@@ -177,10 +181,10 @@ export default function AuthLayout({ children, formMaxWidth = '22.5rem' }) {
         <div className="orbit-form" style={{ '--orbit-form-max': formMaxWidth }}>
 
           {/* mobile-only brand (left panel is hidden < 860px) */}
-          <div className="orbit-form__brand">
+          <Link to="/" className="orbit-form__brand orbit-home" aria-label="LanceraOS home">
             <div className="logo"><LogoSVG size={32} /></div>
             <WordmarkSVG width={107} height={16} />
-          </div>
+          </Link>
 
           <div className="orbit-form__body">
             {children}
@@ -280,6 +284,8 @@ export default function AuthLayout({ children, formMaxWidth = '22.5rem' }) {
           flex: 0 0 auto;
         }
         .orbit-brand__wordmark { display: flex; align-items: center; }
+        .orbit-home { text-decoration: none; border-radius: 6px; }
+        .orbit-home:focus-visible { outline: 2px solid var(--link-purple); outline-offset: 4px; }
 
         /* ---------- orbit system ---------- */
         .orbit-wrap {

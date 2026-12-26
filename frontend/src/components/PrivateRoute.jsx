@@ -73,6 +73,7 @@ export default function PrivateRoute({ children }) {
   const isInitializing = useAuthStore((s) => s.isInitializing)
   const initError = useAuthStore((s) => s.initError)
   const user = useAuthStore((s) => s.user)
+  const signingOut = useAuthStore((s) => s.signingOut)
   const location = useLocation()
 
   if (isInitializing) {
@@ -83,6 +84,12 @@ export default function PrivateRoute({ children }) {
   // signed in", so no redirect to /login (see authStore.initialize()).
   if (!isAuthenticated && initError) {
     return <ConnectionErrorScreen />
+  }
+
+  // An explicit sign-out (authStore.logout) ends on the landing page and remembers nothing. An expired session is different: it
+  // goes to /login and returns the person to the page they were on.
+  if (!isAuthenticated && signingOut) {
+    return <Navigate to="/" replace />
   }
 
   if (!isAuthenticated) {

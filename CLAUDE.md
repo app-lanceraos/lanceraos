@@ -3666,10 +3666,16 @@ Status: BUILT (04 November 2026); AI Insights card added 06 November 2026 (Promp
 09 November 2026 (Prompt 19: the 12-month score, grade word and best next step, with its own request to GET /api/health/mini/, placed
 top right above Needs attention). **Redesigned 26 December 2026 (Prompt DASH-1, frontend only, same data and endpoints, owner's four
 reasons: too many cards, boring, chart too big, hard to see what to do next):** eleven surfaces became six (key figures as ONE strip,
-Needs your attention as the hero, Financial health, a compact chart, Insights, ONE "Coming up and recent" card with two sections) plus
-a closed "Exchange rates" row; desktop grid areas `"figures figures figures" "attention attention health" "chart chart insights"
-"recent recent insights" "rates rates rates"`; phone order figures, attention, health, Insights, chart, recent, rates. The header has
+Needs your attention as the hero, Financial health, a compact chart, Insights, Recent activity and Upcoming recurring invoices) plus
+a closed "Exchange rates" row. **Laid out as two independent stacked columns (Prompt FIX-1, 26 December 2026; a grid of rows left blank
+space under the shorter cards):** the key figures across the top, then main (Needs your attention, chart, Recent activity) beside side
+(Financial health, Insights, Upcoming recurring invoices); one column at 1199px and below, in the order figures, attention, health,
+Insights, chart, upcoming, recent, rates. Needs your attention shows five rows in all and keeps the true counts. The header has
 a code-computed headline sentence and three quick actions. See DESIGN.md "Dashboard layout" and DECISIONS.md, 26 December 2026.
+**Sign-in, sign-out and logo routes (FIX-1):** a finished onboarding and every sign-in land on `/dashboard`; the logos in AppShell lead
+to `/dashboard`; the logo on every `AuthLayout` page leads to `/` (a signed-in person is sent on to `/dashboard`); an EXPLICIT sign-out
+(`authStore.logout`, awaited, raises `signingOut`) ends on `/`, saves no `from` and no `redirectTo`, while an EXPIRED session still goes
+to `/login` and returns to the page. The client portal and the public invoice, proposal and contract pages are not part of this.
 App: apps/dashboard/ — a thin app: `services.py` (one builder per section), `views.py`, `urls.py`; no models, no
 migration. (This section used to say "not a separate app"; superseded — the aggregation needs its own URLs and tests, and
 putting it in apps/invoices would make Invoices import Proposals and Clients. DECISIONS.md, 04 November 2026.)
@@ -3699,8 +3705,8 @@ otherwise evening), a headline sentence computed by code (overdue amount and cou
 unconverted amounts quotes the COUNT only) and three quick actions (New invoice, Record payment, New proposal; `?new=1` on /invoices and /payments opens
 their add dialog); one key-figures strip with 4 cells (Outstanding, Overdue, Paid this month with an arrow + percent only when there is a previous
 month, Active clients); compact 6-month income bar chart (latest month in the accent); Needs your attention (overdue invoices, unread client messages,
-proposals awaiting an answer — top 5 each with "and N more", a count badge and an accent edge); "Coming up and recent" (Upcoming recurring invoices, next 7
-days, at most 3 rows, and Recent activity, last 14 days, at most 5 rows, built from the domain tables, not core.AuditLog); Exchange rates (USD/EUR/GBP to PKR, a
+proposals awaiting an answer — five rows in all, true counts, "View all" on a group that lost rows, a count badge and an accent edge); Upcoming recurring
+invoices (next 7 days, at most 3 rows) and Recent activity (last 14 days, at most 5 rows, built from the domain tables, not core.AuditLog), two cards; Exchange rates (USD/EUR/GBP to PKR, a
 DAILY snapshot labelled "Daily rate · updated <date>", never "live"; a closed `<details>` row at the bottom). Times are naive Pakistan time shown as written with a
 PKT label; there are no relative times. Signed-in home: `/` and `PublicRoute` send a signed-in person to `/dashboard` (since 12 December 2026 `/` shows a signed-out
 visitor the public landing page instead, DESIGN.md Section 15).
@@ -3808,7 +3814,7 @@ writes a sentence a person reads: code checks every id, drops and counts an inve
 `GET /api/help/guides/` carries `picker_enabled`. **STANDING RULE: a change to any guide's slug, title or summary, or adding or removing a guide, changes `INDEX_VERSION`
 (pinned by a test to the evaluated `46e9e9ece4de`) and means the picker evaluation must be repeated BEFORE the change ships; a body, a keyword, `ui_labels`, `sources` or
 `checked_on` may change freely.** `picker_prompts.py`, `picker.py` and `picker_eval/` are frozen (fingerprint `ac9fc38ab3a3a7d4`; the live command refuses to run if they change).
-Groq Zero Data Retention stays a condition of a public launch (DEPLOYMENT.md 7p). `LIBRARY_VERSION` is `a24c8a2a4401` after the HELP-3 guide edits (it was `68c83cacb7f4`); the
+Groq Zero Data Retention stays a condition of a public launch (DEPLOYMENT.md 7p). `LIBRARY_VERSION` is `a998c9f1a7a8` after the FIX-1 edit of `your-dashboard` (it was `a24c8a2a4401` after the HELP-3 guide edits); the
 guides `ai-features-in-lanceraos`, `link-payments-to-invoices`, `record-a-payment-on-an-invoice` and `profit-and-loss` changed (bodies only).
 
 **Known limits (stated, not hidden).** English only (a Roman Urdu or Urdu question mostly lands on "no match"). Search is lexical: a question that shares no

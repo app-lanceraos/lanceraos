@@ -670,7 +670,7 @@ Freelancer-side displays label them: `formatTimestampPkt` appends " PKT" (a list
 e.g. "Updated (PKT)"). The public client page already labels its times PKT. Converting to the profile's timezone is
 a separate, platform-wide decision, not made here.
 
-### Dashboard layout (`/dashboard`, 04 November 2026; redesigned 26 December 2026, Prompt DASH-1)
+### Dashboard layout (`/dashboard`, 04 November 2026; redesigned 26 December 2026, Prompt DASH-1; two stacked columns 26 December 2026, Prompt FIX-1)
 
 **Why it changed.** The owner's four reasons: too many cards, boring, the chart too big, hard to see what to do next. The page went from eleven
 surfaces to six and puts what needs action first. Same data, same endpoints; frontend only.
@@ -685,28 +685,42 @@ label; no relative times.
 - **Quick actions** (`QUICK_ACTIONS`, a `nav` of real links, each at least 44px tall, wrapping): primary "New invoice" -> `/invoices?new=1`, ghost "Record payment"
   -> `/payments?new=1`, ghost "New proposal" -> `/proposals/new`. `?new=1` is read once by Invoices.jsx and Payments.jsx, which open their own add dialog and clear it.
 
-The six surfaces, desktop (a CSS grid, three columns, 16px gap, named areas):
-`figures figures figures` / `attention attention health` / `chart chart insights` / `recent recent insights` / `rates rates rates`.
+**Two stacked columns, not a grid of rows (FIX-1, owner: "too many blank spaces").** The page was one CSS grid of rows. A row is as tall as its tallest card, so
+a six-row Needs-your-attention list beside Financial health left a blank block under the health card, and the same happened under a single Upcoming row and under
+Insights; any grid of rows does that whenever neighbouring cards hold unequal content, and real accounts always do. Trimming or stretching cards to match heights was
+rejected (it looks right for one data set and breaks on the next, and stretching is the "chart too big" complaint again). The page is now the header, the key-figures
+strip across the full width, then TWO independent columns (`.dash-col-main` and `.dash-col-side`, about 2fr and 1fr, 16px gap, `align-items: start`) so every card sits
+directly under the previous one in its own column; only the foot of the shorter column can end earlier. No card is stretched. Then the Exchange rates row.
+- **Main column:** Needs your attention, Income chart, Recent activity.
+- **Side column:** Financial health, Insights, Upcoming recurring invoices.
+"Coming up and recent" is no longer one card: Recent activity and Upcoming recurring invoices are two cards in two columns (a short empty state is ONE line:
+"Nothing due in the next 7 days.", "No activity in the last 14 days."). Measured in Chromium with a busy fixture (6 attention rows in two groups, 1 upcoming, 5 activity,
+3 insights, a long health sentence) and a sparse one: the two columns end within 137px of each other at 1440px and 60px at 1280px (busy), 41px (sparse), and every gap
+between two cards in a column is exactly 16px.
 1. **Key figures** (`DashboardKpiStrip`): ONE surface, four cells with thin dividers (Outstanding, Overdue, Paid this month, Active clients), each a real `<Link>`,
    a 1.65rem numeral, a 36px icon chip tinted with the status token's own `-bg` and `-text`, the month-over-month delta chip on Paid this month, and the same
    unconverted notes as before. Overdue is red only when something is overdue.
 2. **Needs your attention** (`DashboardAttentionCard`), the hero: rows read as actions (a severity icon chip, what, why, the amount, a chevron, the whole row a link,
    at least 56px tall), groups kept (overdue invoices, unread messages, proposals awaiting an answer), a count badge in the header and a 3px left accent edge while
-   the count is above zero (red when an invoice is overdue, the accent otherwise). Empty: "You're all caught up. Nothing needs action right now."
-3. **Financial health** (unchanged widget, own request), top-aligned in its cell so a short card does not draw an empty box beside a long attention list.
+   the count is above zero (red when an invoice is overdue, the accent otherwise). **At most five rows in all** (`capAttentionRows`, in group order, overdue first): a
+   longer card left blank space under its neighbours. Group headings and the badge keep the TRUE counts, and a group that lost rows (to the server's cap or to this one)
+   ends with one quiet "View all" link to its list page (`aria-label` carries the count). Empty: "You're all caught up. Nothing needs action right now."
+3. **Financial health** (unchanged widget, own request), at the head of the side column.
 4. **Income chart** (`DashboardIncomeChart`), COMPACT: a 100px plot, the card about 204px. The latest month is drawn in the accent (`COLLECTED_BAR_COLORS`, the
    `--chart-series-collected` pair mirrored as hex); the earlier months in the neutral `--text-tertiary` token at 40% opacity (set through `style` so the token resolves).
-   One series, no legend; `role="img"` with a one-sentence label plus a visually hidden table of the six values beside it. It does not stretch (`align-self: start`).
-5. **Insights** (`DashboardInsightsCard`): a vertical list (a `Lightbulb` chip, the observation in semi-bold, the suggestion below it) in the narrow column, spanning
-   the chart row and the next row so the left column (chart + "Coming up and recent") balances it. Own request, always rendered. Footer only for `ai` or `mixed`.
-6. **Coming up and recent** (`DashboardComingUpCard`): ONE card (2/3 width), two sections inside it, NO tabs: "Upcoming recurring invoices" (at most three rows, next seven
-   days) and "Recent activity" (at most five rows, last 14 days), side by side on a desktop (`.dash-two`) and stacked on a phone. Each section has its own failure state.
+   One series, no legend; `role="img"` with a one-sentence label plus a visually hidden table of the six values beside it. It does not stretch.
+5. **Insights** (`DashboardInsightsCard`): a vertical list (a `Lightbulb` chip, the observation in semi-bold, the suggestion below it) in the side column, under
+   Financial health. Own request, always rendered. Footer only for `ai` or `mixed`.
+6. **Recent activity** (`DashboardRecentCard`, main column, at most five rows, last 14 days) and **Upcoming recurring invoices** (`DashboardUpcomingCard`, side column,
+   at most three rows, next seven days). Two cards, NO tabs; each has its own failure state.
 
 **Exchange rates** is not a card: a native `<details>` row (`DashboardRatesRow`) at the very bottom, CLOSED by default, summary text "Exchange rates"; open, it shows
 "Daily rate · updated <date>" (never "live") and the pairs. A failed section opens the row so its "Couldn't load this section." and Reload are visible.
 
-**At <= 768px** one column in the order **header and actions, figures (2 x 2), Needs your attention, Financial health, Insights, chart, Coming up and recent,
-Exchange rates** (the grid items carry `order`): what needs action comes before history. Below 480px a figure's icon sits above its text and the numeral shrinks so
+**At <= 1199px** (measured: at 1100px and 1024px the side column fell to about 250px, Insights ran ten lines tall and a figure broke mid-number, "412,50 / 0") one
+column, the key figures 2 x 2, in the order **header and actions, figures, Needs your attention, Financial health, Insights, chart, Upcoming recurring invoices, Recent
+activity, Exchange rates**: what needs action comes before history. The two column wrappers become `display: contents` and the cards carry `order`, so the VISUAL order
+on a narrow window differs from the DOM order (main column then side column), exactly as it did before FIX-1. Below 480px a figure's icon sits above its text and the numeral shrinks so
 "PKR 1,442,372" stays on one line; attention rows let the client name wrap instead of truncating. Nothing may scroll horizontally down to 320px (measured:
 `scrollWidth == clientWidth`).
 
@@ -717,7 +731,7 @@ skeleton drawn in the FINAL layout (`skeleton-pulse`); a refetch dims the page (
 value (tokens only; a test scans the new files), no animation longer than the theme's 150ms token, and nothing moves under `prefers-reduced-motion: reduce`.
 
 **Insights card (06 November 2026).** A `DashboardCard` titled "Insights" ("From your own numbers"), in the narrow right column beside the chart (since DASH-1, 26 December 2026; it was a
-full-width row of up to three tiles); on mobile the order is figures, attention, health, insights, chart, recent, rates. It owns its own request and is always
+full-width row of up to three tiles); in one column the order is figures, attention, health, insights, chart, upcoming, recent, rates. It owns its own request and is always
 rendered, so there is no layout jump: loading is three skeleton rows of the ready rows' height. Ready: up to three items in one vertical list, each a `Lightbulb` chip, the observation in primary
 text and the suggestion below it in secondary text, both plain React text nodes (escaped, never HTML). Empty: a quiet `BarChart3` message with the server's hint. Error:
 `DashboardUnavailable` whose Reload refetches the insights only. Footer (`Sparkles` + "Written by AI from your own figures. Check them

@@ -5,7 +5,7 @@
 // The session check is a network call, so there is a moment when the answer is unknown. The backend sets a readable hint
 // cookie next to the session cookies, and it decides what to show meanwhile: without it there is certainly no session, so the
 // landing is drawn at once; with it, the app's loading screen holds until the check answers, so the landing never flashes by.
-import { lazy, Suspense, useLayoutEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 
 import ErrorBoundary from '@/components/ErrorBoundary'
@@ -30,6 +30,12 @@ export default function RootRoute() {
   useLayoutEffect(() => {
     if (toDashboard || waiting) document.title = APP_TITLE
   }, [toDashboard, waiting])
+
+  // Arriving here signed out is where an explicit sign-out ends (PrivateRoute sent the person here), so the "signing out" flag has
+  // done its job: a later visit to a protected address goes to /login again, as it always did (FIX-1).
+  useEffect(() => {
+    if (!isAuthenticated && !isInitializing && useAuthStore.getState().signingOut) useAuthStore.setState({ signingOut: false })
+  }, [isAuthenticated, isInitializing])
 
   if (toDashboard) return <Navigate to="/dashboard" replace />
   if (waiting) return <LoadingScreen />

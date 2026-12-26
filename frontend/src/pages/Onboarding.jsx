@@ -196,7 +196,7 @@ export default function Onboarding() {
 
       const res = await api.post('/auth/onboarding/complete/', payload)
       updateUser(res.data)
-      navigate('/profile', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (err) {
       const data = err.response?.data
 

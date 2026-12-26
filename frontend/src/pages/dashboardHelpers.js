@@ -192,6 +192,27 @@ export function moreCount(total, shown) {
   return Math.max(0, total - shown)
 }
 
+// FIX-1: the card shows at most this many rows IN TOTAL across its groups (the server already caps each group at five). A
+// longer card is what left a blank column under the shorter cards beside it. The counts (group headings and the header badge)
+// stay the TRUE ones; a group that lost rows gets one "View all" link.
+export const ATTENTION_ROWS = 5
+
+// The rows each group may show, in the order the groups are drawn (overdue invoices, unread messages, proposals), five in all.
+// Returns the three lists cut to fit; the input is not changed.
+export function capAttentionRows(attention, limit = ATTENTION_ROWS) {
+  let room = limit
+  const take = (items) => {
+    const kept = items.slice(0, room)
+    room -= kept.length
+    return kept
+  }
+  return {
+    overdue: take(attention.overdue_invoices.items),
+    messages: take(attention.unread_messages.items),
+    proposals: take(attention.proposals_awaiting.items),
+  }
+}
+
 // ── Recent activity ───────────────────────────────────────────────────────────────────────────
 const WHO = (item) => item.client_name || 'A client'
 const WHAT_INVOICE = (item) => (item.number ? `invoice ${item.number}` : 'an invoice')
@@ -244,7 +265,7 @@ export function activityLink(item) {
   return `/invoices?invoice=${item.invoice_id}`
 }
 
-// "Coming up and recent": how many rows each of its two sections shows (the server's lists are longer).
+// Upcoming recurring invoices and Recent activity (two cards since FIX-1): how many rows each shows (the server's lists are longer).
 export const UPCOMING_ROWS = 3
 export const ACTIVITY_ROWS = 5
 

@@ -596,7 +596,8 @@ export default function AppShell({ children }) {
 
   const openNotifPanel = () => { setShowNotifPanel(true); fetchNotifications() }
 
-  const handleLogout = () => { logout(); navigate('/login') }
+  // Waits for the server (an explicit sign-out), then lands on the landing page, replacing history so Back does not return to the app.
+  const handleLogout = async () => { await logout(); navigate('/', { replace: true }) }
 
   const toggleSidebar = () => {
     if (isMobile) {
@@ -653,7 +654,7 @@ export default function AppShell({ children }) {
               overflow:hidden wrapper bumped to match (160->190, 20->22)
               so the larger mark isn't clipped when the sidebar is
               expanded. */}
-          <Link to="/profile" style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <Link to="/dashboard" aria-label="LanceraOS dashboard" style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <div style={{ width: 38, height: 38, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <LogoSVG size={38} />
             </div>
@@ -712,7 +713,7 @@ export default function AppShell({ children }) {
             = 14px, mobile only; desktop's own spacing (a completely
             separate left-side block, not this logo) is untouched. */}
         {isMobile && (
-          <Link to="/profile">
+          <Link to="/dashboard" aria-label="LanceraOS dashboard">
             <div style={{ display: 'flex', alignItems: 'center', padding: '0 4px 0 14px', height: '100%', flexShrink: 0 }}>
               <LogoSVG size={30} />
             </div>
@@ -852,7 +853,7 @@ export default function AppShell({ children }) {
         }}
       >
         {isMobile && (
-          <Link to="/profile">
+          <Link to="/dashboard" aria-label="LanceraOS dashboard">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', height: 'var(--header-h)', flexShrink: 0 }}>
               <LogoSVG size={30} />
               <div style={{ display: 'flex', alignItems: 'center', height: 20 }}>

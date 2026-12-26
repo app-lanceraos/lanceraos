@@ -30,6 +30,10 @@ const useAuthStore = create((set, get) => ({
   // with a Retry button instead of redirecting to /login. null otherwise.
   initError: null,
   deletionScheduledAt: null,
+  // True from the moment a person presses "Sign out" until they sign in again. PrivateRoute reads it: a signed-out screen that
+  // got there on PURPOSE goes to the landing page "/" and does not remember the page it was on, whereas a session that simply
+  // expired still goes to /login and returns to where the person was (FIX-1).
+  signingOut: false,
 
   // Call on app mount. Safe to call again: a call made while another is in
   // flight returns that same promise instead of starting a second check.
@@ -59,6 +63,7 @@ const useAuthStore = create((set, get) => ({
             deletionScheduledAt: res.data.deletion_scheduled_at || null,
             isInitializing: false,
             initError: null,
+            signingOut: false,
           })
           return
         } catch (error) {
@@ -99,13 +104,21 @@ const useAuthStore = create((set, get) => ({
       isAuthenticated: true,
       deletionScheduledAt: user?.deletion_scheduled_at || null,
       initError: null,
+      signingOut: false,
     })
   },
 
   // User-initiated logout: revokes the session server-side, then clears
   // local state regardless of whether that call succeeds (best-effort —
   // the UI must never keep claiming the user is logged in either way).
+  //
+  // An EXPLICIT sign-out (FIX-1): `signingOut` is raised BEFORE anything else so that, the instant local auth is cleared,
+  // PrivateRoute sends the person to "/" instead of to /login with the page they were on (which Login would store as
+  // `redirectTo`, so the NEXT sign-in returned to e.g. /profile). Any redirectTo left over from earlier is dropped too. Callers
+  // must `await` this before navigating.
   logout: async () => {
+    set({ signingOut: true })
+    sessionStorage.removeItem('redirectTo')
     try {
       await api.post('/auth/logout/')
     } catch {
