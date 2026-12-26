@@ -1,0 +1,42 @@
+{
+  "ai_reason": "timeout",
+  "answer": null,
+  "cached": false,
+  "guides": [
+    {
+      "slug": "payment-reminders-and-formal-notice",
+      "summary": "Switch automatic reminders on, send a reminder yourself, and send a formal notice for a severely overdue invoice.",
+      "title": "Payment reminders and formal notice",
+      "topic": "invoices"
+    },
+    {
+      "slug": "create-an-invoice",
+      "summary": "Build an invoice in three stages: the client and dates, the line items, and the options.",
+      "title": "Create an invoice",
+      "topic": "invoices"
+    },
+    {
+      "slug": "the-client-portal",
+      "summary": "The private page where a client can view invoices, message you, report a payment and ask for a change.",
+      "title": "What your client sees in the portal",
+      "topic": "clients"
+    },
+    {
+      "slug": "invoice-analytics",
+      "summary": "See how much you invoiced and collected, which clients bring the most, and totals by currency.",
+      "title": "Invoice analytics",
+      "topic": "invoices"
+    },
+    {
+      "slug": "first-steps",
+      "summary": "The first things to fill in so your invoices and documents carry the right details.",
+      "title": "Set up your account",
+      "topic": "getting-started"
+    }
+  ],
+  "library_version": "a24c8a2a4401",
+  "notice": "The AI service took too long to respond. Please try again. These guides match your question.",
+  "outcome": "guides_only",
+  "reason": "ai_unavailable",
+  "support_email": ""
+}

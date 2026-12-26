@@ -223,10 +223,10 @@ export default function PrivacyPolicy() {
           when AI wrote the words; otherwise it shows fixed sentences built from the same figures.
         </P>
         <P>
-          <strong>Help answers (optional, off unless we switch it on).</strong> If switched on, a question you type into Help
-          is sent to Groq together with the help guides that match it. Before sending, we remove email addresses, web
-          addresses and long numbers from your question. The Help page tells you when a written answer feature is on.
-          Searching the help guides never sends anything to an AI service.
+          <strong>Help guide suggestions.</strong> When you press Ask in Help, your question is sent to Groq together with a list of
+          the titles and short descriptions of the Help guides. Before sending, we remove email addresses, web addresses and long
+          numbers from your question. Groq replies with the names of the guides that fit, and the page shows you those guides; AI
+          does not write an answer there. Searching the Help guides as you type never sends anything to an AI service.
         </P>
         <P>For all AI features:</P>
         <UL items={[

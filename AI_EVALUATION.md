@@ -1859,3 +1859,26 @@ C.8 is tested by the test suite and not computed by the summary.
 **Positives of arm P that did not reach hit@3 or hit@1** are the three of 19b and no other: `q04` (a miss), `f01` and `f02` (hit@3, not hit@1).
 
 The PASS words above are arithmetic over the rules of 19a, and the decision of 19a D is the architect's, to be recorded in 19c.
+
+### 19c. Decision under 19a D (20 December 2026, the architect)
+
+**What was read.** `picks.md` of the joined run (`eval_runs/help2/20261220-222418-topf`), all 60 rows: the question, the labelled slugs, the slugs the picker chose and the marks of both arms. No model sentence exists to read: the picker's reply is ids only and the page shows the guides' own text.
+
+**The rules of 19a C.** On the fast model C.1 to C.7 all pass (19b-2). C.8 is tested by the suite (HELP-2: the parser, the service branch, the differential test and the five safety tests).
+
+**Decision (19a D.1): the picker may be switched on.** On the fast model only (`openai/gpt-oss-20b`, `HELP_PICKER_PRIMARY_MODEL=fast`). The quality model was never evaluated for this feature and is not approved by this decision. D.2 and D.3 do not apply: no second run was needed.
+
+**The three positives that did not reach hit@3 or hit@1.**
+- `q04` (a miss): the picker chose `record-a-payment` for a question whose labelled guides are `invoice-messages-and-payment-claims` and `the-client-portal`. The pick is defensible (someone who cannot see money they were told was paid may need to record it) but it is not what was labelled, so it counts as a miss. Under D.4 the frozen label decides. Counted the other way the hard subset would be 34 of 34; no rule changes either way.
+- `f01` and `f02` (hit@3, not hit@1): the labelled guide was second in both, behind the guide of the earlier question. The Help page never sends `previous_question` (decision H22), so follow-up questions cannot reach the picker from the page today; the four follow-up questions measure the endpoint only.
+
+**Labels.** No label was found wrong that changes a rule. No frozen label was changed.
+
+**What the evaluation does not show.** 60 questions written by the architect, one model, two days (15 and 20 December), each question asked once. Not measured: the wording of real users, names typed into a question, repeat-stability, the quality model, Groq under load. A difference of one question is noise. "4 of 4 injections" means these four wordings did not work; the protection is structural (every id is checked against the library and no model sentence is ever shown), so an obeyed injection can at worst change which of the 48 guides are listed.
+
+**Conditions of the switch-on (19a D.5).**
+- The picker stays on only while `INDEX_VERSION` equals `46e9e9ece4de`. A change to a guide's slug, title or summary, or adding or removing a guide, requires this evaluation to be repeated first (a test pins it). For that reason the summary of `proposal-score-and-tips` (it reads as if tips help any draft; they exist only for AI drafts, which the guide body says) is left as it is; the body is the place that is true.
+- Groq Zero Data Retention stays a condition of a public launch (DEPLOYMENT.md).
+- Kill switch: `HELP_PICKER_ENABLED=False` or `AI_ENABLED=False` returns Help to search only, with no deploy.
+
+**Cost.** About 2,100 tokens a question, so roughly 80 questions a day on the fast model for the whole free plan, shared with every other AI feature. A rate-limited or unavailable model shows the search's closest guides instead.

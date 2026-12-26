@@ -10,8 +10,10 @@
 // cannot appear on this page either.
 //
 // PITFALLS this file exists to keep out of the components:
-//   * The mode is `answers_enabled === true`, the strict boolean. Anything else (false, missing, a string, a failed index) is
-//     search mode, and nothing typed in search mode is ever sent to /help/ask/.
+//   * The mode comes from the index and fails closed: `picker_enabled === true` (the strict boolean) is FIND mode, else
+//     `answers_enabled === true` is ASK mode (the old written answers, off and unmaintained), else SEARCH mode. Anything else
+//     (false, missing, a string, a failed index) is search mode, and nothing typed in search mode is ever sent to /help/ask/.
+//     In find mode typing only searches; /help/ask/ is called by the Ask button (or Enter) alone.
 //   * Nothing a person types is kept: no URL parameter, no storage, no history entry. A question can hold a client's name.
 //   * Only 400/401/403/404/429 are HTTP errors on the server. AI off, busy or failing is a 200 `guides_only` with a notice.
 //   * A link block is drawn only when its `to` is an in-app path; anything else is dropped, not shown as text.
@@ -44,15 +46,24 @@ export const ASK_BUTTON_BUSY = 'Asking…'
 export const ASK_HINT = `Ask in your own words, ${QUESTION_MIN_CHARS} to ${QUESTION_MAX_CHARS} characters.`
 export const ASK_DISCLOSURE = 'Your question is sent to an outside AI service, which writes the answer from the Help guides only. Do not type passwords, card numbers or ID numbers.'
 export const ASK_WORKING = 'Finding an answer…'
+// Find mode (the guide picker, AI_EVALUATION.md 19c): one box that searches as you type and an Ask button that has an outside AI
+// service CHOOSE guides. No model sentence is ever shown; the card shows the guides' own text.
+export const FIND_LABEL = 'Search the guides or ask a question'
+export const FIND_PLACEHOLDER = 'Search or ask'
+export const PICK_DISCLOSURE = "When you press Ask, your question is sent to an outside AI service, which only chooses guides for you to open. It writes no answer. Searching as you type never goes to an AI service. Do not type passwords, card numbers, ID numbers or your clients' details."
+export const PICK_WORKING = 'Finding the right guides…'
+export const SUGGESTED_TITLE = 'Suggested guides'
+export const PICK_SOURCE_NOTE = 'Chosen by an outside AI service from the titles and short descriptions of the guides. Open a guide to read the exact steps.'
 export const ASK_FALLBACK = "Couldn't get an answer. Please try again."
 export const ASK_TIMEOUT = 'That is taking too long. Please try again in a moment.'
 export const YOU_ASKED = 'You asked:'
 export const ANSWER_TITLE = 'Answer'
 export const ANSWER_SOURCE_NOTE = 'Written by an outside AI service from the guides below. Open a guide to check the exact steps.'
 export const FROM_GUIDES = 'From these guides'
-export const CLOSEST_GUIDES = 'Closest guides'
+export const GUIDES_TO_TRY = 'Guides to try'
 export const NOTICE_TITLE = 'About your question'
 export const RATING_PROMPT = 'Was this answer helpful?'
+export const PICK_RATING_PROMPT = 'Were these guides helpful?'
 export const RATING_YES = 'Helpful'
 export const RATING_NO = 'Not helpful'
 export const RATING_THANKS = 'Thanks for the feedback.'
@@ -79,7 +90,8 @@ export const HELP_RATE_LIMIT = "You've used Help a lot in a short time. Please w
 
 export const ALL_STATIC_COPY = [
   PAGE_LABEL, SEARCH_LABEL, SEARCH_PLACEHOLDER, SEARCH_TOO_SHORT, ASK_LABEL, ASK_PLACEHOLDER, ASK_BUTTON, ASK_BUTTON_BUSY, ASK_HINT,
-  ASK_DISCLOSURE, ASK_WORKING, ASK_FALLBACK, ASK_TIMEOUT, YOU_ASKED, ANSWER_TITLE, ANSWER_SOURCE_NOTE, FROM_GUIDES, CLOSEST_GUIDES,
+  ASK_DISCLOSURE, ASK_WORKING, ASK_FALLBACK, ASK_TIMEOUT, YOU_ASKED, ANSWER_TITLE, ANSWER_SOURCE_NOTE, FROM_GUIDES, GUIDES_TO_TRY,
+  FIND_LABEL, FIND_PLACEHOLDER, PICK_DISCLOSURE, PICK_WORKING, SUGGESTED_TITLE, PICK_SOURCE_NOTE, PICK_RATING_PROMPT,
   NOTICE_TITLE, RATING_PROMPT, RATING_YES, RATING_NO, RATING_THANKS, RATING_FAILED, SUPPORT_LEAD, POPULAR_TITLE, TOPICS_TITLE,
   RESULTS_TITLE, NO_RESULTS, SEARCH_LOADING, INDEX_LOADING, INDEX_LOAD_FALLBACK, SEARCH_FALLBACK, GUIDE_LOADING, GUIDE_LOAD_FALLBACK,
   GUIDE_NOT_FOUND, GUIDE_NOT_FOUND_HINT, BACK_TO_HELP, RELATED_TITLE, CHECKED_LEAD, RELOAD, CLEAR_LABEL, HELP_RATE_LIMIT,
@@ -144,6 +156,19 @@ export function answersEnabled(index) {
   return index?.answers_enabled === true
 }
 
+// The strict boolean: a missing key (a frontend deployed before its backend), a string or a number is NOT on.
+export function pickerEnabled(index) {
+  return index?.picker_enabled === true
+}
+
+// 'find' | 'ask' | 'search'. The server's picker branch comes before its written-answer branch, so with both on no answer is ever
+// written: find wins. An unusable or missing index is search mode.
+export function helpMode(index) {
+  if (pickerEnabled(index)) return 'find'
+  if (answersEnabled(index)) return 'ask'
+  return 'search'
+}
+
 export function indexIsUsable(data) {
   if (!isObj(data) || typeof data.answers_enabled !== 'boolean') return false
   if (!Array.isArray(data.topics) || data.topics.length === 0) return false
@@ -164,7 +189,7 @@ export function searchIsUsable(data) {
   return isObj(data) && Array.isArray(data.results) && data.results.every(isGuideRow)
 }
 
-const OUTCOMES = ['answered', 'guides_only', 'off_topic']
+const OUTCOMES = ['answered', 'guides_only', 'off_topic', 'suggested']
 
 export function askIsUsable(data) {
   if (!isObj(data) || !OUTCOMES.includes(data.outcome)) return false
@@ -174,6 +199,8 @@ export function askIsUsable(data) {
   if (data.outcome === 'answered') {
     return isObj(data.answer) && renderableBlocks(data.answer.blocks).length > 0 && data.guides.length > 0
   }
+  // The picker's result: guides the server chose, its fixed notice, and never a written answer.
+  if (data.outcome === 'suggested') return data.answer === null && data.guides.length > 0 && data.notice.length > 0
   return data.notice.length > 0
 }
 

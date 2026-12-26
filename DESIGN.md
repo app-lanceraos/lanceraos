@@ -887,14 +887,15 @@ inside itself on a phone (the page never does). Below it, on the Estimate and Ca
   shows one alert with Reload (the year pills stay usable). The calculator is an explicit form with the field error under the input and the result in an
   `aria-live="polite"` region.
 
-### Help page (`/help`, `/help/:slug`, 13 November 2026, Prompt 26)
+### Help page (`/help`, `/help/:slug`, 13 November 2026, Prompt 26; find mode 26 December 2026, Prompt HELP-3)
 
 One route (`/help/:slug?`), one component, two views: the **home** view and the **guide** view. It has no sidebar item; the profile menu's Help item opens it. Every
 guide, notice and answer sentence is the server's, drawn as a plain text node (`overflowWrap: 'anywhere'`).
 
-- **Two modes, one box (`HelpSearchBox`).** Search mode (the default) is a `role="search"` form with a magnifier icon, no button and no AI line; typing searches the guides after
+- **Find mode (the shipped default since AI_EVALUATION.md 19c; only when the index says `picker_enabled: true`).** The same box searches as you type (the label is visually hidden: "Search the guides or ask a question"; placeholder "Search or ask", short on purpose so it is readable at 375 px beside the Ask button), AND has an **Ask** button (primary, `Send` icon; Enter submits too). The disclosure is always-visible 0.8rem secondary text under the box, never a tooltip and never shown only after pressing Ask: "When you press Ask, your question is sent to an outside AI service, which only chooses guides for you to open. It writes no answer. Searching as you type never goes to an AI service. Do not type passwords, card numbers, ID numbers or your clients' details." Typing never calls the ask endpoint. A result is the card **"Suggested guides"**: "You asked: ..." (as text), the server's one fixed sentence in an info alert, the guides (`HelpGuideLinks`) with NO sub-heading, the small source note "Chosen by an outside AI service from the titles and short descriptions of the guides. Open a guide to read the exact steps.", then the rating row ("Were these guides helpful?", Helpful / Not helpful, the thank-you line in a polite live region). While a request runs a status card says "Finding the right guides…" over the same skeleton lines. The result REPLACES the live "Matching guides" card (never two result cards) until Clear or the next Ask. Not covered or AI unavailable is the "About your question" card with the notice and the sub-heading **"Guides to try"** (no source note, no rating row); off topic is the notice only. The card heading takes focus when a result arrives.
+- **Two other modes, one box (`HelpSearchBox`).** Search mode (picker off) is a `role="search"` form with a magnifier icon, no button and no AI line; typing searches the guides after
   350 ms. Ask mode (only when the index says `answers_enabled: true`) adds an **Ask** button (primary, `Send` icon), a hint line and the "sent to an outside AI service" line as
-  always-visible text under the box. The box owns what each mode shows; the page passes the same text to both. The input is 16 px (iOS does not zoom), 46 px tall; the clear
+  always-visible text under the box (ask mode is the old written-answer page: off and unmaintained). The box owns what each mode shows; the page passes the text for the mode. The input is 16 px (iOS does not zoom), 46 px tall; the clear
   button is 44 x 40; the row wraps so it fits 375 px. While the index loads the box is a skeleton of the same height.
 - **The result area replaces the browse area.** With a search or an answer to show, "Matching guides" or the answer card takes the place of "Popular guides" + "Browse by
   topic"; clearing the box brings them back. A refetch dims the list to 0.55 and never unmounts it.
@@ -907,7 +908,7 @@ guide, notice and answer sentence is the server's, drawn as a plain text node (`
 - **Blocks (`HelpBlocks`).** One component for a guide and for an answer, so they cannot look different: paragraph, real `<ol>` for steps, a bordered note with an `Info`
   icon, a ghost link button with `ArrowRight`. Block gap 12 px.
 - **Answer card.** "You asked: ..." (as text), the blocks, the source note, "From these guides", then the rating row (ghost buttons, each an icon AND a word; the thank-you
-  line is inside a polite live region that is always mounted). A guides-only or off-topic result shows the server's notice in an info alert instead, "Closest guides" when
+  line is inside a polite live region that is always mounted). A guides-only or off-topic result shows the server's notice in an info alert instead, "Guides to try" when
   there are any, and "Still stuck? Email ..." only for a plain address; it has no rating row and no source note. The card heading takes focus when a result arrives.
 - **Guide view.** A back link ("All help"), the topic as a neutral label, the title as the card heading (focus target after a slug change), the summary as its subtitle, the
   blocks, "Last checked on ...", and "Related guides". A first load is a skeleton of the final footprint under one status line; a guide that does not exist shows the

@@ -26,6 +26,7 @@ from rest_framework.test import APIClient
 
 from apps.help import constants as c
 from apps.help import service
+from apps.help.picker_prompts import FEATURE as picker_feature
 from apps.help.library import BY_SLUG, LIBRARY_VERSION
 from apps.help.links import LINK_TARGETS
 from core.ai import AiResult
@@ -36,8 +37,14 @@ THROWAWAY_EMAIL = 'fixture-help@example.invalid'
 SUPPORT = 'help@example.com'
 GUIDES_TO_EXPORT = ('create-an-invoice', 'send-an-invoice', 'the-tax-page')   # steps + note + link blocks; a plain one; a Tax one
 SEND_Q = 'How do I send an invoice to my client?'
+PICK_Q = 'bill bhejna hai client ko'
+PICK_NONE_Q = 'can clients pay me by credit card inside LanceraOS'
+PICK_OFF_Q = 'what is the capital of france'
+PICK_FAIL_Q = 'where do I see my unpaid bills'
+PICK_ONE_Q = 'where do I note down money I received'
 OPEN_GATE_Q = 'How do I record a payment on an invoice?'
-EXPECTED_MODEL_CALLS = 6      # answered, not_covered, ai_unavailable, answer_rejected, off_topic, and the soft-limit's first ask
+EXPECTED_MODEL_CALLS = 11     # the written-answer path 6 (answered, not_covered, ai_unavailable, answer_rejected, off_topic, the soft-limit's first ask)
+                              # plus the guide picker 5 (suggested, not covered, off topic, ai_unavailable, one guide)
 ANSWER = ('STATUS: ANSWER\nANSWER:\nOpen the invoice from the Invoices list.\n1. Press Send.\n2. Confirm in the box.\n'
           'Your client gets the invoice by email.\nSOURCES: send-an-invoice\n===END===')
 REJECTED = ('STATUS: ANSWER\nANSWER:\nSee https://example.com/help for the steps to send it to your client.\n'
@@ -88,8 +95,9 @@ class Command(BaseCommand):
         post_guard = mock.patch('core.ai.requests.post', side_effect=AssertionError('the fixture run reached the real model API'))
         get_guard = mock.patch('core.ai.requests.get', side_effect=AssertionError('the fixture run reached the network'))
         stub_run = mock.patch('apps.help.service.run_ai_task', self.stub)
+        picker_run = mock.patch('apps.help.picker.run_ai_task', self.stub)
         try:
-            with post_guard, get_guard, stub_run, transaction.atomic():
+            with post_guard, get_guard, stub_run, picker_run, transaction.atomic():
                 self._build()
                 self._assert_counts()
                 raise _Rollback()
@@ -113,9 +121,11 @@ class Command(BaseCommand):
         keys = []
         for pk in self.user_ids:
             keys += [f'help:ask:min:{pk}', f'help:ask:hour:{pk}', f'help:read:{pk}', f'help:search:{pk}', f'help:rate:{pk}',
-                     f'ai_rate_{c.AI_FEATURE}_{pk}']
+                     f'ai_rate_{c.AI_FEATURE}_{pk}', f'ai_rate_{picker_feature}_{pk}']
         for question in (SEND_Q, OPEN_GATE_Q):
             keys.append(service.cache_key(service.redact(service.strip_markup(service.normalise(question))).for_model))
+        for question in (PICK_Q, PICK_NONE_Q, PICK_OFF_Q, PICK_FAIL_Q, PICK_ONE_Q):
+            keys.append(service.picker_cache_key(service.redact(service.strip_markup(service.normalise(question))).for_model))
         cache.delete_many(keys)
 
     def _assert_counts(self):
@@ -155,16 +165,18 @@ class Command(BaseCommand):
         client = APIClient(HTTP_HOST='localhost')
         client.force_authenticate(user=user)
 
-        with override_settings(HELP_AI_ENABLED=True, AI_ENABLED=True, SUPPORT_EMAIL=''):
-            # The default settings (written answers OFF), then the same endpoint with both switches ON (decision H21, Prompt 25).
+        # The OLD written-answer path is generated with the picker pinned OFF (the picker is on by default since AI_EVALUATION.md 19c and
+        # would otherwise answer every ask); the picker's own fixtures are generated further down with it ON.
+        with override_settings(HELP_AI_ENABLED=True, AI_ENABLED=True, SUPPORT_EMAIL='', HELP_PICKER_ENABLED=False):
+            # The settings with written answers OFF, then the same endpoint with both switches ON (decision H21, Prompt 25).
             with override_settings(HELP_AI_ENABLED=False, AI_ENABLED=True):
                 _s, index = self.call(client, 'get', '/api/help/guides/', expect=200)
-            if index.get('answers_enabled') is not False:
-                raise CommandError('guides-index must say answers_enabled: false under the default settings.')
+            if index.get('answers_enabled') is not False or index.get('picker_enabled') is not False:
+                raise CommandError('guides-index must say answers_enabled: false and picker_enabled: false (search mode).')
             self.add('guides-index', index)
             _s, index_on = self.call(client, 'get', '/api/help/guides/', expect=200)
-            if index_on.get('answers_enabled') is not True:
-                raise CommandError('guides-index-answers-on must say answers_enabled: true with both switches on.')
+            if index_on.get('answers_enabled') is not True or index_on.get('picker_enabled') is not False:
+                raise CommandError('guides-index-answers-on must say answers_enabled: true and picker_enabled: false.')
             self.add('guides-index-answers-on', index_on)
             for slug in GUIDES_TO_EXPORT:
                 _s, body = self.call(client, 'get', f'/api/help/guides/{slug}/', expect=200)
@@ -207,14 +219,42 @@ class Command(BaseCommand):
             self.stub.queue.append(ANSWER)
             self.ask(client, SEND_Q, previous='how do I add a client', expect_outcome='answered')
 
+        # The guide picker (find mode, AI_EVALUATION.md 19c): picker ON, written answers OFF. The REAL picker parser and the REAL service
+        # branch run on hand-written replies; the guides in every result come from the library, never from the reply.
+        with override_settings(HELP_AI_ENABLED=False, AI_ENABLED=True, SUPPORT_EMAIL='', HELP_PICKER_ENABLED=True):
+            _s, index_pick = self.call(client, 'get', '/api/help/guides/', expect=200)
+            if index_pick.get('picker_enabled') is not True or index_pick.get('answers_enabled') is not False:
+                raise CommandError('guides-index-picker-on must say picker_enabled: true and answers_enabled: false.')
+            self.add('guides-index-picker-on', index_pick)
+            with override_settings(HELP_AI_ENABLED=True):
+                _s, index_both = self.call(client, 'get', '/api/help/guides/', expect=200)
+            if index_both.get('picker_enabled') is not True or index_both.get('answers_enabled') is not True:
+                raise CommandError('guides-index-both-on must say picker_enabled: true and answers_enabled: true.')
+            self.add('guides-index-both-on', index_both)
+
+            self.stub.queue.append('PICK: send-an-invoice, create-an-invoice\n===END===')
+            suggested = self.ask(client, PICK_Q, expect_outcome='suggested', expect_reason='')
+            if suggested['answer'] is not None or not suggested['guides']:
+                raise CommandError('ask-suggested must carry guides and no written answer.')
+            self.add('ask-suggested', suggested)
+            self.stub.queue.append('PICK: NONE\n===END===')
+            self.add('ask-picker-not-covered', self.ask(client, PICK_NONE_Q, expect_outcome='guides_only', expect_reason='not_covered'))
+            self.stub.queue.append('PICK: OFF_TOPIC\n===END===')
+            self.add('ask-picker-off-topic', self.ask(client, PICK_OFF_Q, expect_outcome='off_topic'))
+            self.stub.queue.append(AiResult(ok=False, failure_reason='timeout', user_message='x'))
+            self.add('ask-picker-ai-unavailable', self.ask(client, PICK_FAIL_Q, expect_outcome='guides_only', expect_reason='ai_unavailable'))
+            # a second, different question that the stub answers with a single guide: the rating row sends one slug
+            self.stub.queue.append('PICK: record-a-payment\n===END===')
+            self.add('ask-suggested-one-guide', self.ask(client, PICK_ONE_Q, expect_outcome='suggested'))
+
         # the support e-mail line, generated twice: set and unset
-        with override_settings(HELP_AI_ENABLED=True, AI_ENABLED=True, SUPPORT_EMAIL=SUPPORT):
+        with override_settings(HELP_AI_ENABLED=True, AI_ENABLED=True, SUPPORT_EMAIL=SUPPORT, HELP_PICKER_ENABLED=False):
             self.add('ask-guides-only-no-match-support-email', self.ask(client, 'what is the weather in Lahore', expect_reason='no_match'))
         if self.files['ask-guides-only-no-match-support-email']['support_email'] != SUPPORT or self.files['ask-guides-only-no-match']['support_email'] != '':
             raise CommandError('support_email did not follow SUPPORT_EMAIL.')
 
         # the errors
-        with override_settings(HELP_AI_ENABLED=True, AI_ENABLED=True):
+        with override_settings(HELP_AI_ENABLED=True, AI_ENABLED=True, HELP_PICKER_ENABLED=False):
             for name, body in (('ask-400-empty', {'question': ''}), ('ask-400-long', {'question': 'x' * 301})):
                 status, data = self.call(client, 'post', '/api/help/ask/', body)
                 self.add(name, {'status': status, 'body': data})
@@ -302,12 +342,15 @@ version, never an id or a time).
 
 | File | Source |
 |------|--------|
-| `guides-index`, `guides-index-answers-on` | `GET /api/help/guides/` with the default settings (`answers_enabled: false`), and with `HELP_AI_ENABLED` and `AI_ENABLED` both on (`true`) |
+| `guides-index`, `guides-index-answers-on` | `GET /api/help/guides/` in search mode (`answers_enabled: false`, `picker_enabled: false`: the picker is pinned off for the old path), and with the written answers on (`answers_enabled: true`, `picker_enabled: false`) |
+| `guides-index-picker-on`, `guides-index-both-on` | the same endpoint with the guide picker on (`picker_enabled: true`, the shipped default since AI_EVALUATION.md 19c), and with the picker AND written answers on (the page then uses find mode) |
 | `guide-create-an-invoice`, `guide-send-an-invoice`, `guide-the-tax-page` | `GET /api/help/guides/<slug>/` (the first has steps, a note and a link block) |
 | `search-hit`, `search-empty` | `GET /api/help/search/?q=` |
 | `ask-answered`, `ask-answered-cached` | `POST /api/help/ask/`: a stubbed model reply that passes the guard; then the same question served from the cache |
 | `ask-guides-only-no-match`, `ask-guides-only-no-match-support-email` | the gate stays closed (no model call); the second with `SUPPORT_EMAIL` set to `{SUPPORT}` |
 | `ask-guides-only-not-covered`, `ask-off-topic` | the stubbed model answers `NOT_COVERED` / `OFF_TOPIC` |
+| `ask-suggested`, `ask-suggested-one-guide` | the guide picker: a stubbed reply of guide ids that passes the parser; the guides are the library's own, `answer` is `null` |
+| `ask-picker-not-covered`, `ask-picker-off-topic`, `ask-picker-ai-unavailable` | the picker answers NONE, answers OFF_TOPIC, or its stubbed call fails (`timeout`) |
 | `ask-guides-only-ai-off` | `HELP_AI_ENABLED` switched off |
 | `ask-guides-only-ai-unavailable` | the stubbed AI call fails (`timeout`) |
 | `ask-guides-only-answer-rejected` | a stubbed answer containing a web address, rejected by the guard |

@@ -1,0 +1,18 @@
+{
+  "ai_reason": "",
+  "answer": null,
+  "cached": false,
+  "guides": [
+    {
+      "slug": "record-a-payment",
+      "summary": "Add money you have received to the Payments page, from Payoneer, Wise, a bank, JazzCash and more.",
+      "title": "Record a payment",
+      "topic": "payments"
+    }
+  ],
+  "library_version": "a24c8a2a4401",
+  "notice": "These guides should help with your question.",
+  "outcome": "suggested",
+  "reason": "",
+  "support_email": ""
+}

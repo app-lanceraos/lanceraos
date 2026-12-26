@@ -79,12 +79,12 @@ GUIDES = (
         [
             p('Open the invoice and press "Add Payment". The box offers three ways. "Mark Fully Paid" fills in the whole outstanding balance. "Add a Partial Amount" lets you type an amount, a source, a date and notes. "Use a Payment I Already Recorded" links a payment you already put on the Payments page.'),
             p('The invoice moves to "Partially Paid" or "Paid" by itself as payments add up to the total. The payment date cannot be before the invoice\'s issue date or later than today.'),
-            p('From the More menu, "Undo Payment" removes the most recent payment, and "Refund" records money you gave back on an invoice that was paid or part paid.'),
+            p('From the More menu, "Undo Payment" removes the most recent payment, and "Refund" records money you gave back on an invoice that was paid or part paid. A refund can be recorded only once and cannot be undone: the invoice then shows "Refunded".'),
             note('A client can also report a payment from their portal. Those reports wait in the "Claims" tab for you to confirm or reject.'),
         ],
         related=['invoice-messages-and-payment-claims', 'link-payments-to-invoices', 'record-a-payment', 'invoice-statuses'],
-        ui_labels=['Add Payment', 'Mark Fully Paid', 'Add a Partial Amount', 'Use a Payment I Already Recorded', 'Partially Paid', 'Paid', 'Undo Payment', 'Refund', 'Claims'],
-        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/invoiceHelpers.js', 'apps/invoices/serializers.py'], checked_on=NOW),
+        ui_labels=['Add Payment', 'Mark Fully Paid', 'Add a Partial Amount', 'Use a Payment I Already Recorded', 'Partially Paid', 'Paid', 'Undo Payment', 'Refund', 'Refunded', 'Claims'],
+        sources=['frontend/src/components/InvoiceDetailPanel.jsx', 'frontend/src/pages/invoiceHelpers.js', 'apps/invoices/serializers.py', 'apps/invoices/views.py'], checked_on='2026-12-26'),
     guide(
         'recurring-invoices', 'Recurring invoices', 'invoices',
         'Make an invoice repeat on a schedule, send each copy automatically or review it first, and pause the series.',

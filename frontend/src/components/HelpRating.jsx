@@ -8,14 +8,14 @@ import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import FosAlert from '@/components/FosAlert'
 import { RATING_NO, RATING_PROMPT, RATING_THANKS, RATING_YES } from '@/pages/helpHelpers'
 
-export default function HelpRating({ status, message, onRate }) {
+export default function HelpRating({ status, message, onRate, prompt = RATING_PROMPT }) {
   const sending = status === 'sending'
   return (
     <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-subtle)' }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         {status !== 'done' && (
           <>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{RATING_PROMPT}</span>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{prompt}</span>
             <button type="button" className="fos-btn fos-btn-ghost" disabled={sending} onClick={() => onRate(true)} style={{ minHeight: 40, padding: '8px 14px' }}>
               <ThumbsUp size={15} aria-hidden="true" />
               {RATING_YES}

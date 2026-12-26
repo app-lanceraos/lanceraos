@@ -4,11 +4,15 @@
 // when the slug changes: Back from a guide returns to the typed text, the search results and (in ask mode) the answer on screen
 // with no new request. The page decides between the "home" view and the "guide" view.
 //
-// Two modes, decided by GET /help/guides/ `answers_enabled` and failing closed (decision H24):
-//   * search mode (the shipped default; also any unusable or failed index): one box that searches the guides as you type. Nothing
-//     typed here is EVER sent to /help/ask/.
-//   * ask mode (answers_enabled === true, the strict boolean): one box and an explicit Ask button, the AI disclosure as visible
-//     text, a written answer or the server's notice, and a rating row on a real answer.
+// Three modes, decided by GET /help/guides/ and failing closed (decision H24, AI_EVALUATION.md 19c):
+//   * search mode (also any unusable or failed index, or the picker switched off): one box that searches the guides as you type.
+//     Nothing typed here is EVER sent to /help/ask/.
+//   * find mode (picker_enabled === true, the strict boolean; the shipped default since 19c): the same live search, PLUS an explicit
+//     Ask button (or Enter) that has an outside AI service choose guides. Typing never calls /help/ask/. The result is a
+//     "Suggested guides" card of the guides' own text; it replaces the live search results until Clear or the next Ask.
+//   * ask mode (answers_enabled === true and the picker off; off and unmaintained): one box and an explicit Ask button, a written
+//     answer or the server's notice, and a rating row on a real answer.
+// In find and ask mode the AI disclosure is always-visible text under the box.
 // A result area REPLACES the browse area (Popular guides + Browse by topic) while it has something to show; clearing the box
 // brings the browse area back.
 //
@@ -33,9 +37,9 @@ import useReportData from '@/hooks/useReportData'
 import useTitle from '@/hooks/useTitle'
 import { visuallyHidden } from '@/pages/dashboardHelpers'
 import {
-  ASK_DISCLOSURE, ASK_HINT, ASK_WORKING, GUIDE_LOAD_FALLBACK, INDEX_LOADING, INDEX_LOAD_FALLBACK, NO_RESULTS, POPULAR_TITLE, RELOAD,
-  RESULTS_TITLE, SEARCH_DEBOUNCE_MS, SEARCH_FALLBACK, SEARCH_LOADING, SEARCH_MIN_CHARS, SEARCH_TOO_SHORT, answersEnabled, canAsk,
-  documentTitle, guideIsUsable, guidePath, guideErrorMessage, indexErrorMessage, indexIsUsable, isValidSlug, resultCountLine, searchActive,
+  ASK_DISCLOSURE, ASK_HINT, ASK_WORKING, GUIDE_LOAD_FALLBACK, INDEX_LOADING, INDEX_LOAD_FALLBACK, NO_RESULTS, PICK_DISCLOSURE, PICK_WORKING,
+  POPULAR_TITLE, RELOAD, RESULTS_TITLE, SEARCH_DEBOUNCE_MS, SEARCH_FALLBACK, SEARCH_LOADING, SEARCH_MIN_CHARS, SEARCH_TOO_SHORT, canAsk,
+  documentTitle, helpMode, guideIsUsable, guidePath, guideErrorMessage, indexErrorMessage, indexIsUsable, isValidSlug, resultCountLine, searchActive,
   searchErrorMessage, searchIsUsable, searchParams, searchQuery, topicTitles,
 } from './helpHelpers'
 
@@ -69,20 +73,25 @@ export default function Help() {
   const index = useReportData({ path: '/help/guides/', params: {}, errorMessage: indexErrorMessage })
   const indexData = indexIsUsable(index.data) ? index.data : null
   const indexFailure = index.error || (index.data && !indexData ? INDEX_LOAD_FALLBACK : '')
-  const answersOn = Boolean(indexData) && answersEnabled(indexData)
+  const mode = indexData ? helpMode(indexData) : 'search'
+  const answersOn = mode === 'ask'
+  const findOn = mode === 'find'
+  const asking = answersOn || findOn // the box has an Ask button
   const titles = topicTitles(indexData)
+
+  const askState = useHelpAsk()
+  const rating = useHelpRating(askState.result)
+  // While an ask is running, or its result is on screen, it REPLACES the live search results (never two result cards).
+  const askArea = asking && (askState.busy || Boolean(askState.result))
 
   const search = useReportData({
     path: '/help/search/',
     params: searchParams(debounced),
-    enabled: !index.loading && !answersOn && searchActive(text) && searchActive(debounced),
+    enabled: !index.loading && !answersOn && !askArea && searchActive(text) && searchActive(debounced),
     errorMessage: searchErrorMessage,
   })
   const searchData = searchIsUsable(search.data) ? search.data : null
   const searchFailure = search.error || (search.data && !searchData ? SEARCH_FALLBACK : '')
-
-  const askState = useHelpAsk()
-  const rating = useHelpRating(askState.result)
 
   const slugValid = guideMode && isValidSlug(slug)
   const guide = useReportData({ path: slugValid ? guidePath(slug) : '/help/guides/', params: {}, enabled: slugValid, errorMessage: guideErrorMessage })
@@ -116,10 +125,10 @@ export default function Help() {
     }
   }, [guideShown, guideData])
 
-  // ── A written answer arrived: move focus to its heading so a screen reader announces it ──────────────────────────
+  // ── A result arrived (suggested guides or a written answer): move focus to its heading so a screen reader announces it ─
   useEffect(() => {
-    if (answersOn && askState.result) answerHeadingRef.current?.focus()
-  }, [answersOn, askState.result])
+    if (asking && askState.result) answerHeadingRef.current?.focus()
+  }, [asking, askState.result])
 
   const clear = () => {
     setText('')
@@ -129,10 +138,9 @@ export default function Help() {
   // ── Home view pieces ──────────────────────────────────────────────────────────────────────────────────────────────
   const trimmedLength = searchQuery(text).length
   const tooShort = !answersOn && trimmedLength > 0 && trimmedLength < SEARCH_MIN_CHARS
-  const showResults = !answersOn && searchActive(text)
+  const showResults = !answersOn && !askArea && searchActive(text)
   const stale = search.loading || searchQuery(debounced) !== searchQuery(text)
   const waitingForResults = showResults && !searchData && !searchFailure
-  const askArea = answersOn && (askState.busy || Boolean(askState.result))
   const resultArea = showResults || askArea
 
   let liveLine = ''
@@ -146,9 +154,9 @@ export default function Help() {
     </div>
   ) : (
     <HelpSearchBox
-      mode={answersOn ? 'ask' : 'search'} value={text} onChange={setText} onClear={clear}
+      mode={mode} value={text} onChange={setText} onClear={clear}
       onSubmit={() => askState.ask(text)} busy={askState.busy} canSubmit={canAsk(text)}
-      hint={answersOn ? ASK_HINT : (tooShort ? SEARCH_TOO_SHORT : '')} disclosure={ASK_DISCLOSURE}
+      hint={answersOn ? ASK_HINT : (tooShort ? SEARCH_TOO_SHORT : '')} disclosure={findOn ? PICK_DISCLOSURE : ASK_DISCLOSURE}
     />
   )
 
@@ -175,19 +183,19 @@ export default function Help() {
           </HelpCard>
         )}
 
-        {answersOn && askState.busy && (
+        {asking && askState.busy && (
           <div
             role="status"
             style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '16px 20px', marginBottom: 16 }}
           >
-            <p style={{ margin: '0 0 12px', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{ASK_WORKING}</p>
+            <p style={{ margin: '0 0 12px', fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{findOn ? PICK_WORKING : ASK_WORKING}</p>
             <HelpSkeletonLines count={4} />
           </div>
         )}
-        {answersOn && askState.result && (
+        {asking && askState.result && (
           <HelpAnswer result={askState.result} question={askState.question} titles={titles} rating={rating} headingRef={answerHeadingRef} />
         )}
-        {answersOn && askState.error && (
+        {asking && askState.error && (
           <div role="alert" style={{ marginBottom: 16 }}>
             <FosAlert type="error">{askState.error}</FosAlert>
           </div>

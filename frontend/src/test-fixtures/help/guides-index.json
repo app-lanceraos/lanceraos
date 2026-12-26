@@ -1,6 +1,7 @@
 {
   "answers_enabled": false,
-  "library_version": "68c83cacb7f4",
+  "library_version": "a24c8a2a4401",
+  "picker_enabled": false,
   "popular": [
     {
       "slug": "create-an-invoice",

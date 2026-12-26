@@ -17732,3 +17732,35 @@ version differ, with no override. No prompt revision is allowed inside section 1
 model write one sentence introducing the guides (rejected: it brings back the failure of 15b). Returning guide numbers (rejected: see 3). A fallback to the
 quality model on a rate limit (rejected: it spends the larger model's allowance and the question set is evaluated on one model). Caching by question text
 (rejected: the key is a hash and the value holds no text).
+
+## Date: 20 December 2026 (decision), built 26 December 2026 (Prompt HELP-3) — Help picker switched on; the page gets find mode
+
+**Decision.** `HELP_PICKER_ENABLED` now defaults to True, on the architect's decision under AI_EVALUATION.md 19a D.1, recorded in 19c (the fast model only,
+`openai/gpt-oss-20b`; the quality model was never evaluated for this feature). `HELP_PICKER_ENABLED=False` or `AI_ENABLED=False` returns Help to search only with
+no deploy. The Help page gains a third mode, **find mode**, chosen when the index says `picker_enabled: true` (the strict boolean; it fails closed to search mode, and
+a frontend deployed before its backend, with no such key, stays in search mode). The Privacy Policy paragraph about Help was replaced ("Help guide suggestions.");
+the Terms sentence that said AI would "answer help questions" now says it suggests Help guides. `CURRENT_TERMS_VERSION` is NOT bumped: an AI data flow was
+disclosed and a feature switched on, no right or duty changed (the same reading as the Dashboard insights switch-on, `cc349fd`).
+
+**The page: one box that searches as you type AND an Ask button (design A).** The lexical search is free, instant and right for plain questions (12 of 12 in
+the evaluation); the picker is for what search cannot do (Roman Urdu, typos, paraphrase) and costs about 2,100 tokens of a free daily budget of roughly 80
+questions for the whole app, so it must be an explicit press (the button or Enter), never automatic. Typing never calls `/help/ask/`. The result is a
+"Suggested guides" card of the guides' own text with a source note and a rating row; it replaces the live search results until Clear or the next Ask, so the
+page never shows two result cards. **Rejected, design B:** replace the search with an ask-only box (the old ask mode). It is simpler, but every lookup would
+spend the budget, need a network round trip and fail whenever the model is rate-limited. The old ask mode (`answers_enabled`) stays in the code and its tests
+stay; it is off and unmaintained, not deleted. With both flags on the server's picker branch comes first, so no answer is ever written and the page uses find mode.
+
+**`previous_question` is still never sent** (decision H22), so follow-up questions cannot reach the picker from the page; the four follow-up cases of the
+evaluation measure the endpoint only (19c).
+
+**The guide `proposal-score-and-tips` summary is not edited**, although it reads as if tips help any draft (they exist only for AI drafts, which the body says).
+Editing a summary changes `INDEX_VERSION`, which would invalidate the evaluation the switch-on rests on; the body is the place that is true. Guide BODIES were
+edited (they are not in the index): `ai-features-in-lanceraos` (what Help and the AI see), `link-payments-to-invoices` (same currency), `record-a-payment-on-an-invoice`
+(a refund is one-time and final, the invoice shows "Refunded") and `profit-and-loss` ("Net loss"); `LIBRARY_VERSION` is `a24c8a2a4401`.
+
+**The Help fixtures.** `export_help_fixtures` now generates the written-answer fixtures with the picker pinned OFF (the picker is on by default and would otherwise
+answer every ask), adds `guides-index-picker-on`, `guides-index-both-on`, `ask-suggested`, `ask-suggested-one-guide` and three more picker results, and makes 11
+stubbed model calls (6 + 5) and no real request. `HelpTestCase` pins `HELP_PICKER_ENABLED=False` so the old-path tests keep testing the old path.
+
+**Alternatives considered.** Switching the picker on in code only for the page (rejected: the server's `picker_enabled` is the one truth). Bumping the terms version
+(rejected: no right or duty changed). Showing the picker's guides without a rating row (rejected: the rating is the only measure of real-world use the picker will have).
