@@ -3730,6 +3730,14 @@ Key API endpoints:
 - GET /api/dashboard/summary/ (built)
 - GET /api/dashboard/insights/ (built, Prompt 09)
 
+Demo data (26 December 2026, Prompt SHOW-1): `python manage.py seed_demo_data --email <account> [--yes] [--reset]` (apps/dashboard/management/commands/, the plan as
+data in apps/dashboard/demo_seed/) fills ONE existing account with a seven-month story for the showcase (9 clients, 33 invoices in every status, 5 unlinked ledger payments,
+39 expenses, 6 proposals, 3 contracts). It drives the app's own endpoints (APIClient), so every invariant holds. Rails: dry run unless `--yes`; refuses an account with any
+row it did not make; marks its rows (client emails at `@demo-clients.example.com`, a `core.AuditLog` registry for expenses and unlinked payments); `--reset` removes only marked
+rows; Resend, SMTP, Django mail and `core.ai.call_groq` are patched to RAISE while it runs (so no email, no model request), and the three notification toggles are off for the
+run and restored; dates are relative to the run date; timestamps are back-dated by `.update()` and listed; it ends with a self-check from the app's own endpoints and exits
+non-zero if the story is not met. DEPLOYMENT.md 7aa has the commands and the AI flag sheet.
+
 Tests: backend `apps/dashboard/tests/` (150: the 54 summary tests plus 96 for insights — every fact's boundaries, the guard, the
 parser, orchestration/cache/switches, privacy, the endpoint, both contract tests against the tracked fixtures, the evaluation
 command; `InsightTestCase` makes any live model call fail the test); frontend `Dashboard.test.jsx`, `DashboardInsightsCard.test.jsx`,

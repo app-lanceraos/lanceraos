@@ -17764,3 +17764,32 @@ stubbed model calls (6 + 5) and no real request. `HelpTestCase` pins `HELP_PICKE
 
 **Alternatives considered.** Switching the picker on in code only for the page (rejected: the server's `picker_enabled` is the one truth). Bumping the terms version
 (rejected: no right or duty changed). Showing the picker's guides without a rating row (rejected: the rating is the only measure of real-world use the picker will have).
+
+---
+
+## Date: 26 December 2026 (Prompt SHOW-1) — `seed_demo_data`: demo data for the showcase, through the real endpoints
+
+**Decision.** One management command, `apps/dashboard/management/commands/seed_demo_data.py` (the plan is data in `apps/dashboard/demo_seed/plan.py`), fills ONE existing
+account with a seven-month story for the showcase of 31 December 2026. It drives the application's own endpoints with a DRF `APIClient`, as `deploy/test-seed.py` does, so
+numbering, totals, rate snapshots, ledger rows and audit rows are the app's own. No endpoint, migration or frontend change. It lives in `apps.dashboard` because that app
+sits at the top of the dependency tree (it may import everything, nothing imports it).
+
+**Rails.** Dry run unless `--yes`. The user must exist and be active. An account holding any row the command did not make is refused BEFORE anything is written, `--reset`
+included. Marker: a client's email ends `@demo-clients.example.com` and invoices, proposals, contracts and their payments hang off those clients; expenses and ledger payments
+no invoice owns are listed by invisible `core.AuditLog` rows (`demo_seed_row`), because a visible prefix on a vendor or a note would show on the showcase screens. Without
+`--reset` a second run stops. Resend, SMTP, Django mail and `core.ai.call_groq` are patched to raise a `BaseException` while it runs (so no `except Exception` can swallow it).
+
+**What the rails found on the first run.** A client accepting a proposal (and signing a contract) emails the FREELANCER through a notification handler, gated only by the
+"Client Messages" toggle. The command therefore turns the three notification toggles off for the run and restores the person's own values afterwards (in a `finally`). The
+bell is empty after seeding. The signed-copies Celery task (`send_signed_copies`) runs in the worker, which cannot be patched from here, so the command does not queue it.
+
+**Back-dating** is a queryset `.update()` of timestamp fields after the row exists, because the API stamps "now" (`created_at`, and `sent_at`, `finalised_at`, `viewed_at`,
+`responded_at`, `owner_signed_at`, `recorded_at` set by the views). The command prints each field and why.
+
+**Alternatives considered.** Writing model rows directly (rejected: it would skip every invariant, and a demo that only looks right until someone presses a button is worse than
+none). A visible `[demo]` prefix as the marker (rejected: it would appear on the showcase). Patching the rate limiters (rejected: the command clears its own counters instead, so
+a `--reset` inside the same hour is not refused). Seeding "this month" with a fixed day-of-month (rejected: relative days for status-driven invoices, calendar months for paid ones,
+so last month is above the month before on any run date).
+
+**Known limits.** On a server with few exchange-rate snapshots the old payments use the nearest one ("estimated" rate); the figures are right but the Payments page says so.
+The registry lives in `core.AuditLog`: if that table is ever pruned, `--reset` refuses the account (it would look like it holds data of its own).

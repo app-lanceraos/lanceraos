@@ -855,6 +855,68 @@ Smoke test:
 
 Rollback: switch it off as above, or redeploy the previous web and frontend builds. Nothing is migrated.
 
+## 7aa. Showcase demo data (26 December 2026, Prompt SHOW-1) **[U]**
+
+The showcase is on 31 December 2026 and the deployed app must show **demo data only**. One management command, `seed_demo_data`, fills ONE existing account with a
+seven-month story: a Pakistan-based freelance developer with 9 clients (5 in PKR, 3 in USD, 1 in GBP), 33 invoices in every status (paid, 2 part-paid, 3 sent and not
+yet due, 3 overdue by 5, 14 and 40 days, 1 draft, 1 cancelled, 1 monthly recurring invoice due within 7 days), 5 ledger payments no invoice owns, 39 expenses in all
+12 categories, 6 proposals, 3 contracts, and the profile and PSEB details the Tax page needs. **No migration, no new variable, no new service, no frontend change.**
+It sends **no email** and makes **no model request**: Resend, custom SMTP and Django mail are patched to raise while it runs, and so is `core.ai.call_groq`.
+
+**Before you run it**
+1. Sign up a demo account on the deployed app (and verify its email). Use a fresh account: the command refuses one that has any data it did not create.
+2. The `worker` and `redis` services must be running (finalising an invoice queues its PDF render) and the daily exchange-rate fetch must have run at least once (the
+   command stops with a message if there is no snapshot with PKR and GBP; it never invents a rate). On the Appendix D stack: `docker compose ps` shows all services up.
+
+**Seed (from `~/LanceraOS/deploy` on the Appendix D stack; on Railway use the `web` service shell and drop `docker compose exec web`)**
+1. Dry run (writes nothing; prints the plan):
+   `docker compose exec web python manage.py seed_demo_data --email <account email>`
+2. Seed:
+   `docker compose exec web python manage.py seed_demo_data --email <account email> --yes`
+3. Read the end of the output. It lists the fields it back-dated, the functions it patched, and a **Self-check** computed by the app's own endpoints (dashboard figures,
+   payments summary, health score, the tax estimate, the insight facts it would be offered). The last line must be `Done. The story is met.` If it says
+   `The story is NOT met` it lists what failed and exits with an error; if it says `STOPPED`, an endpoint refused something: read the message, then run step 4.
+4. The PDFs of the invoices are rendered by the worker about a minute later (the command only queues them). Check: `docker compose logs worker | grep "render+store"`
+   (Appendix D.6: Celery still says "succeeded" even when an upload failed, so look for the failure line).
+
+**Re-run on 30 December (so that "this month" is December and the dates are fresh)**
+`docker compose exec web python manage.py seed_demo_data --email <account email> --yes --reset`
+`--reset` deletes ONLY what the command made (clients with an address at `@demo-clients.example.com` and everything hanging off them, plus the expenses and ledger payments
+it registered), then seeds again; there is no remove-only mode. Without `--reset` a second run on a seeded account stops with "already seeded". If the account has gained data
+of its own since (anything the command did not make), the command refuses BEFORE deleting or writing anything, `--reset` included, and says what it found.
+
+**What it does to the account besides the rows.** It sets the profile (business name, address, bank and JazzCash details, an invented NTN and PSEB number, default currency
+PKR) and switches the invoice template per client while it runs (eight templates are used; the default is put back to Ledger). It turns the three notification toggles OFF
+for the run, because a client accepting a proposal or signing a contract would otherwise email the account's own address, and puts them back afterwards. The bell is
+therefore empty after seeding. It does not queue the "signed copies" email task.
+
+**Flag sheet: every AI feature, its switch, its shipped default (read from `config/settings.py` on 26 December 2026) and whether it passed its own evaluation.**
+`AI_ENABLED` (default True) is the global kill switch and overrides every row; with it False no feature makes a model request.
+
+| Feature | Environment variable | Shipped default | Passed its own pre-registered evaluation? |
+|---|---|---|---|
+| Proposal writer (generation) | none of its own (`AI_ENABLED` only) | on | Evaluated 04 Nov 2026 (AI_EVALUATION.md 1 to 12; owner accepted one known limit, section 13); Run B (13c, Day 2) reported its fallbacks and was not a switch-on gate. It predates the pre-registration practice, so: evaluated, not pre-registered. |
+| Proposal follow-up message | `PROPOSAL_FOLLOWUP_AI_ENABLED` | **on** | Yes: every rule passed on version 2 (13c, Day 3; switched on 11 Dec 2026). |
+| Overdue-invoice reminder draft | `INVOICE_REMINDER_DRAFT_AI_ENABLED` | **on** | Yes: 16a rules, 16b live run, 16c manual read, 16d (13 Dec 2026). |
+| Expense category suggestion (the model half) | `EXPENSE_CATEGORY_AI_ENABLED` | **on** | Yes: 17a rules, 17b live run, 17c manual read, 17d (14 Dec 2026). |
+| Dashboard insights | `DASHBOARD_INSIGHTS_AI_ENABLED` (+ `DASHBOARD_INSIGHTS_PRIMARY_MODEL`, default `quality`; `DASHBOARD_INSIGHTS_MODEL_FALLBACK`, default False) | **on** | Yes, version 2 on the quality model only (18a rules, 18b, 18c, 18d; the fast model did not pass; 15 Dec 2026). |
+| Help guide picker (guide ids only, never a written answer) | `HELP_PICKER_ENABLED` (+ `HELP_PICKER_PRIMARY_MODEL`, default `fast`, the only evaluated model) | **on** | Yes: 19a rules C.1 to C.7 passed on the fast model, decision 19c (20 Dec 2026). |
+| Proposal rewrite suggestion | `PROPOSAL_REFINE_AI_ENABLED` | **off** (parked) | No: passed the automatic rules and failed the manual read (4 of 10), 13c Day 3. |
+| Help written answers | `HELP_AI_ENABLED` | **off** (parked, unmaintained) | No: one answered text flagged in the manual read and the one allowed revision did not clear it (AI_EVALUATION.md 15). Ignored while the picker is on. |
+
+The seed command itself uses none of these. On the showcase day a visitor who clicks an AI feature DOES make a real model request (Groq Zero Data Retention is still a
+condition of a public launch, 7p); decide beforehand which switches to turn off for the showcase if you do not want that.
+
+Smoke test:
+1. The dry run prints 9 clients, 33 invoices, 5 ledger payments, 39 expenses, 6 proposals, 3 contracts and changes nothing (`/clients` stays empty).
+2. After `--yes`: `/dashboard` shows Outstanding, an Overdue figure with 3 invoices, "Paid this month" with a percentage against last month, a six-bar income chart that rises,
+   a Financial health widget, Needs attention (overdue invoices, a proposal waiting) and Insights; `/payments`, `/expenses`, `/proposals`, `/contracts`, `/tax` (a PSEB-rate
+   estimate) and `/pnl` all show data; open the sent proposal that is four days old and the "Write a follow-up" card appears.
+3. `ai_call_logs` and the Resend dashboard show no new row or message from the run.
+4. `--reset` again: the counts are the same, not doubled.
+
+Rollback: `--reset` removes the demo rows. No migration to undo.
+
 ## 8. Smoke tests (run in order; stop at the first failure)
 
 **Proposals release (04 November 2026).** Read this before deploying the release that adds Proposals
