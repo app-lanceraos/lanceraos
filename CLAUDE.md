@@ -609,10 +609,11 @@ lanceraos/                          <- Django project root
 │   │   │   │                          implementation, see rule 5
 │   │   │   ├── PrivateRoute.jsx    <- Redirects to /login if not authenticated
 │   │   │   ├── ClientTable.jsx     <- Desktop client list table (Clients.jsx); mirrors InvoiceTable.jsx
-│   │   │   ├── DashboardCard.jsx, DashboardKpiCard.jsx, DashboardIncomeChart.jsx, DashboardAttentionCard.jsx,
-│   │   │   │   DashboardUpcomingCard.jsx, DashboardActivityCard.jsx, DashboardRatesCard.jsx, DashboardUnavailable.jsx
-│   │   │   │                          <- Dashboard cards (pages/Dashboard.jsx + pages/dashboardHelpers.js — the /dashboard
-│   │   │   │                             landing page; all wording, links and greeting rules live in the helpers)
+│   │   │   ├── DashboardCard.jsx, DashboardKpiStrip.jsx, DashboardIncomeChart.jsx, DashboardAttentionCard.jsx,
+│   │   │   │   DashboardComingUpCard.jsx, DashboardRatesRow.jsx, DashboardHealthCard.jsx, DashboardInsightsCard.jsx, DashboardUnavailable.jsx
+│   │   │   │                          <- Dashboard surfaces (pages/Dashboard.jsx + pages/dashboardHelpers.js — the /dashboard
+│   │   │   │                             landing page, redesigned 26 December 2026, Prompt DASH-1: SIX surfaces plus a closed "Exchange rates"
+│   │   │   │                             <details> row; all wording, links, the headline sentence and greeting rules live in the helpers)
 │   │   │   ├── ProposalTable.jsx, ProposalStatusBadge.jsx, ProposalClientFields.jsx, ProposalFields.jsx,
 │   │   │   │   ProposalItemsEditor.jsx, ProposalScopeEditor.jsx, ProposalScoreCard.jsx, ProposalTipsCard.jsx,
 │   │   │   │   ProposalSaveIndicator.jsx, ProposalColumns.jsx, ProposalReadOnlyView.jsx
@@ -3663,8 +3664,12 @@ Key API endpoints:
 ### Module 9 — Dashboard
 Status: BUILT (04 November 2026); AI Insights card added 06 November 2026 (Prompt 09, below); Financial health widget added
 09 November 2026 (Prompt 19: the 12-month score, grade word and best next step, with its own request to GET /api/health/mini/, placed
-top right above Needs attention; desktop grid areas `"chart chart health" "chart chart attention" "insights insights insights"
-"activity activity upcoming" "activity activity rates"`, mobile order attention, health, chart, insights, upcoming, activity, rates).
+top right above Needs attention). **Redesigned 26 December 2026 (Prompt DASH-1, frontend only, same data and endpoints, owner's four
+reasons: too many cards, boring, chart too big, hard to see what to do next):** eleven surfaces became six (key figures as ONE strip,
+Needs your attention as the hero, Financial health, a compact chart, Insights, ONE "Coming up and recent" card with two sections) plus
+a closed "Exchange rates" row; desktop grid areas `"figures figures figures" "attention attention health" "chart chart insights"
+"recent recent insights" "rates rates rates"`; phone order figures, attention, health, Insights, chart, recent, rates. The header has
+a code-computed headline sentence and three quick actions. See DESIGN.md "Dashboard layout" and DECISIONS.md, 26 December 2026.
 App: apps/dashboard/ — a thin app: `services.py` (one builder per section), `views.py`, `urls.py`; no models, no
 migration. (This section used to say "not a separate app"; superseded — the aggregation needs its own URLs and tests, and
 putting it in apps/invoices would make Invoices import Proposals and Clients. DECISIONS.md, 04 November 2026.)
@@ -3690,11 +3695,13 @@ card equals the Payments page's "This month". The chart is `monthly_received()` 
 (`kpis.collected_amount`), so "Collected" can be lower than "Paid this month".
 
 Widgets built: time-aware greeting (the one thing that uses the device clock: 05:00-11:59 morning, 12:00-16:59 afternoon,
-otherwise evening); 4 KPI cards (Outstanding, Overdue, Paid this month with an arrow + percent only when there is a previous
-month, Active clients); 6-month income bar chart; Needs attention (overdue invoices, unread client messages, proposals
-awaiting an answer — top 5 each with "and N more"); Upcoming recurring invoices (next 7 days, both ends inclusive);
-Recent activity (last 14 days, built from the domain tables, not core.AuditLog); Exchange rates (USD/EUR/GBP to PKR, a
-DAILY snapshot labelled "Daily rate · updated <date>", never "live"). Times are naive Pakistan time shown as written with a
+otherwise evening), a headline sentence computed by code (overdue amount and count; else what is waiting; else "You're all caught up."; a figure with
+unconverted amounts quotes the COUNT only) and three quick actions (New invoice, Record payment, New proposal; `?new=1` on /invoices and /payments opens
+their add dialog); one key-figures strip with 4 cells (Outstanding, Overdue, Paid this month with an arrow + percent only when there is a previous
+month, Active clients); compact 6-month income bar chart (latest month in the accent); Needs your attention (overdue invoices, unread client messages,
+proposals awaiting an answer — top 5 each with "and N more", a count badge and an accent edge); "Coming up and recent" (Upcoming recurring invoices, next 7
+days, at most 3 rows, and Recent activity, last 14 days, at most 5 rows, built from the domain tables, not core.AuditLog); Exchange rates (USD/EUR/GBP to PKR, a
+DAILY snapshot labelled "Daily rate · updated <date>", never "live"; a closed `<details>` row at the bottom). Times are naive Pakistan time shown as written with a
 PKT label; there are no relative times. Signed-in home: `/` and `PublicRoute` send a signed-in person to `/dashboard` (since 12 December 2026 `/` shows a signed-out
 visitor the public landing page instead, DESIGN.md Section 15).
 

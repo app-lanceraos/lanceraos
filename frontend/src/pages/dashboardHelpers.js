@@ -3,7 +3,7 @@
 // Pure helpers for the Dashboard page and its cards — no React, no network. Everything that decides what a
 // number, sentence or link looks like lives here so a test can pin it down without rendering.
 import {
-  ArrowDownToLine, FilePlus2, FileText, MessageSquare, Send, Eye, XCircle, CheckCircle2,
+  ArrowDownToLine, FilePlus2, FileText, MessageSquare, Send, Eye, XCircle, CheckCircle2, Plus, Wallet,
 } from 'lucide-react'
 
 import { formatMoney } from '@/pages/invoiceHelpers'
@@ -34,6 +34,39 @@ export function longDate(date) {
   // en-GB pins day-month-year order whatever the browser's locale, matching every other date on the page.
   return date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 }
+
+// ── The headline sentence (DASH-1) ────────────────────────────────────────────────────────────
+// ONE sentence computed from the key figures, never by a model, and never saying anything that is not in the data. A figure
+// that has `unconverted_count > 0` is missing some amounts (no exchange rate), so the sentence quotes the COUNT only and never
+// an amount that would be too low. With the figures unavailable there is no sentence at all.
+const invoiceWord = (n) => `invoice${n !== 1 ? 's' : ''}`
+
+export function headlineSentence(kpis, currency) {
+  if (!kpis?.available || !kpis.overdue || !kpis.outstanding) return null
+  const { overdue, outstanding } = kpis
+  if (overdue.count > 0) {
+    if (overdue.unconverted_count > 0) {
+      return `${overdue.count} ${invoiceWord(overdue.count)} ${overdue.count !== 1 ? 'are' : 'is'} overdue.`
+    }
+    return `${formatMoney(overdue.total, currency)} is overdue on ${overdue.count} ${invoiceWord(overdue.count)}.`
+  }
+  if (outstanding.count > 0) {
+    if (outstanding.unconverted_count > 0) {
+      return `${outstanding.count} ${invoiceWord(outstanding.count)} ${outstanding.count !== 1 ? 'are' : 'is'} waiting for payment; none are overdue.`
+    }
+    return `${formatMoney(outstanding.total, currency)} is waiting on ${outstanding.count} ${invoiceWord(outstanding.count)}; none are overdue.`
+  }
+  return "You're all caught up."
+}
+
+// ── Quick actions (DASH-1) ────────────────────────────────────────────────────────────────────
+// Every destination is a route that exists in App.jsx. `?new=1` is read by Invoices.jsx and Payments.jsx, which open their
+// own add dialog once and clear the parameter; /proposals/new is its own routed page.
+export const QUICK_ACTIONS = [
+  { key: 'invoice', label: 'New invoice', to: '/invoices?new=1', Icon: Plus, primary: true },
+  { key: 'payment', label: 'Record payment', to: '/payments?new=1', Icon: Wallet, primary: false },
+  { key: 'proposal', label: 'New proposal', to: '/proposals/new', Icon: FilePlus2, primary: false },
+]
 
 // ── Dates the API sends as plain calendar dates ("2026-11-04"): never run through `new Date()` ──
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -149,6 +182,12 @@ export function nothingNeedsAttention(attention) {
   )
 }
 
+// The number on the Needs your attention badge: invoices with unread messages are counted by invoice, as the card's own rows are.
+export function attentionTotal(attention) {
+  if (!attention) return 0
+  return attention.overdue_invoices.total_count + attention.unread_messages.invoice_count + attention.proposals_awaiting.total_count
+}
+
 export function moreCount(total, shown) {
   return Math.max(0, total - shown)
 }
@@ -204,6 +243,10 @@ export function activityLink(item) {
   if (item.kind === 'client_message') return `/invoices?invoice=${item.invoice_id}&tab=comments`
   return `/invoices?invoice=${item.invoice_id}`
 }
+
+// "Coming up and recent": how many rows each of its two sections shows (the server's lists are longer).
+export const UPCOMING_ROWS = 3
+export const ACTIVITY_ROWS = 5
 
 // ── Upcoming recurring ────────────────────────────────────────────────────────────────────────
 export const upcomingLink = (item) => `/invoices?invoice=${item.invoice_id}`

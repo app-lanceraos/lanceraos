@@ -1,48 +1,72 @@
 // src/components/DashboardAttentionCard.jsx
 //
-// What needs action: overdue invoices, unread client messages, proposals still waiting for an answer. Up to five rows
-// per group (the server already capped and ordered them), each a real link to the record; a group longer than its
-// list says "and N more" and links to the full list page. Every group empty is one calm line, not three empty boxes.
+// The hero of the page: what needs action NOW. Overdue invoices, unread client messages and proposals still waiting for an
+// answer, up to five rows per group (the server already capped and ordered them). Each row reads as an action: a severity
+// icon, what it is, why it needs you, the amount when there is one, and a chevron; the whole row is a real link to the record.
+// A group longer than its list says "and N more" and links to the full list page. A count badge sits in the header, and the
+// card carries an accent edge while the count is above zero (red when an invoice is overdue, the accent otherwise). Every group
+// empty is one calm line.
 import { Link } from 'react-router-dom'
-import { CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, FileText, MessageSquare } from 'lucide-react'
 
 import { formatMoney } from '@/pages/invoiceHelpers'
 import { formatTimestampPkt } from '@/pages/proposalHelpers'
 import {
-  messageLink, moreCount, nothingNeedsAttention, overdueLink, proposalLink,
+  attentionTotal, messageLink, moreCount, nothingNeedsAttention, overdueLink, proposalLink,
 } from '@/pages/dashboardHelpers'
 import DashboardCard from './DashboardCard'
 import DashboardUnavailable from './DashboardUnavailable'
 
+const SEVERITY = {
+  high: { chip: 'var(--status-red-bg)', ink: 'var(--status-red-text)' },
+  medium: { chip: 'var(--status-amber-bg)', ink: 'var(--status-amber-text)' },
+  info: { chip: 'var(--status-blue-bg)', ink: 'var(--status-blue-text)' },
+}
+
 export default function DashboardAttentionCard({ attention, onReload, className }) {
+  const usable = Boolean(attention?.available)
+  const total = usable ? attentionTotal(attention) : 0
+  const edge = usable && total > 0 ? (attention.overdue_invoices.total_count > 0 ? 'var(--status-red)' : 'var(--accent)') : undefined
+  const badge = usable && total > 0 ? (
+    <span
+      aria-label={`${total} item${total !== 1 ? 's' : ''} need${total === 1 ? 's' : ''} action`}
+      style={{ background: 'var(--status-red-bg)', color: 'var(--status-red-text)', borderRadius: 'var(--radius-full)', padding: '2px 10px', fontSize: '0.78rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
+    >
+      {total}
+    </span>
+  ) : null
+
   return (
-    <DashboardCard id="attention" title="Needs your attention" className={className}>
-      {!attention?.available ? (
+    <DashboardCard id="attention" title="Needs your attention" className={className} edge={edge} action={badge}>
+      {!usable ? (
         <DashboardUnavailable onReload={onReload} />
       ) : nothingNeedsAttention(attention) ? (
-        <div style={{ textAlign: 'center', padding: '24px 8px', color: 'var(--text-tertiary)' }}>
-          <CheckCircle2 size={22} aria-hidden="true" style={{ marginBottom: 8, color: 'var(--status-green-text)' }} />
-          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-secondary)' }}>Nothing needs your attention.</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', color: 'var(--text-secondary)' }}>
+          <CheckCircle2 size={22} aria-hidden="true" style={{ color: 'var(--status-green-text)', flexShrink: 0 }} />
+          <p style={{ margin: 0, fontSize: '0.9rem' }}>You&apos;re all caught up. Nothing needs action right now.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Group title="Overdue invoices" total={attention.overdue_invoices.total_count} shown={attention.overdue_invoices.items.length} moreTo="/invoices" moreLabel="overdue invoices">
             {attention.overdue_invoices.items.map((item) => (
-              <Row key={item.id} to={overdueLink(item)} primary={`${item.invoice_number} · ${item.client_name}`}
+              <Row key={item.id} to={overdueLink(item)} Icon={AlertTriangle} severity="high"
+                primary={`${item.invoice_number} · ${item.client_name}`}
                 secondary={`${item.days_overdue} day${item.days_overdue !== 1 ? 's' : ''} overdue`}
                 trailing={formatMoney(item.outstanding, item.currency)} danger />
             ))}
           </Group>
           <Group title="Unread messages" total={attention.unread_messages.invoice_count} shown={attention.unread_messages.items.length} moreTo="/invoices" moreLabel="invoices with unread messages">
             {attention.unread_messages.items.map((item) => (
-              <Row key={item.invoice_id} to={messageLink(item)} primary={`${item.invoice_number} · ${item.client_name}`}
+              <Row key={item.invoice_id} to={messageLink(item)} Icon={MessageSquare} severity="info"
+                primary={`${item.invoice_number} · ${item.client_name}`}
                 secondary={`Latest ${formatTimestampPkt(item.latest_at)}`}
                 trailing={`${item.unread_count} unread`} />
             ))}
           </Group>
           <Group title="Proposals awaiting an answer" total={attention.proposals_awaiting.total_count} shown={attention.proposals_awaiting.items.length} moreTo="/proposals" moreLabel="proposals">
             {attention.proposals_awaiting.items.map((item) => (
-              <Row key={item.id} to={proposalLink(item)} primary={`${item.title}${item.client_name ? ` · ${item.client_name}` : ''}`}
+              <Row key={item.id} to={proposalLink(item)} Icon={FileText} severity={item.is_expired ? 'high' : 'medium'}
+                primary={`${item.title}${item.client_name ? ` · ${item.client_name}` : ''}`}
                 secondary={`${item.status === 'viewed' ? 'Viewed' : 'Sent'} ${formatTimestampPkt(item.sent_at)}`}
                 trailing={item.is_expired ? 'Expired' : null} danger={item.is_expired} />
             ))}
@@ -58,13 +82,13 @@ function Group({ title, total, shown, moreTo, moreLabel, children }) {
   const more = moreCount(total, shown)
   return (
     <div>
-      <h3 style={{ margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         {title}
         <span style={{ background: 'var(--bg-surface-3)', color: 'var(--text-secondary)', borderRadius: 'var(--radius-full)', padding: '1px 8px', fontSize: '0.7rem' }}>{total}</span>
       </h3>
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{children}</ul>
       {more > 0 && (
-        <Link to={moreTo} className="dash-link" style={{ display: 'inline-block', marginTop: 6, fontSize: '0.78rem', color: 'var(--accent-text, var(--accent))', textDecoration: 'none', borderRadius: 4 }}>
+        <Link to={moreTo} className="dash-link" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 6px', fontSize: '0.8rem', color: 'var(--accent-text, var(--accent))', textDecoration: 'none', borderRadius: 4 }}>
           and {more} more {moreLabel}
         </Link>
       )}
@@ -72,15 +96,20 @@ function Group({ title, total, shown, moreTo, moreLabel, children }) {
   )
 }
 
-function Row({ to, primary, secondary, trailing, danger }) {
+function Row({ to, Icon, severity, primary, secondary, trailing, danger }) {
+  const tone = SEVERITY[severity]
   return (
     <li>
-      <Link to={to} className="dash-link dash-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 6px', borderRadius: 'var(--radius-md)', textDecoration: 'none', color: 'inherit' }}>
-        <span style={{ minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{primary}</span>
-          <span style={{ display: 'block', fontSize: '0.72rem', color: danger ? 'var(--status-red-text)' : 'var(--text-tertiary)' }}>{secondary}</span>
+      <Link to={to} className="dash-link dash-row" style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '8px 8px', borderRadius: 'var(--radius-md)', textDecoration: 'none', color: 'inherit' }}>
+        <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 'var(--radius-full)', background: tone.chip, color: tone.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Icon size={16} />
         </span>
-        {trailing && <span style={{ flexShrink: 0, fontSize: '0.8rem', fontWeight: 700, color: danger ? 'var(--status-red-text)' : 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{trailing}</span>}
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <span className="dash-row-primary" style={{ display: 'block', fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{primary}</span>
+          <span style={{ display: 'block', fontSize: '0.74rem', color: danger ? 'var(--status-red-text)' : 'var(--text-tertiary)' }}>{secondary}</span>
+        </span>
+        {trailing && <span style={{ flexShrink: 0, fontSize: '0.82rem', fontWeight: 700, color: danger ? 'var(--status-red-text)' : 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{trailing}</span>}
+        <ChevronRight size={16} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--text-tertiary)' }} />
       </Link>
     </li>
   )

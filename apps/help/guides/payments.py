@@ -74,12 +74,12 @@ GUIDES = (
         [
             p('LanceraOS saves exchange rates once a day. A payment or an expense keeps the rate from around its own date, so past months do not change when rates move later.'),
             p('If no rate was saved near a date, the closest one available is used and the item is marked as estimated. Totals that include it are approximate, and the page tells you how many items are affected. If no rate exists at all for a currency, that item is left out of converted totals.'),
-            p('The Dashboard has an "Exchange rates" card with the latest saved rates for the dollar, euro and pound against the rupee. It shows the date of the daily update and tells you when the rates are out of date.'),
+            p('At the very bottom of the Dashboard, a closed row called "Exchange rates" opens to the latest saved rates for the dollar, euro and pound against the rupee. It shows the date of the daily update and tells you when the rates are out of date.'),
             note('These rates are for your own records. They are not the rate your bank or Payoneer or Wise used on the day.'),
             link('Open the Dashboard', '/dashboard'),
         ],
         related=['record-a-payment', 'record-an-expense', 'your-dashboard', 'profit-and-loss'],
         ui_labels=['Exchange rates'],
-        sources=['frontend/src/pages/paymentsHelpers.js', 'frontend/src/components/DashboardRatesCard.jsx', 'apps/payments/rates.py'],
-        checked_on=NOW),
+        sources=['frontend/src/pages/paymentsHelpers.js', 'frontend/src/components/DashboardRatesRow.jsx', 'apps/payments/rates.py'],
+        checked_on='2026-12-26'),
 )

@@ -15,6 +15,7 @@
 // Dialogs and the side panel are feature-local components (PaymentFormModal, PaymentDetailPanel, PaymentLinkModal): this
 // page only decides which one is open.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ArrowUpDown, Info, Plus, Search, Upload, Wallet, X } from 'lucide-react'
 
 import api from '@/lib/api'
@@ -80,6 +81,14 @@ export default function Payments() {
   const rangeProblem = dateRangeProblem(filters.start, filters.end)
 
   const openCreate = useCallback(() => setFormState({ mode: 'create' }), [])
+  // `?new=1` is the Dashboard's "Record payment" quick action: open the add dialog once, then clear the parameter.
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const newParam = searchParams.get('new')
+    if (!newParam) return
+    setSearchParams({}, { replace: true })
+    if (newParam === '1') openCreate()
+  }, [searchParams, setSearchParams, openCreate])
   const openImport = useCallback(() => setImportOpen(true), [])
   // Memoised: AppShell re-renders on every header-action change, and a fresh JSX node each render would re-fire the
   // registration effect forever (the same trap Clients.jsx documents).

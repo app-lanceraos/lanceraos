@@ -201,6 +201,7 @@ export default function Invoices() {
   // Deep links into this page, resolved in ONE place:
   //   ?invoice=<id>[&tab=<tab>]   — notification click-through, and the client panel's invoice rows
   //   ?new_for_client=<client id> — the client panel's "New Invoice" button
+  //   ?new=1                      — the Dashboard's "New invoice" quick action (opens the empty wizard)
   //
   // `?invoice=` is routed BY STATUS exactly as a row click is (`openDetail`
   // below): a draft opens the wizard in edit mode, everything else opens the
@@ -221,7 +222,19 @@ export default function Invoices() {
   useEffect(() => {
     const invoiceParam = searchParams.get('invoice')
     const newForClientParam = searchParams.get('new_for_client')
-    if (!invoiceParam && !newForClientParam) return
+    const newParam = searchParams.get('new')
+    if (!invoiceParam && !newForClientParam && !newParam) return
+    if (!invoiceParam && !newForClientParam) {
+      // Only `?new=1` opens the wizard; any other value is cleared and ignored.
+      deepLinkRequestId.current += 1
+      setSearchParams({}, { replace: true })
+      if (newParam === '1') {
+        setCreateError(null)
+        setNewInvoiceClient(null)
+        setShowNewWizard(true)
+      }
+      return
+    }
     const tabParam = searchParams.get('tab')
     const requestId = ++deepLinkRequestId.current
     setSearchParams({}, { replace: true })

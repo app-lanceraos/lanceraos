@@ -17793,3 +17793,38 @@ so last month is above the month before on any run date).
 
 **Known limits.** On a server with few exchange-rate snapshots the old payments use the nearest one ("estimated" rate); the figures are right but the Payments page says so.
 The registry lives in `core.AuditLog`: if that table is ever pruned, `--reset` refuses the account (it would look like it holds data of its own).
+
+---
+
+## Date: 26 December 2026 (Prompt DASH-1) — Dashboard redesign: six surfaces, what to do next first, a compact chart
+
+**Decision.** The owner disliked the Dashboard for four reasons: too many cards, boring, the chart too big, hard to see what to do next. The page went from eleven
+surfaces to six and now leads with action. Frontend only, on the SAME data: `GET /api/dashboard/summary/`, the Insights request and the health request are unchanged.
+The surfaces: the header (greeting, date, one headline sentence computed by code, three quick actions), ONE key-figures strip, Needs your attention as the hero beside
+Financial health, a compact income chart beside Insights, and ONE "Coming up and recent" card holding the upcoming recurring invoices and the recent activity. Exchange
+rates stopped being a card and became a closed `<details>` row at the very bottom. On a phone, what needs action comes before history.
+
+**Rules kept.** One summary request with per-section `available` flags and Reload; Insights and Financial health own their requests and stay mounted while the summary
+loads, succeeds or fails; the skeleton is drawn in the final layout; a refetch dims the page; the chart keeps `role="img"` and its hidden table; links, not clickable divs;
+`:focus-visible` rings; 44px targets; tokens only; the visible words the Help guides quote did not change.
+
+**Choices worth recording.** (1) The headline never quotes an amount when the figure behind it has `unconverted_count > 0` (the count only): an amount that leaves
+invoices out would be too low. (2) The quick actions reach the real dialogs through `?new=1` on `/invoices` and `/payments` (read once, then cleared), a small addition to
+two pages; `/proposals/new` is already a routed page. Without it "New invoice" would only land on a list. (3) Insights spans the chart row and the next row instead of
+sitting in a row of its own with the "Coming up" card full width: a tall, narrow list next to a 200px chart left a half-empty chart box, and this arrangement balances the
+two columns. The chart and the Financial health card top-align instead of stretching. (4) The plot is 100px (the card about 204px), the latest month in the accent and the
+earlier months in the neutral text token at reduced opacity, so no new colour value. (5) A failed Exchange rates section opens its row, so the failure is not hidden behind a
+closed summary.
+
+**Also changed.** The Help guide `your-dashboard` body now describes the new page (`LIBRARY_VERSION` `d86c51a516af`; `INDEX_VERSION` still `46e9e9ece4de`, no slug, title,
+summary, keyword or related list touched). `exchange-rates-and-converted-amounts` said the Dashboard has an "Exchange rates" card and listed a deleted component as its
+source; its body and `sources` were corrected. Four components were deleted (`DashboardKpiCard`, `DashboardUpcomingCard`, `DashboardActivityCard`, `DashboardRatesCard`) and
+three added (`DashboardKpiStrip`, `DashboardComingUpCard`, `DashboardRatesRow`).
+
+**Alternatives considered.** Tabs inside "Coming up and recent" (rejected: hides content for no gain). Keeping the four KPI tiles and only shrinking the chart (rejected: it
+leaves the "too many cards" complaint). A model-written headline (rejected: code states only what is in the data). Making the chart stretch to match Insights (rejected: it
+is the owner's "too big" complaint again).
+
+**Known limits.** With the summary request failing, Insights and Financial health sit in their right-hand cells with an empty left side (the same behaviour as before). No
+live backend was used for the screenshots: the page was driven in Chromium with the tracked fixtures answering the API calls.
+

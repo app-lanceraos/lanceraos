@@ -51,24 +51,28 @@ export default function DashboardInsightsCard({ className }) {
       ) : state === 'error' || !data ? (
         <DashboardUnavailable onReload={load} />
       ) : data.status === 'empty' || data.insights.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '20px 8px', color: 'var(--text-tertiary)' }}>
+        <div style={{ textAlign: 'center', padding: '12px 8px', color: 'var(--text-tertiary)' }}>
           <BarChart3 size={22} aria-hidden="true" style={{ marginBottom: 8, opacity: 0.5 }} />
           <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.5 }}>{data.empty_hint || INSIGHTS_EMPTY_FALLBACK}</p>
         </div>
       ) : (
         <>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-            {data.insights.map((item) => (
-              <li key={item.fact} style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '14px 16px', minWidth: 0 }}>
-                <Lightbulb size={16} aria-hidden="true" style={{ color: 'var(--accent)', marginBottom: 8 }} />
-                <p style={{ margin: 0, fontSize: '0.86rem', lineHeight: 1.5, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{item.observation}</p>
-                <p style={{ margin: '8px 0 0', fontSize: '0.8rem', lineHeight: 1.5, color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{item.suggestion}</p>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
+            {data.insights.map((item, index) => (
+              <li key={item.fact} style={{ display: 'flex', gap: 10, minWidth: 0, padding: '10px 0', borderTop: index === 0 ? 'none' : '1px solid var(--border-subtle)' }}>
+                <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 'var(--radius-full)', background: 'var(--accent-glow)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Lightbulb size={14} />
+                </span>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '0.84rem', lineHeight: 1.45, fontWeight: 600, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{item.observation}</span>
+                  <span style={{ display: 'block', margin: '3px 0 0', fontSize: '0.78rem', lineHeight: 1.45, color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{item.suggestion}</span>
+                </span>
               </li>
             ))}
           </ul>
           {showAiFooter(data.source) && (
-            <p style={{ margin: '12px 0 0', display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
-              <Sparkles size={12} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <p style={{ margin: '6px 0 0', display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>
+              <Sparkles size={12} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>{INSIGHTS_FOOTER}</span>
             </p>
           )}
@@ -78,16 +82,19 @@ export default function DashboardInsightsCard({ className }) {
   )
 }
 
-// Same footprint as the ready state (same grid, same item height) so nothing jumps when the text arrives.
+// Same footprint as the ready state (the same vertical list, rows of about the same height) so nothing jumps when the text arrives.
 function InsightsSkeleton() {
+  const bone = (style) => ({ background: 'var(--bg-surface-3)', borderRadius: 'var(--radius-sm)', animation: 'skeleton-pulse 1.4s ease-in-out infinite', ...style })
   return (
-    <div role="status" aria-label="Loading insights" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+    <div role="status" aria-label="Loading insights" style={{ display: 'flex', flexDirection: 'column' }}>
       {Array.from({ length: INSIGHTS_SKELETON_ROWS }, (_, i) => (
-        <div key={i} style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '14px 16px', minHeight: 118 }}>
-          <div style={{ height: 16, width: 16, background: 'var(--bg-surface-3)', borderRadius: 'var(--radius-sm)', animation: 'skeleton-pulse 1.4s ease-in-out infinite', marginBottom: 10 }} />
-          <div style={{ height: 12, width: '95%', background: 'var(--bg-surface-3)', borderRadius: 'var(--radius-sm)', animation: 'skeleton-pulse 1.4s ease-in-out infinite', marginBottom: 6 }} />
-          <div style={{ height: 12, width: '70%', background: 'var(--bg-surface-3)', borderRadius: 'var(--radius-sm)', animation: 'skeleton-pulse 1.4s ease-in-out infinite', marginBottom: 14 }} />
-          <div style={{ height: 10, width: '85%', background: 'var(--bg-surface-3)', borderRadius: 'var(--radius-sm)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
+        <div key={i} style={{ display: 'flex', gap: 10, padding: '10px 0', borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle)' }}>
+          <div style={bone({ height: 26, width: 26, borderRadius: 'var(--radius-full)', flexShrink: 0 })} />
+          <div style={{ flex: 1 }}>
+            <div style={bone({ height: 12, width: '95%', marginBottom: 6 })} />
+            <div style={bone({ height: 12, width: '70%', marginBottom: 8 })} />
+            <div style={bone({ height: 10, width: '85%' })} />
+          </div>
         </div>
       ))}
     </div>

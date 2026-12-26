@@ -670,36 +670,59 @@ Freelancer-side displays label them: `formatTimestampPkt` appends " PKT" (a list
 e.g. "Updated (PKT)"). The public client page already labels its times PKT. Converting to the profile's timezone is
 a separate, platform-wide decision, not made here.
 
-### Dashboard layout (`/dashboard`, 04 November 2026)
+### Dashboard layout (`/dashboard`, 04 November 2026; redesigned 26 December 2026, Prompt DASH-1)
 
-Header: `h1` greeting ("Good morning, Ali") plus the device-local date. The greeting is the ONE thing on the page that uses
-the device clock: 05:00-11:59 "Good morning", 12:00-16:59 "Good afternoon", otherwise "Good evening" (never "Good night", it is
-a farewell). Name = first name, else username, else none. Everything else is naive Pakistan time shown as written with a PKT
+**Why it changed.** The owner's four reasons: too many cards, boring, the chart too big, hard to see what to do next. The page went from eleven
+surfaces to six and puts what needs action first. Same data, same endpoints; frontend only.
+
+Header (no surface): `h1` greeting ("Good morning, Ali") plus the device-local date, under them ONE headline sentence, and on the right three quick
+actions. The greeting is the ONE thing on the page that uses the device clock: 05:00-11:59 "Good morning", 12:00-16:59 "Good afternoon", otherwise
+"Good evening" (never "Good night"). Name = first name, else username, else none. Everything else is naive Pakistan time shown as written with a PKT
 label; no relative times.
+- **Headline sentence** (`dashboardHelpers.headlineSentence`, code, never a model): overdue invoices exist -> "`<amount>` is overdue on `<n>` invoice(s)."; else
+  money outstanding -> "`<amount>` is waiting on `<n>` invoice(s); none are overdue."; else "You're all caught up." A figure with `unconverted_count > 0` quotes the
+  COUNT only ("2 invoices are overdue.") and never an amount. With the figures unavailable there is no sentence.
+- **Quick actions** (`QUICK_ACTIONS`, a `nav` of real links, each at least 44px tall, wrapping): primary "New invoice" -> `/invoices?new=1`, ghost "Record payment"
+  -> `/payments?new=1`, ghost "New proposal" -> `/proposals/new`. `?new=1` is read once by Invoices.jsx and Payments.jsx, which open their own add dialog and clear it.
 
-Desktop (a CSS grid with named areas, 16px gap): a row of four KPI tiles; then `chart chart health` / `chart chart attention` /
-`insights insights insights` / `activity activity upcoming` / `activity activity rates`. At <= 768px it is one column in the order
-**greeting, KPIs (2 x 2), Needs attention, Financial health, chart, Insights, Upcoming, Activity, Rates** — what needs action
-comes before history (the grid items carry `order`; the Financial health widget was added by Prompt 19, see "Health Score page"). Nothing may scroll
-horizontally at 320px.
+The six surfaces, desktop (a CSS grid, three columns, 16px gap, named areas):
+`figures figures figures` / `attention attention health` / `chart chart insights` / `recent recent insights` / `rates rates rates`.
+1. **Key figures** (`DashboardKpiStrip`): ONE surface, four cells with thin dividers (Outstanding, Overdue, Paid this month, Active clients), each a real `<Link>`,
+   a 1.65rem numeral, a 36px icon chip tinted with the status token's own `-bg` and `-text`, the month-over-month delta chip on Paid this month, and the same
+   unconverted notes as before. Overdue is red only when something is overdue.
+2. **Needs your attention** (`DashboardAttentionCard`), the hero: rows read as actions (a severity icon chip, what, why, the amount, a chevron, the whole row a link,
+   at least 56px tall), groups kept (overdue invoices, unread messages, proposals awaiting an answer), a count badge in the header and a 3px left accent edge while
+   the count is above zero (red when an invoice is overdue, the accent otherwise). Empty: "You're all caught up. Nothing needs action right now."
+3. **Financial health** (unchanged widget, own request), top-aligned in its cell so a short card does not draw an empty box beside a long attention list.
+4. **Income chart** (`DashboardIncomeChart`), COMPACT: a 100px plot, the card about 204px. The latest month is drawn in the accent (`COLLECTED_BAR_COLORS`, the
+   `--chart-series-collected` pair mirrored as hex); the earlier months in the neutral `--text-tertiary` token at 40% opacity (set through `style` so the token resolves).
+   One series, no legend; `role="img"` with a one-sentence label plus a visually hidden table of the six values beside it. It does not stretch (`align-self: start`).
+5. **Insights** (`DashboardInsightsCard`): a vertical list (a `Lightbulb` chip, the observation in semi-bold, the suggestion below it) in the narrow column, spanning
+   the chart row and the next row so the left column (chart + "Coming up and recent") balances it. Own request, always rendered. Footer only for `ai` or `mixed`.
+6. **Coming up and recent** (`DashboardComingUpCard`): ONE card (2/3 width), two sections inside it, NO tabs: "Upcoming recurring invoices" (at most three rows, next seven
+   days) and "Recent activity" (at most five rows, last 14 days), side by side on a desktop (`.dash-two`) and stacked on a phone. Each section has its own failure state.
 
-Pieces: every section is a `DashboardCard` (the standard card recipe, a real `h2`, a `<section>` landmark). KPI tiles are real
-`<Link>`s (never clickable divs) with the `InvoiceKPIStrip` look. A section the server could not build shows "Couldn't load
-this section." and a Reload button inside its own card; the others render normally. Loading is a grey skeleton in the final
-layout (`skeleton-pulse`); a refetch dims the page (opacity .6) instead of unmounting it. The chart is one series, no legend,
-colours from the `--chart-series-collected` pair mirrored as hex, `role="img"` with a one-sentence label, plus a
-visually-hidden table of the six values next to it. Rates are labelled "Daily rate · updated <date>", never "live".
-Keyboard: every link shows a `:focus-visible` ring (`.dash-link`, 2px accent outline).
+**Exchange rates** is not a card: a native `<details>` row (`DashboardRatesRow`) at the very bottom, CLOSED by default, summary text "Exchange rates"; open, it shows
+"Daily rate · updated <date>" (never "live") and the pairs. A failed section opens the row so its "Couldn't load this section." and Reload are visible.
 
-**Insights card (06 November 2026).** A `DashboardCard` titled "Insights" ("From your own numbers"), a FULL-WIDTH row between the
-chart/attention-and-health rows and the activity row (the grid areas are listed under "Desktop" above); on mobile the order is
-attention, health, chart, insights, upcoming, activity, rates. It owns its own request and is always
-rendered, so there is no layout jump: loading is three skeleton tiles of the ready tiles' height. Ready: up to three tiles in a grid
-`repeat(auto-fit, minmax(240px, 1fr))`, each a `Lightbulb` icon, the observation in primary text and the suggestion below it in
-secondary text, both plain React text nodes (escaped, never HTML). Empty: a quiet `BarChart3` message with the server's hint. Error:
+**At <= 768px** one column in the order **header and actions, figures (2 x 2), Needs your attention, Financial health, Insights, chart, Coming up and recent,
+Exchange rates** (the grid items carry `order`): what needs action comes before history. Below 480px a figure's icon sits above its text and the numeral shrinks so
+"PKR 1,442,372" stays on one line; attention rows let the client name wrap instead of truncating. Nothing may scroll horizontally down to 320px (measured:
+`scrollWidth == clientWidth`).
+
+Pieces: every surface is a `DashboardCard` (the standard card recipe, a real `h2`, a `<section>` landmark; the key-figures strip is a `<section aria-label="Key figures">`).
+A section the server could not build shows "Couldn't load this section." and a Reload button inside its own surface; the others render normally. Loading is a grey
+skeleton drawn in the FINAL layout (`skeleton-pulse`); a refetch dims the page (opacity .6) instead of unmounting it. Keyboard: every link and button shows a
+`:focus-visible` ring (`.dash-link`, 2px accent outline); touch targets are 44px. "Not boring" means hierarchy and care, not decoration: no gradients, no new colour
+value (tokens only; a test scans the new files), no animation longer than the theme's 150ms token, and nothing moves under `prefers-reduced-motion: reduce`.
+
+**Insights card (06 November 2026).** A `DashboardCard` titled "Insights" ("From your own numbers"), in the narrow right column beside the chart (since DASH-1, 26 December 2026; it was a
+full-width row of up to three tiles); on mobile the order is figures, attention, health, insights, chart, recent, rates. It owns its own request and is always
+rendered, so there is no layout jump: loading is three skeleton rows of the ready rows' height. Ready: up to three items in one vertical list, each a `Lightbulb` chip, the observation in primary
+text and the suggestion below it in secondary text, both plain React text nodes (escaped, never HTML). Empty: a quiet `BarChart3` message with the server's hint. Error:
 `DashboardUnavailable` whose Reload refetches the insights only. Footer (`Sparkles` + "Written by AI from your own figures. Check them
 against your invoices before acting.") ONLY for `source` `ai` or `mixed`, never for the fixed-sentence `template`. No focusable
-element inside the ready card (the tiles are not links). 320px: no horizontal scroll.
+element inside the ready card (the rows are not links). 320px: no horizontal scroll.
 
 ### Payments page (`/payments`, 08 November 2026)
 

@@ -1,64 +1,88 @@
 // src/pages/Dashboard.jsx
 //
-// /dashboard — the landing page. ONE request (GET /api/dashboard/summary/) feeds every card, so the page has one loading
-// state and shows one consistent moment. Each section arrives with its own `available` flag: if the server could not
-// build one section, only that card says so (with a Reload) and the rest render normally.
+// /dashboard — the landing page (redesigned in Prompt DASH-1: six surfaces instead of eleven, what to do next first).
 //
-// The Insights card (Prompt 09) is the one exception to "one request": it owns its OWN request to
-// GET /api/dashboard/insights/ because a model can take several seconds and the summary must never wait for it. It is always
-// rendered in its grid slot (even while the summary is loading or has failed), so it never blinks in or collapses.
+//   header        greeting, date, ONE headline sentence computed by code (dashboardHelpers.headlineSentence), and three quick actions
+//   key figures   ONE surface, four cells (Outstanding, Overdue, Paid this month, Active clients)
+//   attention     the hero: what needs action (2/3), beside Financial health (1/3)
+//   chart         the compact six-month income chart (2/3); Insights (1/3) sits beside it and spans down beside the next card
+//   recent        ONE card (2/3), two sections: Upcoming recurring invoices and Recent activity
+//   rates         a closed <details> row at the very bottom ("Exchange rates")
 //
-// The Financial health widget (Prompt 19) is the second exception: it owns its OWN request to GET /api/health/mini/ so a slow
-// or failed health request never delays or hides the rest of this page, and a failed summary never hides the widget. It is
-// always rendered in its grid slot, like Insights.
+// ONE request (GET /api/dashboard/summary/) feeds the figures, attention, chart, coming-up and rates, so the page has one loading
+// state and shows one consistent moment. Each section arrives with its own `available` flag: if the server could not build one
+// section, only that section says so (with a Reload) and the rest render normally.
 //
-// Layout: desktop is a 3-column grid (the chart on the left, 2/3 wide and two rows tall, with Financial health above Needs
-// attention on the right, then a full-width Insights row, then activity 2/3 beside upcoming + rates). At <=768px it is one
-// column in the order that puts what needs action BEFORE history: greeting, KPIs, needs attention, financial health, chart,
-// insights, upcoming, activity, rates.
+// Two surfaces own their OWN requests and are the exception: Insights (GET /api/dashboard/insights/, a model can take several
+// seconds) and Financial health (GET /api/health/mini/). Both are always rendered in their grid slot, so they stay MOUNTED while the
+// summary loads, succeeds or fails, and never delay or hide the rest of the page.
+//
+// Phone order (<= 768px): header and actions, figures (2 x 2), Needs your attention, Financial health, Insights, chart, Coming up and
+// recent, Exchange rates — what needs action comes before history.
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Clock, RefreshCw, Users, Wallet } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
 
 import api from '@/lib/api'
 import useTitle from '@/hooks/useTitle'
 import useAuthStore from '@/store/authStore'
 import FosAlert from '@/components/FosAlert'
-import DashboardActivityCard from '@/components/DashboardActivityCard'
 import DashboardAttentionCard from '@/components/DashboardAttentionCard'
+import DashboardComingUpCard from '@/components/DashboardComingUpCard'
 import DashboardHealthCard from '@/components/DashboardHealthCard'
 import DashboardIncomeChart from '@/components/DashboardIncomeChart'
 import DashboardInsightsCard from '@/components/DashboardInsightsCard'
-import DashboardKpiCard from '@/components/DashboardKpiCard'
-import DashboardRatesCard from '@/components/DashboardRatesCard'
-import DashboardUnavailable from '@/components/DashboardUnavailable'
-import DashboardUpcomingCard from '@/components/DashboardUpcomingCard'
-import { formatMoney } from '@/pages/invoiceHelpers'
-import {
-  KPI_LINKS, deltaView, greetingLine, invoiceNote, longDate, paymentNote,
-} from '@/pages/dashboardHelpers'
+import DashboardKpiStrip from '@/components/DashboardKpiStrip'
+import DashboardRatesRow from '@/components/DashboardRatesRow'
+import { greetingLine, headlineSentence, longDate, QUICK_ACTIONS } from '@/pages/dashboardHelpers'
 
 const LAYOUT_CSS = `
+  .dash-page { transition: opacity var(--transition-fast); }
   .dash-layout { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas: "chart chart health" "chart chart attention" "insights insights insights" "activity activity upcoming" "activity activity rates"; }
-  .dash-area-chart { grid-area: chart; } .dash-area-attention { grid-area: attention; } .dash-area-health { grid-area: health; }
-  .dash-area-insights { grid-area: insights; } .dash-area-activity { grid-area: activity; } .dash-area-upcoming { grid-area: upcoming; } .dash-area-rates { grid-area: rates; }
-  .dash-kpis { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+    grid-template-areas: "figures figures figures" "attention attention health" "chart chart insights" "recent recent insights" "rates rates rates"; }
+  /* Insights is a tall, narrow list: it spans the chart row and the coming-up row so the left column (about 200px of chart plus the
+     card) balances it. The chart keeps its compact height instead of stretching, and Financial health, shorter than a full list of
+     attention rows, sits at the top of its cell instead of drawing an empty box. */
+  .dash-area-chart, .dash-area-health { align-self: start; }
+  .dash-area-figures { grid-area: figures; } .dash-area-attention { grid-area: attention; } .dash-area-health { grid-area: health; }
+  .dash-area-chart { grid-area: chart; } .dash-area-insights { grid-area: insights; } .dash-area-recent { grid-area: recent; } .dash-area-rates { grid-area: rates; }
+  .dash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dash-action { min-height: 44px; }
+  .dash-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dash-fig + .dash-fig { border-left: 1px solid var(--border-subtle); }
+  .dash-fig:first-child { border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+  .dash-fig:last-child { border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }
+  .dash-two { display: grid; gap: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dash-rates-summary::-webkit-details-marker { display: none; }
+  .dash-rates-chevron { transition: transform var(--transition-fast); }
+  .dash-rates[open] .dash-rates-chevron { transform: rotate(90deg); }
   @media (hover: hover) {
-    .dash-kpi:hover { border-color: var(--border-strong, var(--accent)); }
-    .dash-row:hover { background: var(--bg-surface-2); }
+    .dash-fig:hover, .dash-row:hover, .dash-rates-summary:hover { background: var(--bg-surface-2); }
   }
   @media (max-width: 768px) {
     .dash-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
     .dash-layout > * { grid-area: auto !important; }
-    .dash-area-attention { order: 1; } .dash-area-health { order: 2; } .dash-area-chart { order: 3; } .dash-area-insights { order: 4; }
-    .dash-area-upcoming { order: 5; } .dash-area-activity { order: 6; } .dash-area-rates { order: 7; }
-    .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .dash-area-figures { order: 1; } .dash-area-attention { order: 2; } .dash-area-health { order: 3; } .dash-area-insights { order: 4; }
+    .dash-area-chart { order: 5; } .dash-area-recent { order: 6; } .dash-area-rates { order: 7; }
+    .dash-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-fig:nth-child(odd) { border-left: 0; }
+    .dash-fig:nth-child(n+3) { border-top: 1px solid var(--border-subtle); }
+    .dash-fig:first-child { border-radius: var(--radius-lg) 0 0 0; } .dash-fig:nth-child(2) { border-radius: 0 var(--radius-lg) 0 0; }
+    .dash-fig:nth-child(3) { border-radius: 0 0 0 var(--radius-lg); } .dash-fig:last-child { border-radius: 0 0 var(--radius-lg) 0; }
+    .dash-two { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   }
-  /* Two tiles side by side leave ~130px for the figure at phone width: shrink it so "PKR 1,442,372" stays on one line. */
+  /* Two cells side by side leave ~140px for a figure at phone width: the icon moves above the text and the figure shrinks so
+     "PKR 1,442,372" stays on one line. */
   @media (max-width: 480px) {
-    .dash-kpi { padding: 12px 12px !important; }
-    .dash-kpi-value { font-size: 1.02rem !important; }
+    .dash-fig { flex-direction: column; gap: 8px !important; padding: 14px 12px !important; }
+    .dash-fig-value { font-size: 1.1rem !important; }
+    .dash-action { flex: 1 1 auto; justify-content: center; }
+    /* A phone row has no room for the client name beside the amount: let it wrap rather than cut it off. */
+    .dash-row-primary { white-space: normal !important; overflow-wrap: anywhere; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dash-page, .dash-page * { transition: none !important; animation: none !important; }
   }
 `
 
@@ -96,80 +120,54 @@ export default function Dashboard() {
   const now = new Date()
   const showSkeleton = loading && !data
   const refetching = loading && !!data
+  const headline = data ? headlineSentence(data.kpis, data.currency) : null
 
   return (
-    <div style={{ opacity: refetching ? 0.6 : 1, transition: 'opacity var(--transition-base, 150ms ease)' }} aria-busy={loading}>
+    <div className="dash-page" style={{ opacity: refetching ? 0.6 : 1 }} aria-busy={loading}>
       <style>{LAYOUT_CSS}</style>
 
-      <header style={{ marginBottom: 20 }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>{greetingLine(now, user)}</h1>
-        <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'var(--text-tertiary)' }}>{longDate(now)}</p>
+      <header style={{ marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-primary)' }}>{greetingLine(now, user)}</h1>
+          <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'var(--text-tertiary)' }}>{longDate(now)}</p>
+          {headline && <p style={{ margin: '10px 0 0', fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{headline}</p>}
+        </div>
+        <nav aria-label="Quick actions" className="dash-actions">
+          {QUICK_ACTIONS.map(({ key, label, to, Icon, primary }) => (
+            <Link key={key} to={to} className={`fos-btn dash-link dash-action ${primary ? 'fos-btn-accent' : 'fos-btn-ghost'}`}>
+              <Icon size={15} aria-hidden="true" /> {label}
+            </Link>
+          ))}
+        </nav>
       </header>
 
       {error && (
         <FosAlert type="error" style={{ marginBottom: 16 }}>
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <span>{error}</span>
-            <button type="button" className="fos-btn fos-btn-ghost" style={{ fontSize: '0.78rem', padding: '5px 10px' }} onClick={load} disabled={loading}>
+            <button type="button" className="fos-btn fos-btn-ghost" style={{ fontSize: '0.78rem', padding: '5px 10px', minHeight: 44 }} onClick={load} disabled={loading}>
               <RefreshCw size={13} aria-hidden="true" /> Retry
             </button>
           </span>
         </FosAlert>
       )}
 
-      {showSkeleton ? <KpiSkeleton /> : data ? <KpiRow kpis={data.kpis} currency={data.currency} onReload={load} /> : null}
-
       {/* One grid for every state, so the Insights and Financial health cards (which own their own requests) keep their slots,
           and stay MOUNTED, while the summary loads, succeeds or fails. */}
       <div className="dash-layout">
-        {data ? <DashboardIncomeChart className="dash-area-chart" trend={data.income_trend} currency={data.currency} onReload={load} />
-          : showSkeleton ? <SkeletonCard className="dash-area-chart" rows={1} height={220} /> : null}
+        {data ? <div className="dash-area-figures" style={{ minWidth: 0 }}><DashboardKpiStrip kpis={data.kpis} currency={data.currency} onReload={load} /></div>
+          : showSkeleton ? <KpiSkeleton /> : null}
         {data ? <DashboardAttentionCard className="dash-area-attention" attention={data.needs_attention} onReload={load} />
-          : showSkeleton ? <SkeletonCard className="dash-area-attention" rows={4} /> : null}
+          : showSkeleton ? <SkeletonCard className="dash-area-attention" rows={3} height={44} /> : null}
         <DashboardHealthCard className="dash-area-health" />
+        {data ? <DashboardIncomeChart className="dash-area-chart" trend={data.income_trend} currency={data.currency} onReload={load} />
+          : showSkeleton ? <SkeletonCard className="dash-area-chart" rows={1} height={100} /> : null}
         <DashboardInsightsCard className="dash-area-insights" />
-        {data ? <DashboardActivityCard className="dash-area-activity" activity={data.recent_activity} onReload={load} />
-          : showSkeleton ? <SkeletonCard className="dash-area-activity" rows={5} /> : null}
-        {data ? <DashboardUpcomingCard className="dash-area-upcoming" upcoming={data.upcoming_recurring} onReload={load} />
-          : showSkeleton ? <SkeletonCard className="dash-area-upcoming" rows={2} /> : null}
-        {data ? <DashboardRatesCard className="dash-area-rates" rates={data.exchange_rates} onReload={load} />
-          : showSkeleton ? <SkeletonCard className="dash-area-rates" rows={3} height={24} /> : null}
+        {data ? <DashboardComingUpCard className="dash-area-recent" upcoming={data.upcoming_recurring} activity={data.recent_activity} onReload={load} />
+          : showSkeleton ? <SkeletonCard className="dash-area-recent" rows={3} /> : null}
+        {data ? <DashboardRatesRow className="dash-area-rates" rates={data.exchange_rates} onReload={load} />
+          : showSkeleton ? <SkeletonCard className="dash-area-rates" rows={0} /> : null}
       </div>
-    </div>
-  )
-}
-
-function KpiRow({ kpis, currency, onReload }) {
-  if (!kpis?.available) {
-    return (
-      <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '14px 16px', marginBottom: 16 }}>
-        <DashboardUnavailable onReload={onReload} />
-      </div>
-    )
-  }
-  const { outstanding, overdue, paid_this_month: paid, active_clients: clients } = kpis
-  return (
-    <div className="dash-kpis">
-      <DashboardKpiCard
-        label="Outstanding" to={KPI_LINKS.outstanding} Icon={Clock} tone="var(--status-amber-text)"
-        value={formatMoney(outstanding.total, currency)} caption={`${outstanding.count} invoice${outstanding.count !== 1 ? 's' : ''}`}
-        note={outstanding.unconverted_count > 0 ? invoiceNote(outstanding.unconverted_count) : null}
-      />
-      <DashboardKpiCard
-        label="Overdue" to={KPI_LINKS.overdue} Icon={AlertTriangle} tone={overdue.count > 0 ? 'var(--status-red-text)' : 'var(--text-primary)'}
-        value={formatMoney(overdue.total, currency)} caption={`${overdue.count} invoice${overdue.count !== 1 ? 's' : ''}`}
-        note={overdue.unconverted_count > 0 ? invoiceNote(overdue.unconverted_count) : null}
-      />
-      <DashboardKpiCard
-        label="Paid this month" to={KPI_LINKS.paid_this_month} Icon={Wallet} tone="var(--status-green-text)"
-        value={formatMoney(paid.total, currency)} caption={`${paid.count} payment${paid.count !== 1 ? 's' : ''}`}
-        delta={deltaView(paid.pct_change)}
-        note={paid.unconverted_count > 0 ? paymentNote(paid.unconverted_count) : null}
-      />
-      <DashboardKpiCard
-        label="Active clients" to={KPI_LINKS.active_clients} Icon={Users}
-        value={String(clients.count)} caption={`client${clients.count !== 1 ? 's' : ''}`}
-      />
     </div>
   )
 }
@@ -180,8 +178,8 @@ function Bone({ height, width = '100%', style }) {
 
 function SkeletonCard({ className, rows = 3, height = 34 }) {
   return (
-    <div className={className} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '16px 20px', minWidth: 0 }}>
-      <Bone height={14} width="40%" style={{ marginBottom: 16 }} />
+    <div className={className} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '14px 18px', minWidth: 0 }}>
+      <Bone height={14} width="40%" style={{ marginBottom: rows ? 14 : 0 }} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {Array.from({ length: rows }, (_, i) => <Bone key={i} height={height} />)}
       </div>
@@ -189,15 +187,18 @@ function SkeletonCard({ className, rows = 3, height = 34 }) {
   )
 }
 
-// The KPI row drawn in grey (the cards below it have their own SkeletonCard in the same grid slots), so nothing jumps.
+// The key-figures surface drawn in grey (the cards below it have their own SkeletonCard in the same grid slots), so nothing jumps.
 function KpiSkeleton() {
   return (
-    <div role="status" aria-label="Loading your dashboard" className="dash-kpis">
+    <div role="status" aria-label="Loading your dashboard" className="dash-area-figures dash-figs" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)' }}>
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '14px 16px' }}>
-          <Bone height={10} width="50%" style={{ marginBottom: 12 }} />
-          <Bone height={24} width="70%" style={{ marginBottom: 8 }} />
-          <Bone height={10} width="35%" />
+        <div key={i} className="dash-fig" style={{ display: 'flex', gap: 12, padding: '16px 18px' }}>
+          <Bone height={36} width={36} style={{ borderRadius: 'var(--radius-full)', flexShrink: 0 }} />
+          <div style={{ flex: 1 }}>
+            <Bone height={10} width="50%" style={{ marginBottom: 12 }} />
+            <Bone height={26} width="70%" style={{ marginBottom: 8 }} />
+            <Bone height={10} width="35%" />
+          </div>
         </div>
       ))}
     </div>
