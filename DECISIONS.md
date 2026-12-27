@@ -17857,3 +17857,27 @@ does not return into the app.
 
 **Known limits.** The owner's new hero picture (`assets/dashboard.png`) shows the DASH-1 layout, including the blank space under Financial health; it is his to retake. A stray,
 misspelt `assets/dasboard.png` (the old picture, imported nowhere) was left in place.
+
+
+## Date: 26 December 2026 (Prompt FIX-2) — Readable status colours on the light theme; client pickers that say what happened; the portal list line on part-paid invoices
+
+**Decision.** Frontend only (no model request, no backend file). Found while preparing the showcase, which will probably be shown on a projector in the light theme.
+
+**Causes.** (A) The five `--status-*-text` tokens were defined once, for the dark surface, in the block that serves the light theme; on white they measured 1.6 to 3.4 to 1 at
+their worst (amber on a tint over the page colour 1.60, green 1.85, blue 1.88, red 2.62, gray 3.40; the minimum for small text is 4.5). About 120 places use them. (B) The portal
+list row printed `inv.total` for every invoice although `outstanding_amount` was in the same object. (C) The picker list was drawn only with rows or a running search, so no match,
+a failed search and the ninth match were all silent.
+
+**Changes.** (A) Light text tokens are now green `#036b4c`, amber `#9a4a07`, red `#b21b1b`, blue `#1d4ed8`, gray `#525a68` (worst case on any light surface or tint 4.66 to 4.95); the dark block
+keeps the original values; fills, borders and chart colours are unchanged. `scripts/themeContrast.mjs` measures; `statusContrast.test.js` pins. One hex used as text,
+the Profile completion percentage, now uses the token. (B) `listAmount()`: an invoice in an active status (`sent`, `viewed`, `partially_paid`) with `0 < outstanding < total`
+shows the outstanding amount with "of <total>" under it (the Overview's wording); everything else shows the total. The status gate is needed: `outstanding_amount` is
+`max(0, total - amount_paid)` for ANY status, so a cancelled invoice with a part payment, or a refunded one, would otherwise show money nobody owes. (C) One shared hook and list
+component for both pickers; the three lines; combobox/listbox ARIA, arrow keys, Enter, Escape; reopen on focus without a new request while the answer is current.
+
+**Choices.** (1) "More than eight" uses the endpoint's own `total` (it already returns it before slicing), so the request stays `limit: 8`; no `limit: 9`. (2) The shared component
+replaces two copies of about 60 lines each, so a mutation in it fails both pickers; per-picker wiring is covered separately. (3) Rows are `role="option"` divs, so three existing
+tests that looked for a `button` now look for an `option`. (4) The dark theme's red (4.17 to 4.47 on cards) and gray (2.9 to 4.0) text were already below 4.5 and were left; the test lists them.
+
+**Known limits.** Money in the portal and elsewhere stays in whole units (a global choice, decided after the showcase). `AppShell`'s white-on-red notification count (3.76) and the
+password-strength bar (a bar, not text) were not changed. The owner's new landing picture (`dashboard.png`, 3022 x 1748) makes `heroDashboard.test.js` fail until `heroDashboard.js` is updated; not touched here.

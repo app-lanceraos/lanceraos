@@ -19,102 +19,35 @@
 //               pick (or clear) a saved client and says where to add the rest.
 //
 // `value`/`onChange` use the form's own field names; onChange receives a patch.
-import { hoverProps } from '@/lib/hoverProps'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 
-import api from '@/lib/api'
+import useClientPicker from '@/hooks/useClientPicker'
+import ClientPickerList from './ClientPickerList'
 import { ProposalTextField } from './ProposalFields'
-
-const SEARCH_DEBOUNCE_MS = 300
 
 export default function ProposalClientFields({
   value, onChange, errors = {}, disabled = false, pickOnly = false,
   emailFieldId = 'proposal-field-client-email', emailHint = 'Needed to send the proposal by email',
 }) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-  const [open, setOpen] = useState(false)
-  const [searching, setSearching] = useState(false)
-  const timerRef = useRef(null)
-  const requestIdRef = useRef(0)
-  const rootRef = useRef(null)
-
-  useEffect(() => () => {
-    clearTimeout(timerRef.current)
-    requestIdRef.current += 1
-  }, [])
-
-  useEffect(() => {
-    if (!open) return undefined
-    const closeOnOutside = (e) => { if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false) }
-    const closeOnEscape = (e) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', closeOnOutside)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutside)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [open])
-
-  function search(text) {
-    clearTimeout(timerRef.current)
-    const requestId = ++requestIdRef.current
-    if (!text.trim()) { setResults([]); setSearching(false); return }
-    setSearching(true)
-    timerRef.current = setTimeout(async () => {
-      try {
-        const { data } = await api.get('/clients/', { params: { search: text.trim(), limit: 8 } })
-        if (requestId !== requestIdRef.current) return
-        setResults(data.results || [])
-      } catch {
-        if (requestId !== requestIdRef.current) return
-        setResults([])
-      } finally {
-        if (requestId === requestIdRef.current) setSearching(false)
-      }
-    }, SEARCH_DEBOUNCE_MS)
-  }
+  const nameText = pickOnly ? query : value.client_name
+  const picker = useClientPicker({ text: nameText, onPick: pick })
 
   function handleNameChange(text) {
-    setOpen(true)
     if (pickOnly) setQuery(text)
     else onChange({ client_name: text, client: null })
-    search(text)
+    picker.typed(text)
   }
 
   function pick(client) {
-    setOpen(false)
     setQuery('')
-    setResults([])
     onChange({ client: client.id, client_name: client.name || '', client_email: client.email || '', client_company: client.company || '' })
   }
 
   function clearPicked() {
     onChange({ client: null, client_name: '', client_email: '', client_company: '' })
   }
-
-  const nameText = pickOnly ? query : value.client_name
-  const dropdown = open && nameText.trim() && (searching || results.length > 0) && (
-    <div
-      aria-label="Matching clients"
-      style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, background: 'var(--bg-surface)', border: '1.5px solid var(--accent)', borderRadius: 'var(--radius-md)', boxShadow: '0 8px 24px rgba(0,0,0,0.15)', maxHeight: 220, overflowY: 'auto', zIndex: 5 }}
-    >
-      {searching && <p style={{ margin: 0, padding: '10px 12px', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Searching…</p>}
-      {!searching && results.map((client) => (
-        <button
-          type="button" key={client.id}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => pick(client)}
-          style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', background: 'none', border: 'none', borderBottom: '1px solid var(--border-subtle)', cursor: 'pointer' }}
-          {...hoverProps((e) => { e.currentTarget.style.background = 'var(--bg-surface-2)' }, (e) => { e.currentTarget.style.background = 'none' })}
-        >
-          <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{client.name}</span>
-          <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>{client.email}{client.company ? ` · ${client.company}` : ''}</span>
-        </button>
-      ))}
-    </div>
-  )
 
   if (pickOnly) {
     if (value.client) {
@@ -135,14 +68,15 @@ export default function ProposalClientFields({
       )
     }
     return (
-      <div ref={rootRef} style={{ position: 'relative' }}>
+      <div ref={picker.rootRef} style={{ position: 'relative' }}>
         <ProposalTextField
           label="Client (optional)" value={query} onChange={handleNameChange} disabled={disabled}
+          inputProps={picker.inputProps} onFocus={picker.onFocus}
           placeholder="Search your saved clients" autoComplete="off"
           error={errors.client}
           hint="Not in your clients yet? Add their details on the next screen."
         />
-        {dropdown}
+        <ClientPickerList picker={picker} />
       </div>
     )
   }
@@ -150,13 +84,14 @@ export default function ProposalClientFields({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-        <div ref={rootRef} style={{ position: 'relative' }}>
+        <div ref={picker.rootRef} style={{ position: 'relative' }}>
           <ProposalTextField
             label="Client name" value={value.client_name} onChange={handleNameChange} disabled={disabled}
+            inputProps={picker.inputProps} onFocus={picker.onFocus}
             autoComplete="off" error={errors.client_name || errors.client}
             hint={value.client ? 'Linked to a saved client — editing the name or email detaches it' : 'Type to search your saved clients'}
           />
-          {dropdown}
+          <ClientPickerList picker={picker} />
         </div>
         <ProposalTextField
           id={emailFieldId} label="Client email" type="email" value={value.client_email} disabled={disabled} error={errors.client_email}

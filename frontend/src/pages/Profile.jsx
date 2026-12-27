@@ -38,6 +38,8 @@ function calcCompletion(profile) {
 function CompletionBar({ pct }) {
   if (pct >= 95) return null
   const color = pct >= 80 ? 'var(--accent)' : pct >= 50 ? '#f59e0b' : 'var(--error-text)'
+  // The percentage is small text, so it uses the readable amber text token; the bar keeps the fill colour.
+  const textColor = pct >= 80 ? 'var(--accent)' : pct >= 50 ? 'var(--status-amber-text)' : 'var(--error-text)'
   const message = pct < 50
     ? 'Complete your profile to look professional on invoices'
     : pct < 80
@@ -48,7 +50,7 @@ function CompletionBar({ pct }) {
     <div style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: '16px 20px', marginBottom: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <span style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-primary)' }}>Profile Completion</span>
-        <span style={{ fontSize: '0.875rem', fontWeight: 700, color }}>{pct}%</span>
+        <span style={{ fontSize: '0.875rem', fontWeight: 700, color: textColor }}>{pct}%</span>
       </div>
       <div style={{ height: 6, background: 'var(--bg-surface-3)', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{ height: '100%', width: `${pct}%`, background: color, borderRadius: 3, transition: 'width 0.6s ease' }} />

@@ -12,11 +12,11 @@
 // passes `form`/`setForm` down, matching how EditClientModal/
 // CreateClientModal take `form`/`onChange` from Clients.jsx rather than
 // managing their own state.
-import { hoverProps } from '@/lib/hoverProps'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 
-import api from '@/lib/api'
+import useClientPicker from '@/hooks/useClientPicker'
+import ClientPickerList from './ClientPickerList'
 import FormField from './FormField'
 import FormSelect from './FormSelect'
 import FosAlert from './FosAlert'
@@ -275,74 +275,37 @@ function OptionToggle({ label, hint, checked, onChange }) {
 // Existing/One-Time mode this pass removed) — see DECISIONS.md.
 function ClientSearchField({ form, setForm, errors }) {
   const [query, setQuery] = useState(form.client_name || '')
-  const [results, setResults] = useState([])
-  const [open, setOpen] = useState(false)
-  const [searching, setSearching] = useState(false)
-  const searchTimer = useRef(null)
-  const ref = useRef(null)
+  const picker = useClientPicker({ text: query, onPick: selectResult })
 
   // Re-syncs the visible text only when `client` itself changes (a pick or
   // a clear) — not on every keystroke, which would fight the input's own
   // value while the user is actively typing.
   useEffect(() => { setQuery(form.client_name || '') }, [form.client]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    function handler(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
   function handleNameChange(value) {
     setQuery(value)
-    setOpen(true)
     setForm((f) => ({ ...f, client_name: value, client: null }))
-    clearTimeout(searchTimer.current)
-    if (!value.trim()) { setResults([]); return }
-    searchTimer.current = setTimeout(async () => {
-      setSearching(true)
-      try {
-        const { data } = await api.get('/clients/', { params: { search: value.trim(), limit: 8 } })
-        setResults(data.results || [])
-      } catch {
-        setResults([])
-      } finally {
-        setSearching(false)
-      }
-    }, 300)
+    picker.typed(value)
   }
 
   function selectResult(c) {
     setForm((f) => applyClientToInvoiceForm(f, c))
     setQuery(c.name)
-    setOpen(false)
   }
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-      <div ref={ref} style={{ position: 'relative' }}>
+      <div ref={picker.rootRef} style={{ position: 'relative' }}>
         <FormField
           label="Client Name" required value={query}
           onChange={(e) => handleNameChange(e.target.value)}
-          onFocus={() => setOpen(true)}
+          onFocus={picker.onFocus}
+          inputProps={picker.inputProps}
+          autoComplete="off"
           error={errors.client_name}
           hint={form.client ? 'Linked to a saved client — editing detaches it' : undefined}
         />
-        {open && query.trim() && (searching || results.length > 0) && (
-          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, background: 'var(--bg-surface)', border: '1.5px solid var(--accent)', borderRadius: 'var(--radius-md)', boxShadow: '0 8px 24px rgba(0,0,0,0.15)', maxHeight: 220, overflowY: 'auto', zIndex: 5 }}>
-            {searching && <p style={{ margin: 0, padding: '10px 12px', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>Searching…</p>}
-            {!searching && results.map((c) => (
-              <button
-                type="button" key={c.id}
-                onMouseDown={() => selectResult(c)}
-                style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', background: 'none', border: 'none', borderBottom: '1px solid var(--border-subtle)', cursor: 'pointer' }}
-                {...hoverProps((e) => { e.currentTarget.style.background = 'var(--bg-surface-2)' }, (e) => { e.currentTarget.style.background = 'none' })}
-              >
-                <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)' }}>{c.name}</p>
-                <p style={{ margin: 0, fontSize: '0.72rem', color: 'var(--text-tertiary)' }}>{c.email}{c.company ? ` · ${c.company}` : ''}</p>
-              </button>
-            ))}
-          </div>
-        )}
+        <ClientPickerList picker={picker} />
       </div>
       <FormField
         label="Client Email" type="email" required

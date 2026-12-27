@@ -46,7 +46,7 @@ import { CheckCircle2, MessageCircle, Receipt, UserCheck, X } from 'lucide-react
 import api from '@/lib/api'
 import useTitle from '@/hooks/useTitle'
 import CommentThread from '@/components/CommentThread'
-import { PAYMENT_SOURCE_OPTIONS, formatMoney, todayInPlatformTimezone } from '@/pages/invoiceHelpers'
+import { ACTIVE_STATUSES, PAYMENT_SOURCE_OPTIONS, formatMoney, todayInPlatformTimezone } from '@/pages/invoiceHelpers'
 import {
   ACCENT, ACCENT_BORDER_TINT, ACCENT_TINT, BODY_TEXT, CARD_BG, CARD_BORDER, CARD_SHADOW, CLAIM_STATUS_META,
   DIVIDER, ERROR, ERROR_BORDER_TINT, ERROR_TINT, MUTED_TEXT, NAVY, PAGE_BG, STATUS_LABELS,
@@ -112,6 +112,17 @@ function PublicSelect({ label, value, onChange, options }) {
       </select>
     </div>
   )
+}
+
+// The figure on an invoice row. On an invoice that is still being paid (an active status) and part-paid, what
+// the client cares about is what is still owed, with the total in smaller text beneath (the Overview's wording).
+// Every other row keeps the total: outstanding_amount is total minus paid for ANY status, so on a cancelled or
+// refunded invoice it is a number nobody owes and must not be shown.
+export function listAmount(inv) {
+  const owed = Number(inv.outstanding_amount)
+  const total = Number(inv.total)
+  const partPaid = ACTIVE_STATUSES.includes(inv.status) && Number.isFinite(owed) && Number.isFinite(total) && owed > 0 && owed < total
+  return partPaid ? { main: inv.outstanding_amount, ofTotal: inv.total } : { main: inv.total, ofTotal: null }
 }
 
 export default function ClientPortal() {
@@ -247,9 +258,21 @@ export default function ClientPortal() {
                   </p>
                 )}
               </a>
-              <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700, color: NAVY, flexShrink: 0 }}>
-                {formatMoney(inv.total, inv.currency)}
-              </p>
+              {(() => {
+                const amount = listAmount(inv)
+                return (
+                  <div style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                    <p style={{ margin: 0, fontSize: '0.85rem', fontWeight: 700, color: NAVY }}>
+                      {formatMoney(amount.main, inv.currency)}
+                    </p>
+                    {amount.ofTotal !== null && (
+                      <p style={{ margin: '2px 0 0', fontSize: '0.72rem', color: MUTED_TEXT }}>
+                        of {formatMoney(amount.ofTotal, inv.currency)}
+                      </p>
+                    )}
+                  </div>
+                )
+              })()}
               <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                 {!inv.client_acknowledged && (
                   <button

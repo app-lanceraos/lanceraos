@@ -43,7 +43,7 @@ export function ProposalCounter({ count, max, min }) {
 
 export function ProposalTextField({
   label, value, onChange, type = 'text', inputMode, placeholder, disabled = false, error, hint, required = false,
-  min, counter, autoComplete, style, id: idProp,
+  min, counter, autoComplete, style, id: idProp, inputProps, onFocus,
 }) {
   const generatedId = useId()
   const id = idProp || generatedId
@@ -56,6 +56,8 @@ export function ProposalTextField({
         className={`fos-input${error ? ' error' : ''}`}
         aria-invalid={error ? true : undefined}
         style={style}
+        onFocus={onFocus}
+        {...inputProps}
       />
     </FieldShell>
   )

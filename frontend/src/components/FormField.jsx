@@ -15,6 +15,7 @@ export default function FormField({
   required = false,
   autoComplete,
   autoFocus,
+  inputProps,
 }) {
   const id = useId()
   const [showPassword, setShowPassword] = useState(false)
@@ -40,6 +41,7 @@ export default function FormField({
           autoFocus={autoFocus}
           className={`fos-input${error ? ' error' : ''}`}
           style={isPasswordField ? { paddingRight: 40 } : undefined}
+          {...inputProps}
         />
         {isPasswordField && (
           <button

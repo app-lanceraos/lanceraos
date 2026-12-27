@@ -363,6 +363,13 @@ This is how you investigate "why didn't this happened?"
    tappable control sits inside `@media (hover: hover)` — a touch tap leaves
    `:hover`/`mouseenter` state stuck otherwise. See DECISIONS.md, 03 October 2026.
 
+9. Status text colours (`--status-*-text`) differ by theme ON PURPOSE (26 December 2026, FIX-2): darker steps on the light theme so small words reach 4.5 to 1,
+   the original values on dark; the fills (`--status-*`, `-bg`) are shared. Pinned by `src/styles/__tests__/statusContrast.test.js`, measured by
+   `scripts/themeContrast.mjs`. Never a status hex used as text; see DESIGN.md Section 2.5.
+10. The saved-clients pickers (invoice form, proposal and contract pages) share `hooks/useClientPicker.js` and `components/ClientPickerList.jsx`: a line for
+   "No matching clients", a failed search and "more than eight", and the combobox keyboard and ARIA behaviour (DESIGN.md Section 2.6). The client portal's invoice list
+   shows what is still owed, with "of <total>", only for an active part-paid invoice (`listAmount` in `ClientPortal.jsx`).
+
 ### Database Design Rules
 
 Before writing any Django model, answer these 6 questions for every table:

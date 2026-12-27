@@ -128,36 +128,41 @@ The `data-theme` attribute is set on `document.body`.
 
 ### 2.5 Semantic / Status
 
-These are the tokens. But in v2, we also add the de facto hardcoded
-values as variables so every page uses the same variable instead of
-hardcoding the same hex in different files.
+The fills, borders, dots and chart marks (`--status-X`, `--status-X-bg`) are the same in both themes. **The text tokens (`--status-X-text`) are NOT
+theme-invariant (FIX-2, 26 December 2026):** the original single set (green `#10b981`, amber `#f59e0b`, red `#ef4444`, blue `#60a5fa`, gray `#6b7280`) was chosen for the
+dark surface and measured 1.6 to 3.4 to 1 on the light one, under the 4.5 to 1 a small word needs. So the light block defines darker steps of the same hues and the dark
+block keeps the original values. A badge keeps its tinted `-bg` and gets the darker text. Never write a status colour as a hex for text; use the token. A bar or a
+dot may use the fill token.
+
+`scripts/themeContrast.mjs` measures every text token against every surface (`--bg-page`, `--bg-surface`, `-2`, `-3`, the shell `--surface`) and each tint composited
+over them (`node scripts/themeContrast.mjs`); `src/styles/__tests__/statusContrast.test.js` pins that every light value is at least 4.5 on all of them and that the dark
+values are the original ones. Known, left as they were: on the dark theme `--status-red-text` is 4.17 to 4.47 on the card surfaces and 3.70 on a tint over `--bg-surface-3`,
+and `--status-gray-text` is 2.9 to 4.0 everywhere (the test lists these so a new failure is caught).
 
 ```css
-/* Positive / success / paid / good */
+/* light  (dark)  -- text tokens differ on purpose */
 --status-green:        #10b981
 --status-green-bg:     rgba(16,185,129,.12)
---status-green-text:   #10b981
+--status-green-text:   #036b4c   (dark: #10b981)
 
-/* Warning / pending / partial */
 --status-amber:        #f59e0b
 --status-amber-bg:     rgba(245,158,11,.12)
---status-amber-text:   #f59e0b
+--status-amber-text:   #9a4a07   (dark: #f59e0b)
 
-/* Danger / overdue / error / rejected */
 --status-red:          #ef4444
 --status-red-bg:       rgba(239,68,68,.12)
---status-red-text:     #ef4444
+--status-red-text:     #b21b1b   (dark: #ef4444)
 
-/* Info / sent / in progress */
 --status-blue:         #60a5fa
 --status-blue-bg:      rgba(96,165,250,.12)
---status-blue-text:    #60a5fa
+--status-blue-text:    #1d4ed8   (dark: #60a5fa)
 
-/* Neutral / draft / cancelled */
 --status-gray:         #6b7280
 --status-gray-bg:      rgba(107,114,128,.12)
---status-gray-text:    #6b7280
+--status-gray-text:    #525a68   (dark: #6b7280)
 ```
+
+The public pages (invoice, payment details, proposal, contract) and the client portal use their own fixed palettes (Section 10) and do not read these tokens.
 
 ### 2.6 Form Elements
 
@@ -171,6 +176,16 @@ hardcoding the same hex in different files.
 --input-shadow-focus:   0 0 0 3px rgba(0,200,150,.15)  (dark: ...rgba(0,229,160,.12))
 --input-shadow-error:   0 0 0 3px rgba(229,62,62,.12)  (dark: ...rgba(252,129,129,.10))
 ```
+
+#### Client picker (FIX-2)
+
+The saved-clients field on the invoice form and on the proposal and contract pages (`ClientPickerList.jsx` and `hooks/useClientPicker.js`, shared, so the two cannot
+differ). The list always says what happened: "Searching…", "No matching clients", "Could not search clients. Try again." (no technical text; the next keystroke retries),
+and below eight rows "Showing 8. Keep typing to narrow the list." when the server's `total` is larger than the rows shown. It is a combobox: `role="combobox"` with
+`aria-expanded`, `aria-controls`, `aria-autocomplete="list"` and `aria-activedescendant`; the list is a `listbox` of `option` rows. ArrowDown/ArrowUp move the highlight,
+Enter picks it, Escape closes the list and keeps the text (and does not also close a dialog around the field). One polite live region per picker announces the lines; the
+visible lines are `aria-hidden`. A mouse press on a row still picks it. Focusing the field with text in it reopens the list and asks again only if the last answer is not for
+that text. The list is `position: absolute`, so its Card must pass `allowOverflow`.
 
 ### 2.7 Buttons
 
