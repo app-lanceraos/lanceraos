@@ -12,6 +12,7 @@
 //   Unlink        one button per invoice, only when the payment's origin is not "invoice", behind a confirmation that
 //                 sends {confirm: true}
 //   Delete        only when deleteBlockReason() is null; otherwise the reason is shown as text where the button would be
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Link2, Pencil, Trash2, Unlink, X } from 'lucide-react'
@@ -34,6 +35,7 @@ const labelStyle = { margin: 0, fontSize: '0.68rem', fontWeight: 600, color: 'va
 const valueStyle = { margin: '2px 0 0', fontSize: '0.88rem', color: 'var(--text-primary)', overflowWrap: 'anywhere' }
 
 export default function PaymentDetailPanel({ paymentId, currencies, onClose, onChanged }) {
+  useBodyScrollLock()
   const [payment, setPayment] = useState(null)
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
@@ -120,9 +122,9 @@ export default function PaymentDetailPanel({ paymentId, currencies, onClose, onC
 
   return (
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', zIndex: 100 }} />
+      <div className="fos-modal-overlay" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', zIndex: 100 }} />
       <div
-        role="dialog" aria-label="Payment details"
+        className="fos-panel" role="dialog" aria-label="Payment details"
         style={{
           position: 'fixed', top: 'var(--header-h)', right: 0, bottom: 0, width: '100%', maxWidth: 480,
           background: 'var(--bg-surface)', boxShadow: '-8px 0 32px rgba(0,0,0,0.2)', zIndex: 101,

@@ -193,7 +193,7 @@ export default function Expenses() {
         onReload={() => loadSummary(summaryCurrency)}
       />
 
-      <div className="exp-top-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, marginBottom: 12, alignItems: 'start' }}>
+      <div className="exp-top-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 16, marginBottom: 12, alignItems: 'start' }}>
         <ExpensesSpendingChart summary={summary} error={summaryError} onReload={() => loadSummary(summaryCurrency)} />
         <ExpensesCategoryCard summary={summary} />
       </div>
@@ -233,7 +233,7 @@ export default function Expenses() {
       </div>
 
       {/* ── Filters — one wrapping row; at <= 768px each control grows to share the width ── */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 20 }}>
+      <div className="exp-filter-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 20 }}>
         <select value={filters.category} onChange={(e) => changeFilter({ category: e.target.value })} aria-label="Filter by category" className="fos-input fos-select exp-filter-control" style={{ width: 'auto', minWidth: 130, fontSize: '0.78rem' }}>
           {CATEGORY_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
@@ -245,7 +245,7 @@ export default function Expenses() {
           {availableCurrencies.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <DateRange filters={filters} onChange={changeFilter} problem={rangeProblem} />
-        {filtersActive && <button type="button" className="fos-btn fos-btn-ghost" style={{ fontSize: '0.78rem', padding: '6px 12px' }} onClick={clearFilters}>Clear filters</button>}
+        {filtersActive && <button type="button" className="fos-btn fos-btn-ghost exp-filter-clear" style={{ fontSize: '0.78rem', padding: '6px 12px' }} onClick={clearFilters}>Clear filters</button>}
       </div>
 
       {/* ── List ── */}
@@ -284,6 +284,9 @@ export default function Expenses() {
         </>
       )}
 
+      {/* Room under the last element for the floating button (FIX-3): without it the button lay over the end of the page. */}
+      <div className="page-fab-spacer" aria-hidden="true" />
+
       {/* ── Mobile FAB ── */}
       <button type="button" className="page-fab" onClick={openCreate} aria-label="Add expense" style={{
         display: 'none', position: 'fixed', bottom: 24, right: 24, width: 56, height: 56,
@@ -319,11 +322,14 @@ export default function Expenses() {
       <style>{`
         @media (max-width: 768px) {
           .page-fab { display: flex !important; }
-          .exp-top-grid { grid-template-columns: 1fr !important; }
-          .exp-filter-control { flex: 1 1 140px !important; min-width: 0 !important; }
-          .exp-date-field { flex: 1 1 140px !important; }
-          .exp-date-field input { flex: 1 1 140px !important; min-width: 0 !important; }
-          .exp-range-problem { flex-basis: 100% !important; }
+          .exp-top-grid { grid-template-columns: minmax(0, 1fr) !important; }
+          /* Phone filters (FIX-3): two equal columns; the third select takes a whole row; From and To are two equal columns on ONE
+             row, each with its label above the field. */
+          .exp-filter-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .exp-filter-control { width: 100% !important; min-width: 0 !important; }
+          .exp-filter-row > select:nth-of-type(3), .exp-filter-clear, .exp-range-problem { grid-column: 1 / -1; }
+          .exp-date-field { flex-direction: column !important; align-items: stretch !important; gap: 4px !important; min-width: 0 !important; }
+          .exp-date-field input { width: 100% !important; min-width: 0 !important; }
           .exp-sort-desktop { display: none !important; }
           .exp-sort-mobile { display: flex !important; }
           .list-desktop { display: none !important; }

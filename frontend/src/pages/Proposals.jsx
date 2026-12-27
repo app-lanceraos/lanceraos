@@ -232,6 +232,9 @@ function ProposalList() {
         <EmptyState search={search} statusFilter={statusFilter} onCreate={handleNewProposal} />
       )}
 
+      {/* Room under the last element for the floating button (FIX-3): without it the button lay over the end of the page. */}
+      <div className="page-fab-spacer" aria-hidden="true" />
+
       <button
         className="page-fab" onClick={handleNewProposal} aria-label="New proposal"
         style={{

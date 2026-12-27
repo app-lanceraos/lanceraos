@@ -11,7 +11,7 @@ import { useId } from 'react'
 
 function FieldShell({ id, label, required, error, hint, counter, children }) {
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <label htmlFor={id} className="fos-label">
           {label}

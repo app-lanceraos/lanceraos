@@ -369,6 +369,10 @@ This is how you investigate "why didn't this happened?"
 10. The saved-clients pickers (invoice form, proposal and contract pages) share `hooks/useClientPicker.js` and `components/ClientPickerList.jsx`: a line for
    "No matching clients", a failed search and "more than eight", and the combobox keyboard and ARIA behaviour (DESIGN.md Section 2.6). The client portal's invoice list
    shows what is still owed, with "of <total>", only for an active part-paid invoice (`listAmount` in `ClientPortal.jsx`).
+11. Date-like inputs (`date`, `time`, `month`, `datetime-local`) share ONE rule in `theme.css` (no native appearance, `min-width: 0`, `max-width: 100%`, a text field's height) and sit only in grid tracks `minmax(0, 1fr)` and flex cells with `min-width: 0` (FIX-3, 27 December 2026; DESIGN.md "Phones").
+12. Every fixed dialog frame uses `.fos-modal-overlay` + `.fos-modal-card` (or `.fos-panel`): `max-height: calc(100vh - 32px)` then `calc(100dvh - 32px)`, scrolls inside itself, never sideways, `overscroll-behavior: contain`; never a `vh` height on a card. A source-scan test fails when a new frame lacks them.
+13. A dialog frame calls `hooks/useBodyScrollLock.js` while mounted (reference-counted `overflow: hidden` on html, body and AppShell's `[data-scroll-lock-target]`).
+14. On touch devices and phone widths every input, select and textarea is 16px (one media block in `theme.css`, `.fos-font-keep` opts out a larger field); the viewport meta tag never gets `maximum-scale` or `user-scalable`. `frontend/scripts/phoneLayoutAudit.mjs` checks the phone layouts (honest limit: it cannot draw iOS Safari's own date control).
 
 ### Database Design Rules
 

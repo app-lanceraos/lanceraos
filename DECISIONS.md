@@ -17959,3 +17959,56 @@ pixels between two identical runs at all 19 widths).
   3022 x 1748 desktop picture of 26 December makes it fail until `heroDashboard.js` is updated; recorded above, not touched here) and
   one `Help.test.jsx` case that failed under full-suite load and passed alone (88 of 88). `npm run lint` cannot run: `frontend/` has no
   ESLint config file.
+
+
+## Date: 27 December 2026 (Prompt FIX-3) — Phones: date fields and dialogs that stay inside the screen
+
+**The owner's report (iPhone, Safari, the live site, five screenshots and a 5-second recording).** New Invoice step 1: Issue Date wider than
+its column, lying over Due Date, Due Date running off the screen. Payments "Add payment": "Date received" wider than every other field.
+Settings > Account: "Date of Birth" cut off at the card's right edge. Payments and Expenses lists: From and To in an uneven layout, the
+green "+" covering the end of "Import from a file". Expenses "Add expense": the dialog "wobbly" (content moves sideways and up and down,
+the bottom row partly under the screen edge).
+
+**Findings.** (1) Date inputs: no rule existed for `type=date` anywhere, so iOS drew its own control with an intrinsic width. Confirmed
+by reading the code; NOT reproducible in WebKit or Chromium (neither draws iOS's own date control: stated, not hidden). Parents that
+could not shrink also found: `3fr 2fr`, `2fr 1fr`, `1fr 1fr` and `auto-fit minmax(180px, 1fr)` tracks, flex cells without `min-width: 0`.
+`Card` clips (`overflow: hidden`), which is why Date of Birth was cut off. (2) Dialogs: `maxHeight: '90vh'` is taller than what is
+visible on iOS; no scroll lock, no `overscroll-behavior`. Not reproducible on a desktop browser (it needs the iOS address bar); the
+fix follows from the specification. (3) **Corrected:** the architect's third reading (14.4px inputs zoom on focus) was already handled
+at 768px and below, with `!important`, twice (duplicate blocks). What was missing: a phone turned sideways and a tablet are wider than
+768px. One merged block now covers `(max-width: 768px), (hover: none) and (pointer: coarse)`. The 2FA code box (2rem) had been shrunk
+to 16px on phones by that rule; it carries `.fos-font-keep` now and is large again (a bigger size never zooms). (4) **Found by the
+audit, reproduced in both engines, not on the owner's list:** the New Invoice panel's footer (Back, Preview PDF, Finalise, Finalise &
+Send) could not wrap, so on steps 2 and 3 the panel was 373 to 563px wide on a 360 to 430px screen and could be dragged sideways. It
+now wraps. The Payments and Expenses filter rows reproduced exactly as in the owner's screenshot (From beside the currency select, To
+alone).
+
+**What changed.** `theme.css`: one rule for the four date-like types; `.fos-modal-overlay`, `.fos-modal-card` (100vh then 100dvh,
+inside scroll, no sideways scroll, no scroll chaining), `.fos-panel`; the merged 16px block; `.page-fab-spacer`.
+`hooks/useBodyScrollLock.js` (reference counted; `overflow: hidden` on html, body and every `[data-scroll-lock-target]`, which is
+AppShell's inner scroller; scrollbar width put back as padding; exact styles and scroll positions restored). The technique is
+`overflow: hidden` only, not `position: fixed` plus a saved `top`: inside the app the document itself never scrolls (AppShell already
+hides html and body overflow), so the inner container is the thing to lock, and this needs no scroll-position rewrite and causes no
+jump. Not verifiable here: iOS Safari before 16 ignores `overflow: hidden` on the body; the overlay's `overscroll-behavior` is the
+backup, and the pages where the document itself scrolls (the client portal, Register) are the ones that would show it. Frames
+changed: PaymentDialog, ProposalDialog (the shared two), NewInvoiceWizard (panel and Finalise & Send), InvoiceDetailPanel (panel and
+ModalShell), ClientDetailPanel (panel and three modals), PaymentDetailPanel, DeletionModal, ContractPreviewModal,
+ProposalPreviewModal, the dialogs in Clients, Invoices, Profile, Register and the three in ClientPortal. Not changed on purpose: the
+image viewer in CommentThread, AppShell's drawer backdrop and the portal's dropdown click-catchers (no form). Grid and flex parents:
+FormField, FormSelect, ProposalFields' FieldShell and the portal's PublicField wrappers (`min-width: 0`); PaymentFormModal,
+ExpenseFormModal, InvoiceDetailPanel (partial payment), InvoiceFormFields (the two dates are `repeat(2, minmax(0, 1fr))`),
+ClientDetailPanel (statement dates, currency and terms), ContractEditor, Settings' `.settings-grid-2`, the top grids of Payments and
+Expenses. Phone filter rows: two equal columns, the third select takes a row, From and To one row with the label above. The "+" button:
+each of the six list pages ends with a spacer of 56 + 24 + the safe-area inset (the app never hid the button on empty states, so room
+is reserved instead). Two inline `fontSize` lists: 25 input, select and textarea tags carry one; all are overridden by the `!important`
+rule (listed in the report). `heroDashboard.js` `fileHeight` 1420 to 1748 (the `alt` text was checked against the picture and is true).
+
+**Measured.** `frontend/scripts/phoneLayoutAudit.mjs`, 30 places x 3 widths x 2 engines = 180 checks. Before: 8 checks with offenders
+(webkit and chromium, wizard steps 2 and 3, 3 or 6 offenders each). After: 0 of 180. Scroll lock proved in Chromium: an AppShell
+scroller at 300px stays at 300 through a 400px wheel on the overlay, is `overflow: hidden` while the dialog is open, and scrolls again
+after Escape. Frontend 3568 tests with 2 failing (hero, plus a Help case that fails under load) before, 3644 passing after (76 new);
+`vite build` clean. Four mutations (the date `min-width: 0`, the lock call in PaymentDialog, the dvh height, the 16px rule) each failed
+a test and were restored byte for byte. Backend untouched; no model request; `core.AiCallLog` 684 rows before and after.
+
+**Not done / limits.** The owner's iPhone is the only real test of iOS's own date control. The audit's API answers are made up (the
+tracked fixtures where they exist, empty lists elsewhere), so it proves layout, not data. Playwright is not a project dependency.

@@ -23,7 +23,8 @@ export default function FormField({
   const resolvedType = isPasswordField && showPassword ? 'text' : type
 
   return (
-    <div>
+    // minWidth: 0 — a grid or flex cell must be allowed to shrink below its content (a date input in particular), FIX-3.
+    <div style={{ minWidth: 0 }}>
       <label htmlFor={id} className="fos-label">
         {label}
         {required && <span className="required">*</span>}

@@ -100,7 +100,7 @@ export default function InvoiceFormFields({
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10, marginTop: 10 }}>
           <FormField label="Company" value={form.client_company} onChange={(e) => set('client_company', e.target.value)} />
           <FormField label="Phone" value={form.client_phone} onChange={(e) => set('client_phone', e.target.value)} />
         </div>
@@ -112,7 +112,7 @@ export default function InvoiceFormFields({
             apps/invoices/views.py's _missing_due_date_error) and must be
             strictly after issue_date — validated inline here so a bad date
             never round-trips to the server just to find out. */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginTop: 10 }}>
           <FormField label="Issue Date" type="date" value={form.issue_date} onChange={(e) => set('issue_date', e.target.value)} />
           <FormField
             label="Due Date" type="date" required value={form.due_date}
@@ -151,7 +151,7 @@ export default function InvoiceFormFields({
                   onChange={(e) => setItem(i, 'description', e.target.value)} error={errors[`item_${i}_description`]}
                   placeholder="Service or product"
                 />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                   <FormField label="Quantity" type="number" value={item.quantity} onChange={(e) => setItem(i, 'quantity', e.target.value)} />
                   <FormField label={`Unit Price (${form.currency})`} type="number" value={item.unit_price} onChange={(e) => setItem(i, 'unit_price', e.target.value)} />
                 </div>
@@ -172,7 +172,7 @@ export default function InvoiceFormFields({
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(140px, 100%), 1fr))', gap: 10 }}>
         <FormSelect label="Currency" value={form.currency} onChange={(e) => set('currency', e.target.value)} options={CURRENCY_OPTIONS} />
         <FormField label="Tax Rate (%)" type="number" value={form.tax_rate} onChange={(e) => set('tax_rate', e.target.value)} />
         <FormField label={`Discount (${form.currency})`} type="number" value={form.discount_amount} onChange={(e) => set('discount_amount', e.target.value)} />
@@ -226,7 +226,7 @@ export default function InvoiceFormFields({
           checked={form.is_recurring} onChange={(v) => set('is_recurring', v)}
         />
         {form.is_recurring && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             <FormSelect label="Interval" value={form.recurring_interval_days} onChange={(e) => set('recurring_interval_days', Number(e.target.value))} options={RECURRING_INTERVAL_OPTIONS} />
             <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 8 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
@@ -294,7 +294,7 @@ function ClientSearchField({ form, setForm, errors }) {
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: 10 }}>
       <div ref={picker.rootRef} style={{ position: 'relative' }}>
         <FormField
           label="Client Name" required value={query}

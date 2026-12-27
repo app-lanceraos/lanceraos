@@ -164,7 +164,7 @@ export default function PaymentFormModal({
         {errors.general && <FosAlert type="error" style={{ marginBottom: 12 }}>{errors.general}</FosAlert>}
         {locked && <FosAlert type="info" style={{ marginBottom: 12 }}>{LOCKED_SENTENCE}</FosAlert>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)', gap: 10 }}>
             <FormField label="Amount" type="number" required value={form.amount} onChange={(e) => update('amount', e.target.value)} error={errors.amount} disabled={locked} />
             <div>
               <FormSelect label="Currency" value={form.currency} onChange={(e) => update('currency', e.target.value)} options={currencyOptions} disabled={locked} />

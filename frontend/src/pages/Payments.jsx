@@ -200,7 +200,7 @@ export default function Payments() {
         onReload={() => loadSummary(summaryCurrency)}
       />
 
-      <div className="pay-top-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, marginBottom: 12, alignItems: 'start' }}>
+      <div className="pay-top-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 16, marginBottom: 12, alignItems: 'start' }}>
         <PaymentsIncomeChart summary={summary} error={summaryError} onReload={() => loadSummary(summaryCurrency)} />
         <PaymentsSourceCard summary={summary} />
       </div>
@@ -251,14 +251,14 @@ export default function Payments() {
       </div>
 
       {/* ── Filters — mobile (<= 768px): the same controls as selects/inputs ── */}
-      <div className="pay-filter-mobile" style={{ display: 'none', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 20 }}>
+      <div className="pay-filter-mobile" style={{ display: 'none', gap: 8, flexWrap: 'wrap', alignItems: 'end', marginBottom: 20 }}>
         <select value={filters.link} onChange={(e) => changeFilter({ link: e.target.value })} aria-label="Filter by link state" className="fos-input fos-select" style={{ flex: '1 1 140px', minWidth: 0 }}>
           {LINK_FILTERS.map((pill) => <option key={pill.key} value={pill.key}>{pill.label}</option>)}
         </select>
         <SourceSelect value={filters.source} onChange={(v) => changeFilter({ source: v })} grow />
         <CurrencySelect value={filters.currency} options={availableCurrencies} onChange={(v) => changeFilter({ currency: v })} grow />
         <DateRange filters={filters} onChange={changeFilter} problem={rangeProblem} grow />
-        {filtersActive && <button type="button" className="fos-btn fos-btn-ghost" style={{ fontSize: '0.78rem', padding: '6px 12px' }} onClick={clearFilters}>Clear filters</button>}
+        {filtersActive && <button type="button" className="fos-btn fos-btn-ghost pay-filter-clear" style={{ fontSize: '0.78rem', padding: '6px 12px' }} onClick={clearFilters}>Clear filters</button>}
       </div>
 
       {/* ── List ── */}
@@ -296,6 +296,9 @@ export default function Payments() {
           </div>
         </>
       )}
+
+      {/* Room under the last element for the floating button (FIX-3): without it the button lay over the end of the page. */}
+      <div className="page-fab-spacer" aria-hidden="true" />
 
       {/* ── Mobile FAB ── */}
       <button type="button" className="page-fab" onClick={openCreate} aria-label="Add payment" style={{
@@ -338,9 +341,10 @@ export default function Payments() {
       <style>{`
         @media (max-width: 768px) {
           .page-fab { display: flex !important; }
-          .pay-top-grid { grid-template-columns: 1fr !important; }
+          .pay-top-grid { grid-template-columns: minmax(0, 1fr) !important; }
           .pay-filter-desktop { display: none !important; }
-          .pay-filter-mobile { display: flex !important; }
+          .pay-filter-mobile { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .pay-filter-mobile > select:nth-of-type(3), .pay-filter-clear, .pay-filter-problem { grid-column: 1 / -1; }
           .pay-sort-desktop { display: none !important; }
           .pay-sort-mobile { display: flex !important; }
           .list-desktop { display: none !important; }
@@ -380,19 +384,24 @@ function CurrencySelect({ value, options, onChange, grow = false }) {
   )
 }
 
+// `grow` is the phone layout: each date is one of two equal columns with its label ABOVE the field (an empty date field is a
+// blank box on iOS, so the label is what says it is a date), FIX-3. The desktop row keeps the label beside a compact field.
 function DateRange({ filters, onChange, problem, grow = false }) {
-  const inputStyle = grow ? { flex: '1 1 140px', minWidth: 0 } : { width: 'auto', fontSize: '0.78rem' }
+  const inputStyle = grow ? { width: '100%', minWidth: 0 } : { width: 'auto', fontSize: '0.78rem' }
+  const labelStyle = grow
+    ? { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 4, minWidth: 0, fontSize: '0.76rem', color: 'var(--text-tertiary)' }
+    : { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: 'var(--text-tertiary)' }
   return (
     <>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: 'var(--text-tertiary)', ...(grow ? { flex: '1 1 140px' } : {}) }}>
+      <label style={labelStyle}>
         From
         <input type="date" className="fos-input" value={filters.start} max={filters.end || undefined} onChange={(e) => onChange({ start: e.target.value })} style={inputStyle} />
       </label>
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: 'var(--text-tertiary)', ...(grow ? { flex: '1 1 140px' } : {}) }}>
+      <label style={labelStyle}>
         To
         <input type="date" className="fos-input" value={filters.end} min={filters.start || undefined} onChange={(e) => onChange({ end: e.target.value })} style={inputStyle} />
       </label>
-      {problem && <span role="alert" style={{ fontSize: '0.76rem', color: 'var(--status-red-text)', flexBasis: grow ? '100%' : 'auto' }}>{problem}</span>}
+      {problem && <span role="alert" className="pay-filter-problem" style={{ fontSize: '0.76rem', color: 'var(--status-red-text)', flexBasis: grow ? '100%' : 'auto' }}>{problem}</span>}
     </>
   )
 }

@@ -339,7 +339,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onApplyDetail })
 
       <Card title={OWNER_COPY.keyTermsTitle}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
             <ProposalTextField
               id={FIELD_IDS.fee_amount} label={OWNER_COPY.feeLabel} inputMode="decimal" value={form.fee_amount} disabled={busy}
               onChange={(text) => patchForm({ fee_amount: text })} error={fieldError('fee_amount')} hint={OWNER_COPY.feeHint}
@@ -353,7 +353,7 @@ function DraftEditor({ detail, banners, onNotDraft, onNotFound, onApplyDetail })
             error={fieldError('payment_terms')}
             counter={<ProposalCounter count={charCount(form.payment_terms)} max={CONTRACT_LIMITS.PAYMENT_TERMS_MAX} />}
           />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: 12 }}>
             <ProposalTextField
               label={OWNER_COPY.startLabel} type="date" value={form.start_date} disabled={busy}
               onChange={(text) => patchForm({ start_date: text })} error={fieldError('start_date')}

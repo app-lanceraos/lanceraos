@@ -37,6 +37,7 @@
 // apps/invoices/models.py's days_overdue docstring; the "Overdue" FILTER
 // TOGGLE is still a separate, mutually-exclusive-with-status-pills
 // control, unchanged from the 11 August reload-feel fix.
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { hoverProps } from '@/lib/hoverProps'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -665,6 +666,9 @@ export default function Invoices() {
         />
       )}
 
+      {/* Room under the last element for the floating button (FIX-3): without it the button lay over the end of the page. */}
+      <div className="page-fab-spacer" aria-hidden="true" />
+
       {/* ── Mobile FAB — the real "New Invoice" entry point at phone width, never duplicated in the header's 3-dot menu.
           Hidden outright while a bulk selection is active (real, reported bug: both this and the bulk-select bar
           above are anchored to the exact same bottom-right corner, so they overlapped whenever both were visible
@@ -807,9 +811,10 @@ function InvoiceCard({ invoice, onOpen, selectable = false, selected = false, on
 
 // ── BulkDeleteConfirmModal ───────────────────────────────────────────
 function BulkDeleteConfirmModal({ count, busy, onConfirm, onClose }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 420 }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 420 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             Delete {count} invoice{count !== 1 ? 's' : ''}?
@@ -874,9 +879,10 @@ function EmptyState({ search, statusFilter, overdueOnly, recurringOnly, onCreate
 
 // ── PresetPickerModal ─────────────────────────────────────────────
 function PresetPickerModal({ presets, busyId, onPick, onClose }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 440, maxHeight: '80vh', overflowY: 'auto', animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 440, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>Start from Preset</h3>
           <button onClick={onClose} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>

@@ -17,6 +17,7 @@ function OtpInput({ value, onChange, hasError, success, inputRef }) {
   return (
     <input
       ref={inputRef}
+      className="fos-font-keep"
       type="text"
       inputMode="numeric"
       maxLength={6}

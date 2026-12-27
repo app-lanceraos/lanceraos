@@ -50,6 +50,7 @@
 // InvoiceDetailPanel (onFinalised(id)) rather than growing its own copy
 // of the post-draft tabs/timeline/lifecycle-actions UI — this
 // component's only job is the pre-finalised creation/editing experience.
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, Mail, X } from 'lucide-react'
 
@@ -78,6 +79,7 @@ function hasValidDueDate(form) {
 }
 
 export default function NewInvoiceWizard({ editInvoiceId = null, initialClient = null, onClose, onFinalised }) {
+  useBodyScrollLock()
   const [form, setForm] = useState(() => {
     if (editInvoiceId) return null
     const blank = blankInvoiceForm()
@@ -300,8 +302,8 @@ export default function NewInvoiceWizard({ editInvoiceId = null, initialClient =
   if (loadingExisting) {
     return (
       <>
-        <div style={overlayStyle} />
-        <div style={panelStyle}><div style={{ padding: '20px 24px' }}><WizardSkeleton /></div></div>
+        <div className="fos-modal-overlay" style={overlayStyle} />
+        <div className="fos-panel" style={panelStyle}><div style={{ padding: '20px 24px' }}><WizardSkeleton /></div></div>
       </>
     )
   }
@@ -309,8 +311,8 @@ export default function NewInvoiceWizard({ editInvoiceId = null, initialClient =
   if (loadError || !form) {
     return (
       <>
-        <div onClick={() => onClose(null)} style={overlayStyle} />
-        <div style={panelStyle}>
+        <div className="fos-modal-overlay" onClick={() => onClose(null)} style={overlayStyle} />
+        <div className="fos-panel" style={panelStyle}>
           <div style={{ padding: '20px 24px' }}>
             <button onClick={() => onClose(null)} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 8, marginBottom: 12 }}><X size={16} /></button>
             <FosAlert type="error">{loadError || 'Something went wrong.'}</FosAlert>
@@ -322,8 +324,8 @@ export default function NewInvoiceWizard({ editInvoiceId = null, initialClient =
 
   return (
     <>
-      <div onClick={handleClose} style={overlayStyle} />
-      <div style={panelStyle}>
+      <div className="fos-modal-overlay" onClick={handleClose} style={overlayStyle} />
+      <div className="fos-panel" style={panelStyle}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px 0' }}>
           <div>
             <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -369,8 +371,10 @@ export default function NewInvoiceWizard({ editInvoiceId = null, initialClient =
         </div>
 
         {/* ── Footer: stage nav + Preview PDF (stage 2+) + Finalise (stage 3) ── */}
-        <div style={{ position: 'sticky', bottom: 0, padding: '12px 24px', borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-surface)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ position: 'sticky', bottom: 0, padding: '12px 24px', paddingBottom: 'max(12px, env(safe-area-inset-bottom))', borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-surface)' }}>
+          {/* flexWrap: Back + Preview PDF + Finalise & Send are wider than a phone, and a footer that cannot wrap is what made this panel
+              wider than the screen and draggable sideways (FIX-3). */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <button
               onClick={() => setStage((s) => Math.max(1, s - 1))}
               disabled={stage === 1}
@@ -380,7 +384,7 @@ export default function NewInvoiceWizard({ editInvoiceId = null, initialClient =
               <ArrowLeft size={14} /> Back
             </button>
 
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', minWidth: 0 }}>
               {stage >= 2 && (
                 <button
                   onClick={handlePreviewPdf}
@@ -461,10 +465,11 @@ const panelStyle = {
 // happens, defaulting to the invoice's own current toggle value so
 // re-confirming something they already set on stage 3 isn't required.
 function FinaliseAndSendModal({ invoice, busy, onConfirm, onClose }) {
+  useBodyScrollLock()
   const [sendReminders, setSendReminders] = useState(!!invoice.reminders_enabled)
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 420, maxHeight: '90vh', overflowY: 'auto' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 420 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>Finalise & Send</h3>
           <button onClick={onClose} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>

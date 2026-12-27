@@ -1008,7 +1008,8 @@ export default function AppShell({ children }) {
         overflow: 'hidden',
         transition: 'left var(--t), background var(--t)',
       }}>
-        <div style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', padding: isMobile ? '20px 16px' : '32px' }}>
+        {/* data-scroll-lock-target: the one container that really scrolls in the signed-in app; useBodyScrollLock locks it while a dialog is open. */}
+        <div data-scroll-lock-target style={{ height: '100%', overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', padding: isMobile ? '20px 16px' : '32px' }}>
           <PageHeaderActionsContext.Provider value={setPageHeaderActions}>
             {children}
           </PageHeaderActionsContext.Provider>

@@ -1,4 +1,5 @@
 // src/pages/Profile.jsx
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { hoverProps } from '@/lib/hoverProps'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Cropper from 'react-easy-crop'
@@ -61,6 +62,7 @@ function CompletionBar({ pct }) {
 }
 
 function CropperModal({ imageSrc, onConfirm, onCancel, uploading }) {
+  useBodyScrollLock()
   const [crop, setCrop] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null)
@@ -68,8 +70,8 @@ function CropperModal({ imageSrc, onConfirm, onCancel, uploading }) {
   const onCropComplete = useCallback((_, pixels) => setCroppedAreaPixels(pixels), [])
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 400, overflow: 'hidden' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', width: '100%', maxWidth: 400 }}>
         <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-subtle)' }}>
           <p style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9rem' }}>Crop Business Logo</p>
           <p style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', marginTop: 2 }}>Drag to reposition · Scroll to zoom</p>

@@ -53,6 +53,7 @@
 // days_overdue docstring) — every status badge here is rendered alongside a
 // separate, orthogonal Overdue badge computed from invoice.days_overdue,
 // never merged into or replacing the real status.
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useRef, useState } from 'react'
 import {
   X, Send, Mail, CheckCircle2, Wallet, Undo2, Ban, ShieldAlert, Copy, BookmarkPlus,
@@ -102,6 +103,7 @@ import {
 const VALID_TABS = ['details', 'timeline', 'claims', 'comments']
 
 export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPresetSaved, initialMessage, onInitialMessageShown, initialTab }) {
+  useBodyScrollLock()
   const formalNoticeEnabled = useAuthStore((s) => s.user?.formal_notice_enabled ?? true)
   const [invoice, setInvoice] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -379,8 +381,8 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
   if (loading) {
     return (
       <>
-        <div onClick={onClose} style={overlayStyle} />
-        <div style={panelStyle}><div style={{ padding: '20px 24px' }}><PanelSkeleton /></div></div>
+        <div className="fos-modal-overlay" onClick={onClose} style={overlayStyle} />
+        <div className="fos-panel" style={panelStyle}><div style={{ padding: '20px 24px' }}><PanelSkeleton /></div></div>
       </>
     )
   }
@@ -388,8 +390,8 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
   if (error || !invoice) {
     return (
       <>
-        <div onClick={onClose} style={overlayStyle} />
-        <div style={panelStyle}>
+        <div className="fos-modal-overlay" onClick={onClose} style={overlayStyle} />
+        <div className="fos-panel" style={panelStyle}>
           <div style={{ padding: '20px 24px' }}>
             <button onClick={onClose} aria-label="Close" data-tooltip="Close" className="fos-btn fos-btn-ghost" style={{ padding: 8, marginBottom: 12 }}><X size={16} /></button>
             <FosAlert type="error">{error || 'Invoice not found.'}</FosAlert>
@@ -523,8 +525,8 @@ export default function InvoiceDetailPanel({ invoiceId, onClose, onChanged, onPr
 
   return (
     <>
-      <div onClick={handleClose} style={overlayStyle} />
-      <div style={panelStyle}>
+      <div className="fos-modal-overlay" onClick={handleClose} style={overlayStyle} />
+      <div className="fos-panel" style={panelStyle}>
         {/* ── Fixed top section: close/view, header, banners, tabs ── */}
         <div style={{ flexShrink: 0, padding: '20px 24px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: isDraft ? 16 : 4 }}>
@@ -1197,9 +1199,10 @@ function TabButton({ icon: Icon, label, active, onClick }) {
 
 // ── Modals ────────────────────────────────────────────────────────
 function ModalShell({ title, onClose, children, maxWidth = 420 }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
           <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</h3>
           <button onClick={onClose} aria-label="Close" data-tooltip="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>
@@ -1365,7 +1368,7 @@ function PartialPaymentForm({ invoice, busy, onBack, onConfirm, onClose }) {
     <ModalShell title="Add a Partial Amount" onClose={onClose}>
       {error && <FosAlert type="error" style={{ marginBottom: 12 }}>{error}</FosAlert>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 10 }}>
           <FormField label={`Amount (outstanding: ${formatMoney(invoice.outstanding_amount, invoice.currency)})`} type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           <FormField label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
         </div>

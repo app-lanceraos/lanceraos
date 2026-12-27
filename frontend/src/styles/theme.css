@@ -441,6 +441,74 @@ html.app-shell-active {
   cursor: not-allowed;
 }
 
+/* ── Date-like inputs (FIX-3, 27 December 2026) ───────────────────────────────────────────────────────────
+   iOS Safari draws <input type="date"> with its own control that keeps an intrinsic minimum width, so inside a grid or flex
+   column it does not shrink and can come out wider than 100%: it then lies over its neighbour or runs out of its dialog or card.
+   One rule for the four kinds: no native appearance, a box that may shrink to nothing and never exceeds its column, the same
+   height as a text field, left-aligned text. The calendar button stays (desktop browsers draw it, iOS ignores it) and a tap
+   still opens the native picker. The parents that must also let a column shrink (minmax(0, 1fr), min-width: 0) are fixed in the
+   components; DESIGN.md "Phones". */
+input[type="date"],
+input[type="time"],
+input[type="month"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  min-height: 43px;
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="month"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-width: 0;
+}
+input[type="date"]::-webkit-datetime-edit,
+input[type="time"]::-webkit-datetime-edit,
+input[type="month"]::-webkit-datetime-edit,
+input[type="datetime-local"]::-webkit-datetime-edit {
+  padding: 0;
+}
+
+/* ── Floating add button (FIX-3) ─────────────────────────────────────────────────────────────────────────
+   The list pages' round "+" button (.page-fab, shown at 768px and below) is fixed at 24px from the corner and 56px wide. Each page
+   ends with one of these spacers so the last element can always be scrolled clear of it, home-indicator inset included. */
+.page-fab-spacer { display: none; }
+@media (max-width: 768px) {
+  .page-fab-spacer { display: block; height: calc(56px + 24px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ── Dialog frames (FIX-3) ───────────────────────────────────────────────────────────────────────────────
+   Every fixed overlay that holds a form or a long body uses these. The card is never taller than the VISIBLE screen
+   (100vh first, 100dvh where the browser knows it: on iOS Safari 100vh is the height with the address bar hidden, so a 90vh
+   dialog was taller than what is visible), scrolls inside itself, never sideways, and does not pass a drag on to the page
+   behind (overscroll-behavior). The page behind is also locked while a dialog is open: hooks/useBodyScrollLock.js. */
+.fos-modal-overlay {
+  overscroll-behavior: contain;
+}
+.fos-modal-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A slide-in panel (top: header, bottom: 0): the same rules without the height, which its top and bottom already give it. */
+.fos-panel {
+  min-width: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Select */
 .fos-select {
   appearance: none;
@@ -683,20 +751,17 @@ html.app-shell-active {
 .border-gray-300 { border-color: var(--border-strong)  !important; }
 
 /* Prevent mobile browser auto-zoom on input focus.
-   iOS Safari and Android Chrome zoom in when an input's font-size < 16px.
-   This override keeps pinch-zoom available (unlike user-scalable=no). */
-@media (max-width: 768px) {
-  input, select, textarea {
-    font-size: 16px !important;
-  }
-}
-
-/* ── Mobile: prevent browser auto-zoom on input focus ────────── */
-/* Browsers zoom in when input font-size < 16px. This prevents it. */
-@media (max-width: 768px) {
-  input,
+   iOS Safari and Android Chrome zoom in (and pan the view sideways) when an input's font-size < 16px. Phone widths AND every touch
+   device (a phone turned sideways is wider than 768px, an iPad is wider still) get 16px; !important because some fields carry an
+   inline font size and a style attribute beats a stylesheet rule. Pinch-zoom stays available (no maximum-scale, no user-scalable=no).
+   One block, not two (FIX-3 removed a duplicate). `.fos-font-keep` is for a field that is deliberately LARGER than 16px (the 2FA code
+   box, 2rem): a bigger size never zooms, and the rule would have shrunk it. */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  input:not(.fos-font-keep),
   select,
-  textarea {
+  textarea,
+  .fos-input:not(.fos-font-keep),
+  .fos-select {
     font-size: 16px !important;
   }
 }

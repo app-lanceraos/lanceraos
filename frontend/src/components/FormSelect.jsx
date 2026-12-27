@@ -4,7 +4,7 @@ import { useId } from 'react'
 export default function FormSelect({ label, value, onChange, options, disabled = false, required = false, ref }) {
   const id = useId()
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <label htmlFor={id} className="fos-label">
         {label}
         {required && <span className="required">*</span>}

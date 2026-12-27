@@ -1241,6 +1241,41 @@ Mobile-specific patterns:
 
 ---
 
+### Phones (FIX-3, 27 December 2026)
+
+Four rules, all in `styles/theme.css`, and one audit that checks them.
+
+1. **Date-like inputs** (`date`, `time`, `month`, `datetime-local`) have one rule: `appearance: none`, `display: block`, `width: 100%`,
+   `min-width: 0`, `max-width: 100%`, `margin: 0`, `min-height: 43px` (a text field's height), left-aligned text, the inner value
+   `min-width: 0`. iOS Safari draws its own date control with an intrinsic width, so without this a date field in a grid or flex
+   column comes out wider than its column. The calendar button is not hidden. The parents must let a column shrink too: a grid track
+   is `minmax(0, 1fr)` (or `minmax(min(240px, 100%), 1fr)`), a flex cell has `min-width: 0` (`FormField`, `FormSelect`, `FieldShell`
+   and the portal's `PublicField` already do). A bare `1fr` in a grid that holds a date input fails `phoneLayoutSource.test.js`.
+2. **Dialog frames.** Every fixed overlay that holds a form or a long body is `.fos-modal-overlay` (overscroll contained) and its card
+   is `.fos-modal-card`: `max-height: calc(100vh - 32px)` then `calc(100dvh - 32px)` (on iOS `100vh` is the height with the address bar
+   hidden, so a `90vh` card was taller than the screen), `overflow-y: auto`, `overflow-x: hidden`, `overscroll-behavior: contain`. A
+   slide-in panel is `.fos-panel`. Never a `maxHeight: '90vh'` on a card. A footer that holds several buttons must `flex-wrap`.
+3. **Scroll lock.** `hooks/useBodyScrollLock.js` is called by every frame while it is mounted. A reference counter; it sets
+   `overflow: hidden` on `<html>`, `<body>` and every `[data-scroll-lock-target]` (AppShell's inner container, the one that really
+   scrolls in the signed-in app) and puts a hidden scrollbar's width back as padding. It restores the exact previous styles and scroll
+   positions at the last close. No `position: fixed` (no jump, no rewrite of the scroll position). Honest limit: iOS Safari before 16
+   ignores `overflow: hidden` on the body; the overlay's `overscroll-behavior` is the second line there.
+4. **No zoom on focus.** One media block, `(max-width: 768px), (hover: none) and (pointer: coarse)`, sets 16px `!important` on
+   input, select and textarea (`!important` because some fields carry an inline size). A field that is deliberately larger carries
+   `.fos-font-keep` (the 2FA code box). The viewport meta tag is never changed: no `maximum-scale`, no `user-scalable`.
+
+Also: each list page with the round "+" button (`.page-fab`) ends with `<div className="page-fab-spacer">` so the last element can be
+scrolled clear of it. The phone filter rows of Payments and Expenses are two equal columns (the third select takes a row), then From
+and To as two equal columns with the label above the field.
+
+**The audit.** `frontend/scripts/phoneLayoutAudit.mjs` opens 30 pages and dialogs at 360, 390 and 430 px in WebKit and Chromium with an
+iPhone profile and checks: no page wider than the screen, no dialog card wider than itself, every control inside its card and the
+screen, no two fields overlapping. It needs no sign-in and no real data (it starts Vite and answers the API itself). Run from
+`frontend/`, after a one-time `npm install --no-save playwright@1.63.0 && npx playwright install webkit chromium`:
+`node scripts/phoneLayoutAudit.mjs` (`--browser webkit`, `--widths 390`, `--only "Add payment"`, `--shots <folder>`). Exit code 1 when
+there is any offender. **The limit that matters:** macOS WebKit and Chromium do not draw iOS Safari's own date control, so a clean
+audit does not prove the phone is clean; the owner checks on an iPhone.
+
 ## 12. Rules for AI Building New Pages
 
 These are firm rules, not suggestions.

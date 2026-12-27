@@ -1,4 +1,5 @@
 // src/pages/Register.jsx
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, X, Eye, EyeOff } from 'lucide-react'
@@ -121,6 +122,7 @@ export default function Register() {
   const [usernameSuggestion, setUsernameSuggestion] = useState(null)
   const [agreedToTerms, setAgreedToTerms] = useState(false)
   const [showEmailConfirm, setShowEmailConfirm] = useState(false)
+  useBodyScrollLock(showEmailConfirm)
   const [deletionData, setDeletionData] = useState(null)
   const [restoring, setRestoring] = useState(false)
 
@@ -563,12 +565,13 @@ export default function Register() {
 
       {showEmailConfirm && (
         <div
+          className="fos-modal-overlay"
           style={{
             position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
             zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
           }}
         >
-          <div style={{ background: authTokens.inputBg, border: `1px solid ${authTokens.inputBorder}`, borderRadius: 16, width: '100%', maxWidth: 420, overflow: 'hidden' }}>
+          <div className="fos-modal-card" style={{ background: authTokens.inputBg, border: `1px solid ${authTokens.inputBorder}`, borderRadius: 16, width: '100%', maxWidth: 420 }}>
             <div style={{ padding: 24, borderBottom: `1px solid ${authTokens.inputBorder}` }}>
               <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', margin: 0 }}>
                 Confirm your email

@@ -115,7 +115,7 @@ export default function Settings() {
       {activeTab === 'smtp' && <SmtpSection />}
 
       <style>{`
-        .settings-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+        .settings-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
       `}</style>
     </div>
   )

@@ -7,6 +7,7 @@
 //
 // z-index 500 and a portal to <body> for the reason ProposalPreviewModal documents: the shell's sidebar and header sit
 // above the usual 200 for modals.
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -27,6 +28,7 @@ import { senderNameFrom } from '@/pages/proposalLifecycle'
  * @param {() => void} props.onClose
  */
 export default function ContractPreviewModal({ kind, source, detail, onClose }) {
+  useBodyScrollLock()
   const user = useAuthStore((s) => s.user)
   const [profile, setProfile] = useState(null)
   const [state, setState] = useState('loading') // loading | ready | failed
@@ -54,7 +56,7 @@ export default function ContractPreviewModal({ kind, source, detail, onClose }) 
   const note = { margin: 0, fontSize: '0.78rem', color: 'var(--text-tertiary)' }
   return createPortal(
     <div
-      ref={dialogRef} role="dialog" aria-modal="true" aria-label="Preview" tabIndex={-1}
+      ref={dialogRef} className="fos-modal-overlay" role="dialog" aria-modal="true" aria-label="Preview" tabIndex={-1}
       style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', flexDirection: 'column', background: '#f8fafc', outline: 'none' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '12px 20px', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)' }}>

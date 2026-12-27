@@ -13,6 +13,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { X } from 'lucide-react'
 
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import useFocusTrap from '@/hooks/useFocusTrap'
 
 export const paymentDialogText = { margin: '0 0 16px', fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6 }
@@ -24,6 +25,7 @@ export function PaymentDialog({ title, busy = false, onClose, children, maxWidth
   const dialogRef = useRef(null)
 
   useFocusTrap(dialogRef, true)
+  useBodyScrollLock()
 
   // Declared after the trap on purpose: effects of one component run in order, so the opener is already recorded.
   useEffect(() => {
@@ -37,10 +39,10 @@ export function PaymentDialog({ title, busy = false, onClose, children, maxWidth
   }, [busy, onClose])
 
   return (
-    <div className={overlayClassName} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+    <div className={`fos-modal-overlay${overlayClassName ? ` ${overlayClassName}` : ''}`} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div
-        ref={dialogRef} className={cardClassName} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
-        style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', outline: 'none', animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}
+        ref={dialogRef} className={`fos-modal-card${cardClassName ? ` ${cardClassName}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}
+        style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth, outline: 'none', animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 12 }}>
           <h3 id={titleId} style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>{title}</h3>

@@ -234,6 +234,9 @@ function ContractList() {
 
       {!loading && !error && contracts.length === 0 && <EmptyState search={search} statusFilter={statusFilter} />}
 
+      {/* Room under the last element for the floating button (FIX-3): without it the button lay over the end of the page. */}
+      <div className="page-fab-spacer" aria-hidden="true" />
+
       <Link
         className="page-fab" to="/contracts/new" aria-label={OWNER_COPY.newButton}
         style={{

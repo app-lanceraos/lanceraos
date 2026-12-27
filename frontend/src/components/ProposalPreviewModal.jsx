@@ -12,6 +12,7 @@
 // (DESIGN.md Section 5), which clipped the preview's own title bar under the
 // header in the real-browser pass. 500 is the scale's next value; it is portaled
 // to <body> so the value is compared at the root, not inside the shell.
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -30,6 +31,7 @@ import { senderNameFrom, toPublicShape } from '@/pages/proposalLifecycle'
  * @param {() => void} props.onClose
  */
 export default function ProposalPreviewModal({ kind, source, number, onClose }) {
+  useBodyScrollLock()
   const user = useAuthStore((s) => s.user)
   const [profile, setProfile] = useState(null)
   const [state, setState] = useState('loading') // loading | ready | failed
@@ -60,7 +62,7 @@ export default function ProposalPreviewModal({ kind, source, number, onClose }) 
   const note = { margin: 0, fontSize: '0.78rem', color: 'var(--text-tertiary)' }
   return createPortal(
     <div
-      ref={dialogRef} role="dialog" aria-modal="true" aria-label="Preview" tabIndex={-1}
+      ref={dialogRef} className="fos-modal-overlay" role="dialog" aria-modal="true" aria-label="Preview" tabIndex={-1}
       style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', flexDirection: 'column', background: '#f8fafc', outline: 'none' }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '12px 20px', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)' }}>

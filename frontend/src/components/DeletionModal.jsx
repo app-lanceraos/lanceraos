@@ -1,19 +1,22 @@
 // src/components/DeletionModal.jsx
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { authTokens } from '@/components/AuthLayout'
 import AuthButton from '@/components/AuthButton'
 
 export default function DeletionModal({ data, onRestore, onContinue, restoring }) {
+  useBodyScrollLock()
   const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-PK', { dateStyle: 'long' }) : '—')
   const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' }) : '—')
 
   return (
     <div
+      className="fos-modal-overlay"
       style={{
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)',
         zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
       }}
     >
-      <div style={{ background: authTokens.inputBg, border: `1px solid ${authTokens.inputBorder}`, borderRadius: 16, width: '100%', maxWidth: 420, overflow: 'hidden' }}>
+      <div className="fos-modal-card" style={{ background: authTokens.inputBg, border: `1px solid ${authTokens.inputBorder}`, borderRadius: 16, width: '100%', maxWidth: 420 }}>
         <div style={{ padding: 24, borderBottom: `1px solid ${authTokens.inputBorder}` }}>
           <h2 style={{ fontSize: '1rem', fontWeight: 700, color: authTokens.error, margin: 0 }}>
             Account Scheduled for Deletion

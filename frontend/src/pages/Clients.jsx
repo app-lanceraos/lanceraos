@@ -32,6 +32,7 @@
 // are backend-backed since 02 October 2026 (Part A). Per-row money comes
 // from payment_stats and is labelled with payment_stats.currency — never
 // client.default_currency (see clientHelpers.formatClientMoney).
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { hoverProps } from '@/lib/hoverProps'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -390,6 +391,9 @@ export default function Clients() {
         </>
       )}
 
+      {/* Room under the last element for the floating button (FIX-3): without it the button lay over the end of the page. */}
+      <div className="page-fab-spacer" aria-hidden="true" />
+
       {/* ── Mobile FAB ── */}
       <button className="page-fab" onClick={openCreateForm} aria-label="Add client" style={{
         display: 'none', position: 'fixed', bottom: 24, right: 24, width: 56, height: 56,
@@ -580,9 +584,10 @@ function EmptyState({ search, filter, onAddClient }) {
 
 // ── CreateClientModal ─────────────────────────────────────────────
 function CreateClientModal({ form, errors, saving, onChange, onSubmit, onClose }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 480, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Add New Client</h2>
           <button onClick={onClose} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>

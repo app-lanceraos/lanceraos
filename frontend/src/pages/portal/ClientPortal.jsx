@@ -40,6 +40,7 @@
 // (confirmed duplicated verbatim across this file, PortalEnter.jsx, and
 // PortalRequestLinkForm.jsx before this pass — factored out once,
 // shared by all of them plus the new PortalShell.jsx/PortalOverview.jsx).
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useState } from 'react'
 import { CheckCircle2, MessageCircle, Receipt, UserCheck, X } from 'lucide-react'
 
@@ -93,7 +94,7 @@ function PublicAlert({ type = 'error', children, style }) {
 // A minimal, inline-styled stand-in for FormField (theme-dependent).
 function PublicField({ label, ...inputProps }) {
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <label style={publicLabelStyle}>{label}</label>
       <input {...inputProps} style={publicInputStyle} />
     </div>
@@ -354,14 +355,15 @@ export default function ClientPortal() {
 }
 
 function MessagesModal({ invoice, onClose }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       {/* Mobile audit fix (Phase 3.5): this used a fixed `height: 520`
           with no viewport-relative cap or scroll fallback — on a short
           viewport (a small phone, or any phone in landscape) that
           overflowed the screen with nothing scrollable to recover it.
           `min(520px, 85vh)` matches ClaimModal's own 85vh convention. */}
-      <div style={{ background: CARD_BG, borderRadius: 16, boxShadow: CARD_SHADOW, padding: '20px 24px', width: '100%', maxWidth: 480, height: 'min(520px, 85vh)', display: 'flex', flexDirection: 'column' }}>
+      <div className="fos-modal-card" style={{ background: CARD_BG, borderRadius: 16, boxShadow: CARD_SHADOW, padding: '20px 24px', width: '100%', maxWidth: 480, height: 520, display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: NAVY }}>
             {invoice.invoice_number || 'Messages'}
@@ -398,6 +400,7 @@ function MessagesModal({ invoice, onClose }) {
 // and this invoice's claims are never numerous enough to need a whole
 // dedicated view.
 function ClaimModal({ invoice, onClose }) {
+  useBodyScrollLock()
   const [source, setSource] = useState('other')
   const [amount, setAmount] = useState(invoice.outstanding_amount)
   const [paymentDate, setPaymentDate] = useState(todayInPlatformTimezone())
@@ -434,8 +437,8 @@ function ClaimModal({ invoice, onClose }) {
   const canSubmitNew = invoice.outstanding_amount > 0 && !submitted
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: CARD_BG, borderRadius: 16, boxShadow: CARD_SHADOW, padding: '20px 24px', width: '100%', maxWidth: 420, maxHeight: '85vh', overflowY: 'auto' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: CARD_BG, borderRadius: 16, boxShadow: CARD_SHADOW, padding: '20px 24px', width: '100%', maxWidth: 420 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: NAVY }}>
             Payment Claims
@@ -522,6 +525,7 @@ function ClaimHistory({ claims, currency }) {
 // client_acknowledged is true, matching "a permanent 'Acknowledged on
 // [date]' state, not a re-clickable button."
 function AcknowledgeModal({ invoice, onAcknowledged, onClose }) {
+  useBodyScrollLock()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -539,8 +543,8 @@ function AcknowledgeModal({ invoice, onAcknowledged, onClose }) {
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: CARD_BG, borderRadius: 16, boxShadow: CARD_SHADOW, padding: '20px 24px', width: '100%', maxWidth: 400, maxHeight: '85vh', overflowY: 'auto', boxSizing: 'border-box' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: CARD_BG, borderRadius: 16, boxShadow: CARD_SHADOW, padding: '20px 24px', width: '100%', maxWidth: 400, boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: NAVY }}>Acknowledge Invoice</h3>
           <button onClick={onClose} aria-label="Close" style={{ ...publicBtnGhost, padding: 8, minWidth: 36, minHeight: 36 }}><X size={16} /></button>

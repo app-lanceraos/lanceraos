@@ -13,6 +13,7 @@
 // pages/ — it is never routed directly; Clients.jsx mounts it
 // conditionally when a client is selected, the same way DeletionModal.jsx
 // is a components/ file that isn't a route either.
+import useBodyScrollLock from '@/hooks/useBodyScrollLock'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -48,6 +49,7 @@ const PROPOSED_FIELD_LABELS = {
 }
 
 export default function ClientDetailPanel({ clientId, initialAction, onClose, onChanged }) {
+  useBodyScrollLock()
   const [client, setClient] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -328,8 +330,8 @@ export default function ClientDetailPanel({ clientId, initialAction, onClose, on
 
   return (
     <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', zIndex: 100 }} />
-      <div style={{
+      <div className="fos-modal-overlay" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)', zIndex: 100 }} />
+      <div className="fos-panel" style={{
         position: 'fixed', top: 'var(--header-h)', right: 0, bottom: 0, width: '100%', maxWidth: 600,
         background: 'var(--bg-surface)', boxShadow: '-8px 0 32px rgba(0,0,0,0.2)', zIndex: 101,
         overflowY: 'auto', animation: 'panel-slide-in 0.2s cubic-bezier(0.22,1,0.36,1)',
@@ -839,9 +841,10 @@ function RequestsTab({ requests, loading, dismissingId, onDismiss }) {
 
 // ── EditClientModal — centered modal, z-index 200 (above the panel's 100/101) ──
 function EditClientModal({ form, errors, saving, onChange, onSave, onClose }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 480, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Edit Client</h2>
           <button onClick={onClose} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>
@@ -856,11 +859,11 @@ function EditClientModal({ form, errors, saving, onChange, onSave, onClose }) {
           <FormField label="Country" value={form.country} onChange={(e) => onChange('country', e.target.value)} error={errors.country} />
 
           <div style={{ display: 'flex', gap: 12 }}>
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: '1 1 0', minWidth: 0 }}>
               <FormSelect label="Default Currency" value={form.default_currency} onChange={(e) => onChange('default_currency', e.target.value)} options={CURRENCY_OPTIONS} />
               {errors.default_currency && <p className="fos-error">{errors.default_currency}</p>}
             </div>
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: '1 1 0', minWidth: 0 }}>
               <FormSelect label="Payment Terms" value={form.default_payment_terms} onChange={(e) => onChange('default_payment_terms', Number(e.target.value))} options={PAYMENT_TERMS_OPTIONS} />
             </div>
           </div>
@@ -891,9 +894,10 @@ function EditClientModal({ form, errors, saving, onChange, onSave, onClose }) {
 
 // ── FlagClientModal ───────────────────────────────────────────────
 function FlagClientModal({ clientName, form, error, saving, onChange, onFlag, onClose }) {
+  useBodyScrollLock()
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 440, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 440, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Flag {clientName}</h2>
           <button onClick={onClose} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>
@@ -943,6 +947,7 @@ const ONE_YEAR_AGO = (() => {
 const TODAY = new Date().toISOString().slice(0, 10)
 
 function StatementModal({ clientId, onClose }) {
+  useBodyScrollLock()
   const [start, setStart] = useState(ONE_YEAR_AGO)
   const [end, setEnd] = useState(TODAY)
   const [error, setError] = useState('')
@@ -956,15 +961,15 @@ function StatementModal({ clientId, onClose }) {
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 400, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
+    <div className="fos-modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div className="fos-modal-card" style={{ background: 'var(--bg-surface)', borderRadius: 'var(--radius-xl)', boxShadow: '0 8px 40px rgba(0,0,0,0.25)', padding: '24px 28px', width: '100%', maxWidth: 400, animation: 'modal-in 0.2s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>Generate Statement</h2>
           <button onClick={onClose} aria-label="Close" className="fos-btn fos-btn-ghost" style={{ padding: 6 }}><X size={16} /></button>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="settings-grid-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="settings-grid-2" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             <FormField label="Start Date" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
             <FormField label="End Date" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
