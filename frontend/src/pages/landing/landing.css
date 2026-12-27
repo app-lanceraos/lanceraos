@@ -728,23 +728,6 @@ body.lp-body {
   .lp-hero__chevrons {
     display: none;
   }
-
-  .lp-features {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 12px;
-    margin-top: 40px;
-    padding: 28px 0 0;
-  }
-
-  .lp-device {
-    margin-top: 40px;
-  }
-
-  /* A taller crop, anchored top left, keeps the dashboard readable. */
-  .lp-device__frame {
-    aspect-ratio: 5 / 4;
-  }
 }
 
 /* ── Services strip ────────────────────────────────────────── */
@@ -3393,5 +3376,302 @@ body.lp-body {
 
   .lp-page .lp-faq__details[open] .lp-faq__answer {
     animation: none;
+  }
+}
+
+/* ── Hero: tilted phone with the five modules (phones) ─────── */
+.lp-showcase {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .lp-features,
+  .lp-device {
+    display: none;
+  }
+
+  .lp-showcase {
+    --lp-phone-w: clamp(190px, 59.5vw, 300px);
+    --lp-tilt-z: 18deg;
+    --lp-tilt-x: 20deg;
+    --lp-tilt-y: -42deg;
+    display: block;
+    position: relative;
+    max-width: calc(var(--lp-phone-w) * 1.85);
+    margin-inline: auto;
+    height: calc(var(--lp-phone-w) * 2.14 + 40px);
+    margin-top: 28px;
+    perspective: 2400px;
+    perspective-origin: 60% 40%;
+  }
+
+  .lp-showcase__scene {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  /* The five modules, one per line. Each is a little smaller and fainter than the one
+     above, so the list recedes the way the phone does. */
+  .lp-showcase__words {
+    position: absolute;
+    top: calc(var(--lp-phone-w) * 0.22);
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lp-showcase__item {
+    --s: calc(1 - var(--i) * 0.05);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #fff;
+    font-size: 16px;
+    letter-spacing: var(--lp-tracking);
+    white-space: nowrap;
+    margin-bottom: calc(14px * var(--s) - 32px * (1 - var(--s)));
+    transform-origin: 0 50%;
+    transform: scale(var(--s));
+    opacity: var(--o, 1);
+  }
+
+  .lp-showcase__label {
+    position: relative;
+    top: -1px;
+  }
+
+  .lp-showcase__icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--lp-icon-ring);
+    border-radius: 50%;
+    color: var(--lp-icon);
+  }
+
+  .lp-showcase__item:nth-child(1) { --o: 1; }
+  .lp-showcase__item:nth-child(2) { --o: 0.92; }
+  .lp-showcase__item:nth-child(3) { --o: 0.86; }
+  .lp-showcase__item:nth-child(4) { --o: 0.82; }
+  .lp-showcase__item:nth-child(5) { --o: 0.8; }
+
+  /* A soft shadow behind the list keeps the fading words readable (4.5:1) where the
+     hero glow gets lighter. It is a real background, so the contrast is real. */
+  .lp-showcase__words::before {
+    content: "";
+    position: absolute;
+    inset: -34px -48px -34px -40px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgba(31, 17, 92, 0.5) 0%, rgba(31, 17, 92, 0.32) 55%, rgba(31, 17, 92, 0) 100%);
+  }
+
+  .lp-phone {
+    --d: 22px;
+    --r: calc(var(--lp-phone-w) * 0.165);
+    --rim: 2.4px;
+    --bezel: 6px;
+    --status: calc(var(--lp-phone-w) * 0.108);
+    position: absolute;
+    top: 0;
+    right: 44px;
+    width: var(--lp-phone-w);
+    height: calc(var(--lp-phone-w) * 2.14);
+    transform-style: preserve-3d;
+    transform-origin: 50% 45%;
+    transform: rotateZ(var(--lp-tilt-z)) rotateX(var(--lp-tilt-x)) rotateY(var(--lp-tilt-y));
+  }
+
+  .lp-phone__glow {
+    position: absolute;
+    inset: -8% -30%;
+    background: radial-gradient(closest-side, rgba(135, 104, 255, 0.55), rgba(135, 104, 255, 0));
+    transform: translateZ(-70px);
+    filter: blur(8px);
+  }
+
+  /* The thickness: 26 copies of the body outline, one behind the other. */
+  .lp-phone__slice {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r);
+    /* One flat colour per slice (lighter at the front, darker at the back). A flat fill is the cheapest
+       thing for a phone's graphics chip to hold, and there are 26 of these. */
+    background: color-mix(in srgb, #4a4a53 calc((1 - var(--n) / 25) * 100%), #08080b);
+    transform: translateZ(calc(var(--n) * var(--d) / -25));
+  }
+
+  .lp-phone__btn {
+    position: absolute;
+    width: calc(var(--d) * 0.55);
+    border-radius: 2px;
+    background: linear-gradient(#5d5d67, #1e1e23 50%, #0a0a0c);
+  }
+
+  .lp-phone__btn--power {
+    left: 100%;
+    top: 24%;
+    height: 11%;
+    transform-origin: 0 50%;
+    transform: translateZ(calc(var(--d) * -0.22)) translateX(1.6px) rotateY(90deg);
+  }
+
+  .lp-phone__btn--action,
+  .lp-phone__btn--up,
+  .lp-phone__btn--down {
+    right: 100%;
+    transform-origin: 100% 50%;
+    transform: translateZ(calc(var(--d) * -0.22)) translateX(-1.6px) rotateY(-90deg);
+  }
+
+  .lp-phone__btn--action { top: 15%; height: 4.5%; }
+  .lp-phone__btn--up     { top: 23%; height: 8%; }
+  .lp-phone__btn--down   { top: 33%; height: 8%; }
+
+  .lp-phone__face {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r);
+    background: linear-gradient(135deg, #7d7d88 0%, #34343b 14%, #0e0e11 36%, #050507 56%, #1b1b20 78%, #86868f 100%);
+    box-shadow:
+      inset 0 0 0 0.6px rgba(255, 255, 255, 0.5),
+      inset 0 0 7px rgba(255, 255, 255, 0.16);
+  }
+
+  .lp-phone__bezel {
+    position: absolute;
+    inset: var(--rim);
+    padding: var(--bezel);
+    border-radius: calc(var(--r) - var(--rim));
+    background: #000;
+    box-shadow: inset 0 0 0 0.8px rgba(255, 255, 255, 0.1);
+  }
+
+  .lp-phone__screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(var(--r) - var(--rim) - var(--bezel));
+    background: #e4e4fd;
+  }
+
+  .lp-phone__image {
+    position: absolute;
+    top: var(--status);
+    left: 0;
+    width: 100%;
+    height: calc(100% - var(--status));
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .lp-phone__status {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--status);
+    padding: 0 calc(var(--lp-phone-w) * 0.085) 0 calc(var(--lp-phone-w) * 0.095);
+    background: #e4e4fd;
+    color: #1b1640;
+    font-size: calc(var(--lp-phone-w) * 0.046);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .lp-phone__icons {
+    width: calc(var(--lp-phone-w) * 0.2);
+    height: auto;
+  }
+
+  .lp-phone__island {
+    position: absolute;
+    top: calc(var(--lp-phone-w) * 0.026);
+    left: 50%;
+    width: calc(var(--lp-phone-w) * 0.27);
+    height: calc(var(--lp-phone-w) * 0.075);
+    transform: translateX(-50%);
+    border-radius: 99px;
+    background: #05030d;
+  }
+
+  .lp-phone__island i {
+    position: absolute;
+    top: 50%;
+    right: 12%;
+    width: 24%;
+    aspect-ratio: 1;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #4b5aa6 0, #151a3d 45%, #070816 75%);
+    box-shadow: 0 0 0 1px #1c1f3a;
+  }
+
+  .lp-phone__glare {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.1) 20%, rgba(255, 255, 255, 0) 38%);
+    pointer-events: none;
+  }
+}
+
+/* Narrow phones: a slightly smaller list and the phone a little further right, so the two
+   do not touch. */
+@media (max-width: 379px) {
+  .lp-showcase__words {
+    transform: scale(0.92);
+    transform-origin: 0 0;
+  }
+
+  .lp-showcase .lp-phone {
+    right: 34px;
+  }
+}
+
+@media (max-width: 339px) {
+  .lp-showcase__words {
+    transform: scale(0.84);
+  }
+
+  .lp-showcase .lp-phone {
+    right: 24px;
+  }
+}
+
+/* Larger phones (460 to 720 px): the list grows, so the empty space beside the phone is used
+   and the words stay easy to read. */
+@media (min-width: 460px) and (max-width: 720px) {
+  .lp-showcase__words {
+    transform: scale(1.15);
+    transform-origin: 0 0;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 720px) {
+  .lp-showcase {
+    max-width: none;
+    perspective-origin: calc(100% - var(--lp-phone-w) * 0.72) 40%;
+  }
+
+  .lp-showcase__words {
+    top: calc(var(--lp-phone-w) * 0.06);
+    transform: scale(1.5);
+  }
+}
+
+@media (min-width: 680px) and (max-width: 720px) {
+  .lp-showcase__words {
+    top: calc(var(--lp-phone-w) * 0.02);
+    transform: scale(1.7);
   }
 }

@@ -1510,7 +1510,7 @@ checked against it pixel by pixel. **Its copy is final: never edit any text on i
 a university, demo or student project, and shows no pricing.
 
 **Where it lives:** `frontend/src/pages/landing/` — `LandingPage.jsx`, `sections/` (static markup), `hooks/` (the original
-scripts), `landing.css`, `heroDashboard.js`, `assets/`, `fonts/`. `components/RootRoute.jsx` decides who sees it and loads it
+scripts), `landing.css`, `heroDashboard.js`, `heroPhone.js`, `heroModuleIcons.jsx`, `assets/`, `fonts/`. `components/RootRoute.jsx` decides who sees it and loads it
 lazily, outside `AppShell`.
 
 **Its own design system.** Classes are prefixed `lp-`, the tokens are custom properties on `.lp-page`, and the palette is
@@ -1540,10 +1540,57 @@ state or context to it. The `{' '}` between elements is the space the original H
 3. In `frontend/`, run `npx vitest run src/pages/landing`. A wrong size or shape fails with a message saying what to change.
 
 The picture sits in `.lp-device__screen` with `object-fit: cover; object-position: left top`, inside a frame whose shape is
-fixed by CSS: `aspect-ratio: 1368 / 506` on desktop, `5 / 4` at 720px and below (deliberately a taller top-left crop). The
+fixed by CSS: `aspect-ratio: 1368 / 506`. **It is shown above 720px only.** At 720px and below the whole device is hidden (the
+tilted phone below replaces it), and a `<picture>` whose first `<source media="(max-width: 720px)">` is a one-pixel transparent
+picture stops a phone from downloading the file at all (a hidden `<img>` is still fetched). The
 screen inside the frame is exactly 2632:962, so **a picture of that shape shows in full on desktop; any other shape is cropped
 from the top left.** Use 2632 x 962, or exactly half, 1316 x 481. If a new dashboard cannot fit that shape, the one thing to
 change is `.lp-device__frame`'s `aspect-ratio` in `landing.css` (and `SCREEN` in `__tests__/heroDashboard.test.js`).
 
-The current picture is 3014 x 1652, so desktop shows its top part only and phones show its left part.
+The current picture is 3014 x 1652 (the file is now 3022 x 1748, see DECISIONS.md, 27 December 2026), so desktop shows its top part
+only. Phones do not show this picture: they show the phone picture below.
+
+### Phone hero (720px and below)
+
+On a phone the desktop picture is about 3,000 px wide squeezed into 390 px, so every word in it is drawn at about a sixth of its real
+size. From 27 December 2026 the hero shows instead **a tilted phone with a picture of the real Dashboard on its screen, and the five
+modules (Clients, Invoices, Payments, Contracts, Proposals) listed on its left, one per line, each a little smaller and fainter
+than the one above.** The old `5 / 4` phone crop of the desktop picture is gone (and with it three rules in the `@media (max-width:
+720px)` block that only it used).
+
+**Where it lives:** the block `.lp-showcase` in `sections/Hero.jsx`, directly after `.lp-device` in `.lp-hero__inner`; the CSS is the
+last block of `landing.css`; the picture is `assets/dashboard-mobile.png`, described by `heroPhone.js` (the one place to change it);
+the five icons are in `heroModuleIcons.jsx`, shared with the list above 720px so the two cannot drift apart. The block is static
+markup (no state, no effects). At 720px and below `.lp-features` and `.lp-device` are `display: none` and `.lp-showcase` is shown;
+above 720px it is `display: none`, so the browser never fetches its picture (`loading="lazy"`).
+
+**The numbers.** Pose: `rotateZ(18deg) rotateX(20deg) rotateY(-42deg)`, perspective 2400px (clockwise lean, the right side nearer
+the viewer, tipped back). Phone width `clamp(190px, 59.5vw, 300px)`. The body is 22px thick, built from **26 stacked copies of the
+body outline** (`.lp-phone__slice`), each ONE flat colour (`color-mix()`, lighter at the front, darker at the back): a flat fill is
+the cheapest thing for a phone's graphics chip to hold, and there are 26 of them. The screen is the picture under a status bar drawn
+in markup (the clock "9:41" and the icons), so the picture itself carries no status bar.
+- **Opacity floor 0.80.** The five items are at 1, .92, .86, .82 and .80 and step 5% smaller per line. Below about 0.70 the lower
+  words fail the 4.5:1 contrast rule on the lighter part of the hero glow (measured: the lowest label, "Proposals" at 720px, is
+  5.12:1 at 0.80). A soft dark shadow behind the list (`.lp-showcase__words::before`) keeps the contrast up and counts as a real
+  background. `__tests__/heroPhoneContrast.test.js` fails if any `--o` is below 0.80: re-measure before lowering one.
+- **List scale** (so the list fills the space beside a wider phone): .84 below 340px, .92 below 380px, 1 up to 459px, 1.15 from 460px,
+  1.5 from 560px, 1.7 from 680px (to 720px).
+- **Accessibility.** `.lp-phone` is ONE image for a screen reader (`role="img"`, `aria-label` = `heroPhone.alt`); everything inside is
+  decoration (`aria-hidden`, the picture has `alt=""`), so the fake clock is not read out. Nothing in the block can take focus.
+
+**Known limits.** The phone is 26 composited layers. On a density-3 phone the worst case (every slice a fully allocated texture) is
+about 115 MB at 390px and 190 MB at 720px; the real figure was not measured (the DevTools layer tree could not be read in the test
+browser). Chrome can skip tiles that are one solid colour, which could lower it a great deal, but that was not verified. Check it
+on a real low-end phone before launch.
+In forced-colours mode the page has no handling of its own (the hero title and the list behave alike); it was checked only in
+emulation.
+
+### Replacing the phone picture
+
+1. Take a new picture of the real Dashboard in the browser's device mode at **390px wide, density 3** (1170px wide, sharper than the
+   current 780px one), light theme, demo data, with the status bar and the scroll bar left out of the capture.
+2. Save it over `frontend/src/pages/landing/assets/dashboard-mobile.png`. Any picture whose width divided by height is between 0.40
+   and 0.50 works: a taller one is cropped from the bottom, a wider one would be cropped at the sides (so the test refuses it).
+3. In `frontend/src/pages/landing/heroPhone.js` set `width` and `height` to its real size and rewrite `alt`.
+4. In `frontend/`, run `npx vitest run src/pages/landing`. A wrong size, shape or description fails with a message saying what to change.
 

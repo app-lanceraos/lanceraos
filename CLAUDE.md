@@ -608,7 +608,10 @@ lanceraos/                          <- Django project root
 │   │   │                              (12 December 2026). The unknown-address route goes to `/`.
 │   │   ├── pages/landing/          <- The landing page (lazy chunk, outside AppShell): LandingPage.jsx, sections/ (static markup),
 │   │   │                              hooks/ (the original page's scripts), landing.css (the ONE page with its own stylesheet),
-│   │   │                              heroDashboard.js (the dashboard picture: the one place to change it), assets/, fonts/.
+│   │   │                              heroDashboard.js (the dashboard picture: the one place to change it), heroPhone.js (the phone picture),
+│   │   │                              heroModuleIcons.jsx (the five module icons, shared by both hero lists), assets/ (incl. dashboard-mobile.png), fonts/.
+│   │   │                              At 720px and below the hero shows a tilted phone and the five modules, not the desktop picture
+│   │   │                              (DESIGN.md Section 15, "Phone hero").
 │   │   │                              RULE: the landing's copy is final. Never edit its text; never add university, demo or
 │   │   │                              "made by" wording, the maker's name, or pricing. DESIGN.md Section 15.
 │   │   ├── components/

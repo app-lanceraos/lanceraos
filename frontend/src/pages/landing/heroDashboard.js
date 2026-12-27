@@ -5,7 +5,7 @@
 //   2. Below: set fileWidth and fileHeight to its real size, rewrite `alt` to describe it, and if it has that shape delete
 //      `croppedFromTopLeft`.
 //   3. In frontend/, run: npx vitest run src/pages/landing
-// The frame's screen is 2632:962 on desktop and a taller top-left crop at 720px and below (DESIGN.md, "Landing page").
+// The frame's screen is 2632:962 (DESIGN.md, "Landing page"). Phones (720px and below) do not show this picture: they show heroPhone.js.
 import src from './assets/dashboard.png'
 
 const heroDashboard = {

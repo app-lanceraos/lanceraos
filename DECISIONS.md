@@ -17881,3 +17881,81 @@ tests that looked for a `button` now look for an `option`. (4) The dark theme's 
 
 **Known limits.** Money in the portal and elsewhere stays in whole units (a global choice, decided after the showcase). `AppShell`'s white-on-red notification count (3.76) and the
 password-strength bar (a bar, not text) were not changed. The owner's new landing picture (`dashboard.png`, 3022 x 1748) makes `heroDashboard.test.js` fail until `heroDashboard.js` is updated; not touched here.
+
+## Date: 27 December 2026 — Phone hero: a tilted phone and the five modules on phones
+
+**Decision** (the owner's, approved). At 720px and below the landing page's hero no longer shows the desktop dashboard picture. It shows
+a CSS 3D phone, tilted like the owner's reference mock (light screen, black frame), with a dedicated phone picture of the real Dashboard
+on its screen, and the five modules (Clients, Invoices, Payments, Contracts, Proposals) on its left, one per line, each a little smaller
+and fainter than the one above. Desktop does not change by a pixel. The landing's copy is unchanged; the only new visible text is the
+fake clock "9:41" inside the phone (decoration, hidden from assistive technology).
+
+**Root cause.** The hero's picture is about 3,000 px wide. Squeezed into a 390px phone, every word in it is drawn at about a sixth of its
+real size. The earlier answer, a `5 / 4` top-left crop, was still a crop of a desktop screen.
+
+**Alternatives considered.**
+1. A flat phone-shaped frame with a phone screenshot. Built and shown to the owner, who liked the phone but wanted more. Superseded.
+2. A zoomed crop of the desktop picture. Still a crop of a desktop screen; rejected.
+3. Rebuilding the dashboard in live HTML for phones. Stays sharp but is a second dashboard to keep in step with the real one for ever;
+   rejected.
+4. Hiding the picture on phones. Leaves the hero empty; rejected.
+
+**Choices made while building it.**
+- **One flat colour per slice, 26 slices.** The phone's 22px thickness is 26 copies of the body outline, each a flat `color-mix()` colour
+  (lighter at the front). A flat fill is the cheapest thing for a phone's graphics chip to hold; a gradient on each would multiply the
+  cost. `color-mix()` is already used by `theme.css` and `AppShell.jsx`, so it adds no browser requirement the app does not already have.
+  (No browser support is documented anywhere in the repository: no `browserslist`, nothing in DESIGN.md or CLAUDE.md.)
+- **Opacity floor 0.80, list opacities 1, .92, .86, .82, .80.** Below about 0.70 the lower words fail 4.5:1 on the lighter part of the
+  hero glow. A soft dark shadow behind the list (a real background) keeps them readable. A test reads `landing.css` and fails below 0.80.
+  Measured: 60 label measurements (5 labels, 12 widths), the lowest 5.12:1 ("Proposals", 720px, opacity .80).
+- **List scale** .84 below 340px, .92 below 380px, 1 to 459px, 1.15 from 460px, 1.5 from 560px, 1.7 from 680px: the list grows into
+  the empty space beside a wider phone.
+- **`role="img"` on the phone, `alt=""` on the picture inside.** The whole phone is one image with the picture's description; the
+  fake clock and status icons are not read out.
+- **`loading="lazy"` on the phone picture.** On desktop `.lp-showcase` is `display: none`, so the browser never fetches it (checked at
+  1440px: not requested).
+- **A shared icon module** (`heroModuleIcons.jsx`) instead of five long SVGs pasted a second time. The existing list's rendered
+  `outerHTML` is byte-identical before and after (9,388 characters). The new list uses its own class names (`lp-showcase__*`), so no
+  hook, test or count of `.lp-features__item` can pick up the copy.
+- **Dead CSS removed.** Inside `@media (max-width: 720px)` the three rules for `.lp-features { display: grid }`, `.lp-device
+  { margin-top }` and `.lp-device__frame { aspect-ratio: 5 / 4 }` can no longer have an effect (the appended block hides both at that
+  width), so they were deleted. No test asserted the `5 / 4` shape.
+- **Step 3d: the desktop picture was still being downloaded on a phone.** Measured at 390px, density 3: before, `dashboard.png`
+  (631.7 kB) was requested although `.lp-device` is `display: none`, because a hidden `<img>` is still fetched. The `<img>` is now in a
+  `<picture>` whose `<source media="(max-width: 720px)">` is a one-pixel transparent GIF; `fetchpriority="high"` and the `alt` stay on
+  the `<img>`. After: not requested at 390px, and requested and decoded at 1440px (and desktop is still pixel-identical).
+
+**Consequence.** There are now two pictures to retake when the Dashboard changes: `heroDashboard.js` (desktop) and `heroPhone.js`
+(phones). Each has a test that reads its PNG header. DESIGN.md Section 15 ("Phone hero", "Replacing the phone picture") says how.
+
+**Evidence** (production build, animations off, reduced motion, local fonts; Chromium headless shell; the harness gave 0 differing
+pixels between two identical runs at all 19 widths).
+- **Desktop against the baseline taken before the change:** 0 differing pixels, whole page, at 721, 768, 1024, 1080, 1081, 1440 and 1920.
+- **Phones, below the hero:** the hero is a new, fractional height, so everything under it moves by a sub-pixel and re-rasterizes: a
+  straight comparison differs at every width. With the `.lp-hero` box pinned to the same whole-pixel height in both builds, the part
+  below it is 0 differing pixels at 320, 360, 375, 390, 430, 460, 520, 560, 600, 640, 680 and 720.
+- **Phones, hero against the prototype:** 0 differing pixels at 11 of 12 widths. **At exactly 390px, 29,017 pixels differ** (0.76% of
+  the hero, rows 493-733, x 20-182: the module list, not the phone; median difference 1 of 255, a few text-edge pixels up to 239). It
+  is exactly reproducible (four runs, four viewport heights), not a timing effect; widths 380, 385, 388, 389, 391, 392, 395, 400 and 414
+  are 0. Every element's position, size, transform, colour, font size and opacity in the new block is identical to three decimals in the
+  app and the prototype, so it is a rasterization difference (the "Clients" label sits a pixel differently; faint banding in the shadow
+  gradient). The cause was not established. The prototype's own background images are NOT the files the app uses (`hero-bg.png` is a
+  different picture: mean difference 18/14/38 per channel), so the comparison used a scratch copy of the prototype with the app's
+  `hero-bg.png` and `features-bg.png`; the reference folder was not changed.
+- **Page structure against the baseline:** two differences, the new `.lp-showcase` block and the `<picture><source>` wrapper (3d).
+- axe-core, all rules, 390 / 600 / 720 / 1440: 0 violations (the "needs review" colour-contrast list grew by one node at phone widths,
+  as axe cannot read a background picture; contrast was measured by pixels instead). Tab stops unchanged (39 at 390px, 44 at 1280px, by
+  this repo's counting; the earlier 40 and 46 used another count).
+- Forced colours and reduced motion at 390px: labels and picture visible in both (forced colours checked in emulation only; the page
+  has no forced-colours handling of its own for the hero, so none was added).
+- Lighthouse (median of 3; the phone score swings between runs on first paint): phone 65 before, 75 after; desktop 91 before and
+  after (9 runs each). Phone transfer 2,216,779 to 1,737,594 bytes. Added weight: landing JS +0.86 kB gzip (36.67 to 37.53),
+  `landing.css` +1.33 kB gzip (51.26 to 52.59; the source 59.4 to 61.3 kB), the phone picture 150,399 bytes.
+- **Layers: not measured** (the DevTools layer tree could not be read in the test browser). Worst case, every slice a fully allocated
+  texture, density 3: about 115 MB at 390px and 190 MB at 720px, above the 60 MB the task named. Solid-colour tiles may make the real
+  figure far lower; not verified. Check on a real low-end phone before launch.
+- Tests: `npx vitest run src/pages/landing` 26 of 27 passed (3 new files, 15 tests). Four mutations each failed the right test: height
+  1700, two labels swapped, last opacity .6, `role="img"` removed. Full suite 3566 of 3568: `heroDashboard.test.js` fails (known: the
+  3022 x 1748 desktop picture of 26 December makes it fail until `heroDashboard.js` is updated; recorded above, not touched here) and
+  one `Help.test.jsx` case that failed under full-suite load and passed alone (88 of 88). `npm run lint` cannot run: `frontend/` has no
+  ESLint config file.
